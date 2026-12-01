@@ -53,11 +53,37 @@ function button([code, key, label, title], className = '') {
     return b;
 }
 
+/** Whether a press on this element may select text (only typing fields). */
+export function allowsSelection(target) {
+    return !!target?.closest?.('input, textarea, [contenteditable="true"]');
+}
+
+// A game, not a page: stop the phone browser zooming, popping up long-press menus and selecting
+// text. The CSS (touch-action, user-select) does most of it; this covers Safari, which ignores
+// user-scalable=no and touch-action for pinches.
+function blockBrowserGestures() {
+    const stop = (e) => e.preventDefault();
+    document.addEventListener('contextmenu', (e) => {
+        if (!allowsSelection(e.target)) e.preventDefault();
+    });
+    document.addEventListener('selectstart', (e) => {
+        if (!allowsSelection(e.target)) e.preventDefault();
+    });
+    for (const type of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(type, stop, { passive: false });
+    document.addEventListener('dblclick', stop, { passive: false });
+    document.addEventListener('touchmove', (e) => {
+        if (e.touches.length > 1) e.preventDefault(); // pinch
+    }, { passive: false });
+}
+
 /** Adds the touch controls for a FloorMap game, if this is a touch screen. Returns whether it did. */
 export function setupTouchControls(game) {
     const coarse = window.matchMedia?.('(pointer: coarse)').matches ?? false;
     if (!wantsTouchControls(location.search, coarse)) return false;
     document.body.classList.add('touch');
+    game.touchUi = true; // achievements wait in the folder (rewards.js)
+    document.documentElement.classList.add('touch');
+    blockBrowserGestures();
 
     const press = (code, key) => game.onKeyDown({ code, key, preventDefault() {}, synthetic: true });
     const release = (code) => (game.heldKeys = game.heldKeys.filter((c) => c !== code));
@@ -174,6 +200,13 @@ export function setupTouchControls(game) {
     actions.addEventListener('pointerout', unpress);
     root.addEventListener('contextmenu', (e) => e.preventDefault());
 
+    // The achievements folder plays back what's new; tapping an announcement skips to the next.
+    game.dom.achFolder?.addEventListener('click', () => {
+        game.audio?.unlock();
+        game.playAchievements();
+    });
+    game.dom.achievement?.addEventListener('click', () => game.skipAnnouncement());
+
     // The banner after dying can be tapped too.
     game.dom.banner.addEventListener('click', () => {
         if (game.dead) press('KeyR', 'r');
@@ -181,6 +214,11 @@ export function setupTouchControls(game) {
 
     root.append(pad, actions);
     document.body.append(root);
+
+    // The log and hot list sit just above the controls, however tall they are ("More" grows them).
+    const syncHeight = () => document.body.style.setProperty('--touch-controls-h', `${root.offsetHeight}px`);
+    if (typeof ResizeObserver === 'function') new ResizeObserver(syncHeight).observe(root);
+    syncHeight();
 
     // Hide the controls while a panel (creation, menu, shop, sheet, inventory, loot boxes) is open:
     // those have buttons of their own. Let go of the pad if one opens mid-step.

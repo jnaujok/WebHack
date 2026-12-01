@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <title>3D Floor Map</title>
     <link rel="stylesheet" href="style.css">
 </head>
@@ -17,6 +17,7 @@
     <div id="container"></div>
     <div id="hud">
         <div class="hp-bar"><div id="hp-fill"></div><span id="hp-text"></span></div>
+        <div id="fatigue" class="hp-bar" hidden><div id="fatigue-fill"></div><span id="fatigue-text"></span></div>
         <div id="stats"></div>
         <div id="gear"></div>
         <div id="potions"></div>
@@ -36,6 +37,10 @@
         <footer><span></span><button id="menu-new">New character</button></footer>
     </div>
     <div id="toast"><strong></strong><span></span></div>
+    <button id="ach-folder" type="button" aria-label="Achievements: nothing new" title="Achievements">
+        <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M3 6.5A1.5 1.5 0 0 1 4.5 5h4.6l2 2.2h8.4A1.5 1.5 0 0 1 21 8.7v9.8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5z" fill="currentColor"/></svg>
+        <span class="ach-count">0</span>
+    </button>
     <div id="achievement" aria-live="polite" hidden>
         <div class="ach-kicker">New achievement!</div>
         <div class="ach-title"></div>

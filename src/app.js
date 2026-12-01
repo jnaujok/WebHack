@@ -355,22 +355,35 @@ for (const methods of [heroSheetMethods, levelMethods, placeMethods, movementMet
     }
 }
 
-// Music for the loading screen. Browsers only start audio after a tap or key press, so the first one
-// anywhere starts it; the button turns it on and off (the same setting as M in the game).
+// The title screen. The models load behind it straight away; "Enter the Dungeon" starts the game once
+// they're in (or as soon as they are, if it's pressed early).
+//
+// Its music is on unless the player has muted it (the same setting as M in the game). It plays at once
+// where the browser allows autoplay; otherwise the browser holds it until the first touch, click or key
+// press, which the Enter button usually is. iOS only counts the end of a touch (or a click) as
+// permission, so listen for those as well as pointerdown.
 const audio = createAudio();
 audio.setLoadingTheme(true);
+const titleScreen = document.getElementById('loading');
+const enterButton = document.getElementById('enter-dungeon');
+const loadingStatus = document.getElementById('loading-status');
 const loadingSound = document.getElementById('loading-sound');
+const loadingPercent = document.getElementById('loading-percent');
+const loadingFill = document.getElementById('loading-fill');
+const loadingBar = document.getElementById('loading-bar');
+
 const updateLoadingSound = () => {
     if (!loadingSound) return;
     loadingSound.textContent = audio.isMuted() ? '♪ Music off · tap to turn on'
-        : audio.isStarted() ? '♪ Music on · tap to mute' : '♪ Tap anywhere for music';
-    loadingSound.setAttribute('aria-pressed', String(!audio.isMuted() && audio.isStarted()));
+        : audio.isStarted() ? '♪ Music on · tap to mute' : '♪ Music on · starts when you tap';
+    loadingSound.setAttribute('aria-pressed', String(!audio.isMuted()));
 };
 const startLoadingMusic = (e) => {
     if (e.target === loadingSound) return; // the button handles its own taps
     audio.unlock();
     setTimeout(updateLoadingSound, 50); // the audio clock starts a moment after unlock()
 };
+const UNLOCK_EVENTS = ['pointerdown', 'touchend', 'click', 'keydown'];
 loadingSound?.addEventListener('click', () => {
     if (!audio.isStarted()) {
         audio.unlock();
@@ -380,15 +393,45 @@ loadingSound?.addEventListener('click', () => {
     }
     setTimeout(updateLoadingSound, 50);
 });
-window.addEventListener('pointerdown', startLoadingMusic);
-window.addEventListener('keydown', startLoadingMusic);
+for (const type of UNLOCK_EVENTS) window.addEventListener(type, startLoadingMusic);
+audio.unlock(); // plays now if autoplay is allowed; otherwise waits for the first touch
+const loadingSoundTimer = setInterval(updateLoadingSound, 500); // catches the browser letting it start
 updateLoadingSound();
+
+let entered = false;
+let loaded = false;
+let started = false;
+function startGame() {
+    if (!entered || !loaded || started) return;
+    started = true;
+    window.removeEventListener('keydown', pressEnterKey);
+    for (const type of UNLOCK_EVENTS) window.removeEventListener(type, startLoadingMusic);
+    clearInterval(loadingSoundTimer);
+    audio.setLoadingTheme(false); // fades out; the dungeon's own music takes over
+    new FloorMap(document.getElementById('container'), audio);
+    titleScreen?.classList.add('leaving');
+    setTimeout(() => titleScreen?.remove(), 700);
+}
+enterButton?.addEventListener('click', () => {
+    entered = true;
+    audio.unlock();
+    if (!loaded) {
+        enterButton.disabled = true;
+        enterButton.textContent = 'Opening the gates…';
+    }
+    startGame();
+});
+// Enter (or Space) on the keyboard presses it too.
+const pressEnterKey = (e) => {
+    if ((e.code === 'Enter' || e.code === 'NumpadEnter' || e.code === 'Space') && !entered && e.target !== enterButton) {
+        e.preventDefault();
+        enterButton?.click();
+    }
+};
+window.addEventListener('keydown', pressEnterKey);
 
 // What each model downloads, so the loading percentage follows bytes; without it, it counts files.
 const modelDownloads = await fetch('/model-downloads.json').then((r) => (r.ok ? r.json() : {})).catch(() => ({}));
-const loadingPercent = document.getElementById('loading-percent');
-const loadingFill = document.getElementById('loading-fill');
-const loadingBar = document.getElementById('loading-bar');
 // The Quaternius models are fetched before the first level is built (they're built synchronously
 // after that). If any fail to load, those things fall back to their primitive models.
 await preloadModels([...new Set([...Object.values(KIT), ...HERO_MODEL_PATHS, ...MONSTER_MODEL_PATHS, ...ITEM_MODEL_PATHS, ...PROP_MODEL_PATHS, ...POTION_MODEL_PATHS, ...Object.values(PIECES).map((p) => p.model).filter(Boolean)])], (fraction) => {
@@ -397,8 +440,7 @@ await preloadModels([...new Set([...Object.values(KIT), ...HERO_MODEL_PATHS, ...
     if (loadingFill) loadingFill.style.width = `${fraction * 100}%`;
     loadingBar?.setAttribute('aria-valuenow', String(percent));
 }, modelDownloads);
-window.removeEventListener('pointerdown', startLoadingMusic);
-window.removeEventListener('keydown', startLoadingMusic);
-audio.setLoadingTheme(false); // fades out; the dungeon's own music takes over
-document.getElementById('loading')?.remove();
-new FloorMap(document.getElementById('container'), audio);
+loaded = true;
+if (loadingStatus) loadingStatus.textContent = 'The dungeon awaits.';
+if (loadingPercent) loadingPercent.textContent = '';
+startGame();

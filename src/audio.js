@@ -218,8 +218,13 @@ export function createAudio() {
             noise({ duration: 0.4, gain: 0.5, type: 'lowpass', freq: 250, delay: 1.0 }); // thud as it falls
         },
         drip: () => {
-            // A single plink, echoing
-            tone({ type: 'sine', freq: 1500 + Math.random() * 500, freqEnd: 900, duration: 0.12, gain: 0.05 });
+            // A falling drop traps a little bubble that rings with a quickly rising pitch: the "plip"
+            // of real water. A faint tick for the impact, then the plip, then a smaller second ring
+            // as the splash settles; the cave reverb does the rest.
+            const pitch = 750 + Math.random() * 650;
+            noise({ duration: 0.012, gain: 0.035, type: 'highpass', freq: 5000, attack: 0.001 });
+            tone({ type: 'sine', freq: pitch, freqEnd: pitch * 2.6, duration: 0.07, gain: 0.16, attack: 0.002 });
+            tone({ type: 'sine', freq: pitch * 1.45, freqEnd: pitch * 2.3, duration: 0.045, gain: 0.05, attack: 0.002, delay: 0.07 + Math.random() * 0.06 });
         },
         splash: () => noise({ duration: 0.35, gain: 0.14, type: 'bandpass', freq: 900, freqEnd: 400, Q: 0.7 }),
         achievement: () => {

@@ -457,6 +457,13 @@ export function createAudio() {
 
     function scheduleLoadingTheme(now) {
         const steps = LOADING_CHORDS.length * LOADING_PATTERN.length;
+        // If the scheduler was held up (a background tab throttles timers) while the audio clock ran
+        // on, skip the notes whose time has passed instead of starting them all at once.
+        if (nextLoadingAt < now) {
+            const missed = Math.ceil((now - nextLoadingAt) / LOADING_EIGHTH);
+            loadingStep = (loadingStep + missed) % steps;
+            nextLoadingAt += missed * LOADING_EIGHTH;
+        }
         while (nextLoadingAt < now + 0.3) {
             const bar = Math.floor(loadingStep / LOADING_PATTERN.length) % LOADING_CHORDS.length;
             const eighth = loadingStep % LOADING_PATTERN.length;

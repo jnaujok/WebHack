@@ -1633,3 +1633,24 @@ body.touch #banner.tappable {
         margin-left: 0;
     }
 }
+
+/* Full screen and the home-screen app: the game fills the whole screen, under the notch and the
+   home bar too (viewport-fit=cover), so panels keep clear of them with the safe-area insets. */
+html,
+body {
+    background: #000;
+}
+
+#container {
+    height: 100dvh;
+}
+
+/* The game menu sits above every other panel: Load game on the creation screen opens it on top. */
+#menu {
+    z-index: 30;
+}
+
+.panel {
+    max-height: calc(100dvh - 32px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    max-width: calc(100vw - 32px - env(safe-area-inset-left) - env(safe-area-inset-right));
+}

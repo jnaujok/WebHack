@@ -4,6 +4,15 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <title>WebHack</title>
+    <!-- Installable as an app: added to a phone's home screen, it opens with no browser bars. -->
+    <link rel="manifest" href="/manifest.webmanifest">
+    <meta name="theme-color" content="#18120c">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="WebHack">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <link rel="apple-touch-icon" href="/app-icons/apple-touch-icon.png">
+    <link rel="icon" href="/app-icons/icon.svg" type="image/svg+xml">
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -37,7 +46,7 @@
         <p class="menu-note">Games are saved in this browser. The world pauses while this menu is open.</p>
         <div id="menu-slots"></div>
         <p id="menu-status" aria-live="polite"></p>
-        <footer><span></span><button id="menu-new">New character</button></footer>
+        <footer><span><button id="menu-fullscreen" type="button" hidden>Full screen</button></span><button id="menu-new">New character</button></footer>
     </div>
     <div id="toast"><strong></strong><span></span></div>
     <button id="ach-folder" type="button" aria-label="Achievements: nothing new" title="Achievements">

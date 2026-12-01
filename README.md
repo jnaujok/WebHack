@@ -34,6 +34,20 @@ Then open <http://localhost:3000>.
 
 The repository includes about 324 MB of 3D model assets, so the first clone takes a while.
 
+## Playing on a phone
+
+On a touch screen the game shows an on-screen movement pad and action buttons.
+
+- **Android (Chrome and others):** tapping **Enter the Dungeon** switches to full screen, with no
+  browser bars. If you leave full screen, open the menu and tap **Full screen** to go back. You can
+  also use **Add to Home screen** (or **Install app**) in the browser menu to get an app icon that
+  always opens full screen.
+- **iPhone and iPad (Safari):** Safari doesn't let web pages hide its bars, so add the game to your
+  home screen instead. Open the game in Safari, tap the **Share** button, choose **Add to Home
+  Screen**, then tap **Add**. Open WebHack from the new icon and it runs with no browser bars.
+  Saved games live with the copy you play: the home-screen app has its own saves, separate from
+  Safari's.
+
 ## Controls
 
 | Key | Action |

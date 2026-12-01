@@ -49,9 +49,9 @@ The repository includes about 324 MB of 3D model assets, so the first clone take
 | F | Throw caltrops |
 | T | Set a trap |
 | P | Pray |
-| Z | Mystic bolt (Mage) |
-| X | Flame spurt (Mage) |
-| H | Lay on hands (Cleric) |
+| Z | Cast Mystic Bolt (needs the Magecraft skill) |
+| X | Cast Flame Spurt (needs the Fire Control skill) |
+| H | Healing prayer (needs the Divine Healing skill) |
 | M | Mute or unmute sound |
 | Esc | Menu (save, load) |
 

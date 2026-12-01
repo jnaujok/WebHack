@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <radialGradient id="glow" cx="50%" cy="58%" r="55%">
+      <stop offset="0" stop-color="#f3b54a"/>
+      <stop offset="0.45" stop-color="#a8611c"/>
+      <stop offset="1" stop-color="#2a1608"/>
+    </radialGradient>
+    <linearGradient id="stone" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#4a3a2a"/>
+      <stop offset="1" stop-color="#2a2018"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" fill="#18120c"/>
+  <!-- the arch of a dungeon doorway, lit from inside -->
+  <path d="M136 440V236a120 120 0 0 1 240 0v204z" fill="url(#stone)"/>
+  <path d="M168 440V240a88 88 0 0 1 176 0v200z" fill="url(#glow)"/>
+  <!-- stairs going down into the light -->
+  <g fill="#18120c" opacity="0.85">
+    <rect x="168" y="352" width="176" height="14"/>
+    <rect x="168" y="384" width="176" height="16"/>
+    <rect x="168" y="418" width="176" height="22"/>
+  </g>
+  <!-- keystones -->
+  <g fill="none" stroke="#7a5a2a" stroke-width="6">
+    <path d="M136 440V236a120 120 0 0 1 240 0v204"/>
+    <path d="M256 116v32M190 136l14 28M322 136l-14 28M150 182l26 18M362 182l-26 18"/>
+  </g>
+  <rect x="96" y="440" width="320" height="16" rx="3" fill="#7a5a2a"/>
+</svg>

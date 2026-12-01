@@ -1633,3 +1633,46 @@ body.touch #banner.tappable {
         margin-left: 0;
     }
 }
+
+/* Full screen and the home-screen app: the game fills the whole screen, under the notch and the
+   home bar too (viewport-fit=cover), so panels keep clear of them with the safe-area insets. */
+html,
+body {
+    background: #000;
+}
+
+#container {
+    height: 100dvh;
+}
+
+/* The game menu sits above every other panel: Load game on the creation screen opens it on top. */
+#menu {
+    z-index: 30;
+}
+
+:root {
+    /* Centred dialogs shrink by twice the larger inset, so both edges stay clear of it. */
+    --safe-y: calc(2 * max(env(safe-area-inset-top), env(safe-area-inset-bottom)));
+    --safe-x: calc(2 * max(env(safe-area-inset-left), env(safe-area-inset-right)));
+}
+
+.panel,
+#shop {
+    max-height: calc(100dvh - 32px - var(--safe-y));
+    max-width: calc(100vw - 32px - var(--safe-x));
+}
+
+/* The inventory sits a little high to leave room for the hot list, so its own limits shrink too. */
+#inventory {
+    max-height: calc(100dvh - 110px - var(--safe-y));
+}
+
+body.touch.touch-paused #inventory {
+    max-height: calc(100dvh - 140px - var(--safe-y));
+}
+
+@media (orientation: landscape) {
+    body.touch.touch-paused #inventory {
+        max-height: calc(100dvh - 96px - var(--safe-y));
+    }
+}

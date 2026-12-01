@@ -23,7 +23,8 @@ import { saveMethods } from './save-menu.js';
 import { pickupMethods } from './pickups.js';
 import { inventoryMethods } from './inventory-ui.js';
 import { hudMethods } from './hud.js';
-import { setupTouchControls } from './touch-controls.js';
+import { setupTouchControls, wantsTouchControls } from './touch-controls.js';
+import { canGoFullscreen, enterFullscreen, isFullscreen, isInstalledApp, wantsFullscreenOnEnter } from './fullscreen.js';
 
 class FloorMap {
     constructor(container, audio) {
@@ -217,6 +218,16 @@ class FloorMap {
         this.updateSoundLabel();
         // On phones and tablets: an on-screen movement pad and action buttons.
         this.touch = setupTouchControls(this);
+        // The menu's Full screen button, for getting back into full screen after leaving it. Shown on
+        // touch screens whose browser can do it, while the bars are showing.
+        const fullscreenButton = document.getElementById('menu-fullscreen');
+        if (fullscreenButton && this.touch && canGoFullscreen() && !isInstalledApp()) {
+            const update = () => (fullscreenButton.hidden = isFullscreen());
+            fullscreenButton.addEventListener('click', () => enterFullscreen().then(update));
+            document.addEventListener('fullscreenchange', update);
+            document.addEventListener('webkitfullscreenchange', update);
+            update();
+        }
     }
 
     onKeyDown(e) {
@@ -419,6 +430,9 @@ function startGame() {
 enterButton?.addEventListener('click', () => {
     entered = true;
     audio.unlock();
+    // Phones: hide the browser bars. Browsers only allow it in answer to a tap, so it's asked here.
+    const touch = wantsTouchControls(location.search, window.matchMedia?.('(pointer: coarse)').matches ?? false);
+    if (wantsFullscreenOnEnter({ touch, installed: isInstalledApp(), supported: canGoFullscreen() })) enterFullscreen();
     if (!loaded) {
         enterButton.disabled = true;
         enterButton.textContent = 'Opening the gates…';

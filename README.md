@@ -58,6 +58,15 @@ The repository includes about 324 MB of 3D model assets, so the first clone take
 While creating a hero, press **R** to reroll and **Enter** to begin. After dying, press **R** to
 start again.
 
+### On a phone or tablet
+
+Touch screens get on-screen controls: a movement pad at the bottom left (hold it to keep walking,
+slide your thumb to turn) and buttons at the bottom right for Attack, Use (E) and Drink (Q), plus
+Bag, Hero and Menu. **More** shows the spells, prayers, caltrops, traps, loot boxes and sound
+buttons. Tap a hot-list slot to use it, drag the dungeon to turn the camera and pinch to zoom. After
+dying, tap the banner or Attack to start again. Add `?touch=1` to the address to show the controls
+on any screen, or `?touch=0` to hide them.
+
 ## Running the tests
 
 ```sh
@@ -76,11 +85,15 @@ public/             index.html, styles, textures and assets
   assets/models/    Quaternius 3D model kits (see the README there)
   assets/icons/     Item icons made for this game
 src/                Game code (ES modules loaded directly by the browser)
-  app.js            Main game loop, input and UI
+  app.js            Game setup, input and the frame loop (the FloorMap class)
+  shared.js         Constants and helpers shared by the game's modules
+  level-builder.js  Building a level in 3D (also hero-sheet, fighting, abilities, hud, ...: one
+                    module of FloorMap methods per part of the game)
   dungeon.js        Level generation
   combat.js         Combat rules
   monsters.js       Monster definitions
   inventory.js      Inventory and hotbar
+  touch-controls.js On-screen controls for phones and tablets
   models.js         Model loading and animation helpers
   ...
 tests/              Node test scripts

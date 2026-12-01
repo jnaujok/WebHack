@@ -1,5 +1,5 @@
 import { planMarket, STALL_ORDER } from '../src/market.js';
-import { generateDungeon, canMove, EMPTY } from '../src/dungeon.js';
+import { generateDungeon, canMove, EMPTY, ROOM } from '../src/dungeon.js';
 import { planLevel } from '../src/combat.js';
 import { shopOffers, offerKey, offerIndex } from '../src/shop.js';
 import { rollCharacter } from '../src/character.js';
@@ -14,6 +14,7 @@ for (let k = 0; k < 300; k++) {
   const seen = new Set([`${cells[0]}`]); const q = [cells[0]];
   while (q.length) { const [i, j] = q.shift(); for (const [di, dj] of [[1,0],[-1,0],[0,1],[0,-1]]) { const n = [i + di, j + dj]; const key = `${n}`; if (!seen.has(key) && !blocked.has(`${n[0]},${n[1]}`) && n[0] >= r.x && n[0] < r.x + r.width && n[1] >= r.y && n[1] < r.y + r.height) { seen.add(key); q.push(n); } } }
   if (seen.size !== cells.length) fail('merchants wall off part of the market');
+  for (const x of m.merchants) if (d.grid[x.i][x.j] !== ROOM) fail('merchant stands off the room\'s floor');
   for (const x of m.merchants) { const back = [x.i + x.dir[0], x.j + x.dir[1]]; if (canMove(d, x.i, x.j, ...x.dir)) fail('merchant stands in front of a doorway'); }
   if (m.guild) for (const [i, j] of m.guild.cells) if (canMove(d, i, j, ...m.guild.dir)) fail('guild arch over a doorway');
 }

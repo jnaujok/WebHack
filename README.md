@@ -76,7 +76,10 @@ public/             index.html, styles, textures and assets
   assets/models/    Quaternius 3D model kits (see the README there)
   assets/icons/     Item icons made for this game
 src/                Game code (ES modules loaded directly by the browser)
-  app.js            Main game loop, input and UI
+  app.js            Game setup, input and the frame loop (the FloorMap class)
+  shared.js         Constants and helpers shared by the game's modules
+  level-builder.js  Building a level in 3D (also hero-sheet, fighting, abilities, hud, ...: one
+                    module of FloorMap methods per part of the game)
   dungeon.js        Level generation
   combat.js         Combat rules
   monsters.js       Monster definitions

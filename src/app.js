@@ -3497,8 +3497,18 @@ class FloorMap {
     }
 }
 
+// What each model downloads, so the loading percentage follows bytes; without it, it counts files.
+const modelDownloads = await fetch('/model-downloads.json').then((r) => (r.ok ? r.json() : {})).catch(() => ({}));
+const loadingPercent = document.getElementById('loading-percent');
+const loadingFill = document.getElementById('loading-fill');
+const loadingBar = document.getElementById('loading-bar');
 // The Quaternius models are fetched before the first level is built (they're built synchronously
 // after that). If any fail to load, those things fall back to their primitive models.
-await preloadModels([...new Set([...Object.values(KIT), ...HERO_MODEL_PATHS, ...MONSTER_MODEL_PATHS, ...ITEM_MODEL_PATHS, ...PROP_MODEL_PATHS, ...POTION_MODEL_PATHS, ...Object.values(PIECES).map((p) => p.model).filter(Boolean)])]);
+await preloadModels([...new Set([...Object.values(KIT), ...HERO_MODEL_PATHS, ...MONSTER_MODEL_PATHS, ...ITEM_MODEL_PATHS, ...PROP_MODEL_PATHS, ...POTION_MODEL_PATHS, ...Object.values(PIECES).map((p) => p.model).filter(Boolean)])], (fraction) => {
+    const percent = Math.floor(fraction * 100);
+    if (loadingPercent) loadingPercent.textContent = `${percent}%`;
+    if (loadingFill) loadingFill.style.width = `${fraction * 100}%`;
+    loadingBar?.setAttribute('aria-valuenow', String(percent));
+}, modelDownloads);
 document.getElementById('loading')?.remove();
 new FloorMap(document.getElementById('container'));

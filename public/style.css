@@ -632,7 +632,33 @@ body {
     color: #d8c8a0;
     font: 1.2rem Georgia, serif;
     letter-spacing: 0.05em;
+    background: #0d0b08;
     z-index: 20;
+}
+
+#loading .loading-box {
+    width: min(360px, calc(100vw - 32px));
+    text-align: center;
+}
+
+#loading-percent {
+    font-variant-numeric: tabular-nums;
+}
+
+#loading-bar {
+    margin-top: 0.8rem;
+    height: 10px;
+    border: 1px solid #6b5a3a;
+    border-radius: 5px;
+    background: rgba(0, 0, 0, 0.4);
+    overflow: hidden;
+}
+
+#loading-fill {
+    width: 0;
+    height: 100%;
+    background: linear-gradient(90deg, #8a6a2e, #d8b060);
+    transition: width 0.2s ease-out;
 }
 
 /* Choosing a class on the creation screen */

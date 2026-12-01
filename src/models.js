@@ -21,17 +21,17 @@ const pending = new Map(); // path -> Promise<{ scene, animations }>
 const loaded = new Map(); // path -> { scene, animations } once ready
 const retargeted = new Map(); // model path -> { clipName: AnimationClip }
 
-async function loadGltf(url) {
-    const gltf = await gltfLoader.loadAsync(url);
+async function loadGltf(url, onProgress) {
+    const gltf = await gltfLoader.loadAsync(url, onProgress);
     return { scene: gltf.scene, animations: gltf.animations };
 }
 
-async function loadObj(url) {
+async function loadObj(url, onProgress) {
     const base = url.slice(0, url.lastIndexOf('/') + 1);
     const name = url.slice(base.length, -'.obj'.length);
     const materials = await new MTLLoader().setPath(base).loadAsync(`${name}.mtl`);
     materials.preload();
-    const scene = await new OBJLoader().setMaterials(materials).setPath(base).loadAsync(`${name}.obj`);
+    const scene = await new OBJLoader().setMaterials(materials).setPath(base).loadAsync(`${name}.obj`, onProgress);
     // Blender writes linear colours into .mtl files, but MTLLoader reads them as sRGB, which makes
     // every surface darker than the artist set it. Undo that conversion.
     scene.traverse((o) => {
@@ -62,10 +62,10 @@ function markShared(scene) {
     });
 }
 
-function loadShared(path) {
+function loadShared(path, onProgress) {
     if (!pending.has(path)) {
         const url = MODEL_ROOT + path;
-        const promise = (path.endsWith('.obj') ? loadObj(url) : loadGltf(url)).then((model) => {
+        const promise = (path.endsWith('.obj') ? loadObj(url, onProgress) : loadGltf(url, onProgress)).then((model) => {
             markShared(model.scene);
             loaded.set(path, model);
             return model;
@@ -76,9 +76,85 @@ function loadShared(path) {
     return pending.get(path);
 }
 
-/** Loads files ahead of time so getModel() can build them synchronously. Never rejects; returns the paths that failed. */
-export async function preloadModels(paths) {
-    const results = await Promise.allSettled(paths.map(loadShared));
+/**
+ * Counts the bytes of every model-folder download the page makes while running fn, by passing each
+ * fetch's body through a counter (the loaders, including GLTFLoader's textures, all use fetch).
+ * onBytes(file, bytesSoFar) gets the path relative to MODEL_ROOT.
+ */
+async function countDownloads(onBytes, fn) {
+    const realFetch = globalThis.fetch;
+    if (typeof realFetch !== 'function' || typeof TransformStream !== 'function') return fn();
+    globalThis.fetch = async (input, init) => {
+        const response = await realFetch(input, init);
+        const url = typeof input === 'string' ? input : input?.url ?? String(input);
+        const at = url.indexOf(MODEL_ROOT);
+        if (at < 0 || !response.ok || !response.body) return response;
+        const file = decodeURIComponent(url.slice(at + MODEL_ROOT.length).split(/[?#]/)[0]);
+        let bytes = 0;
+        const counter = new TransformStream({
+            transform(chunk, controller) {
+                bytes += chunk.byteLength;
+                onBytes(file, bytes);
+                controller.enqueue(chunk);
+            },
+        });
+        const counted = new Response(response.body.pipeThrough(counter), response);
+        Object.defineProperty(counted, 'url', { value: response.url });
+        return counted;
+    };
+    try {
+        return await fn();
+    } finally {
+        globalThis.fetch = realFetch;
+    }
+}
+
+/**
+ * Loads files ahead of time so getModel() can build them synchronously. Never rejects; returns the paths that failed.
+ *
+ * onProgress(fraction), if given, is called with 0..1 as files arrive; the value never goes backwards. downloads is
+ * the server's /model-downloads.json ({ models: { path: [files it fetches] }, sizes: { file: bytes } }); with it the
+ * fraction is bytes received out of bytes needed, textures included. Without it every model counts the same.
+ */
+export async function preloadModels(paths, onProgress, downloads = {}) {
+    const { models = {}, sizes = {} } = downloads;
+    const filesOf = (path) => models[path] ?? [path];
+    const needed = new Set(paths.flatMap(filesOf));
+    const totalBytes = [...needed].reduce((sum, f) => sum + (sizes[f] ?? 0), 0);
+    const byBytes = totalBytes > 0;
+
+    const received = new Map(); // byBytes: file -> bytes; otherwise: path index -> 0..1
+    let reported = -1;
+    const report = () => {
+        if (!onProgress) return;
+        let sum = 0;
+        for (const v of received.values()) sum += v;
+        const fraction = Math.min(1, sum / (byBytes ? totalBytes : Math.max(1, paths.length)));
+        if (fraction <= reported) return;
+        reported = fraction;
+        onProgress(fraction);
+    };
+    const add = (key, value) => {
+        if (value > (received.get(key) ?? 0)) {
+            received.set(key, value);
+            report();
+        }
+    };
+    const onBytes = (file, bytes) => {
+        if (byBytes && needed.has(file)) add(file, Math.min(bytes, sizes[file] ?? 0));
+    };
+
+    const results = await countDownloads(onBytes, () => Promise.allSettled(paths.map((path, k) => {
+        const fileProgress = (event) => {
+            if (!byBytes && event.lengthComputable && event.total) add(k, Math.min(0.99, event.loaded / event.total));
+        };
+        return loadShared(path, fileProgress).finally(() => {
+            // Done (or failed): everything it fetches counts, even what came from the cache or through an <img>.
+            if (byBytes) for (const f of filesOf(path)) add(f, sizes[f] ?? 0);
+            else add(k, 1);
+        });
+    })));
+    if (onProgress && reported < 1) onProgress(1);
     const failed = paths.filter((_, k) => results[k].status === 'rejected');
     for (const path of failed) console.warn(`Could not load model ${path}`);
     return failed;

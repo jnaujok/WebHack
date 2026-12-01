@@ -654,6 +654,23 @@ body {
     overflow: hidden;
 }
 
+#loading-sound {
+    margin-top: 1.2rem;
+    padding: 0.4rem 0.9rem;
+    border: 1px solid #6b5a3a;
+    border-radius: 4px;
+    background: transparent;
+    color: #b8a880;
+    font: 0.9rem Georgia, serif;
+    cursor: pointer;
+}
+
+#loading-sound:hover,
+#loading-sound:focus-visible {
+    color: #e8d8b0;
+    border-color: #a08850;
+}
+
 #loading-fill {
     width: 0;
     height: 100%;

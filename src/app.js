@@ -187,7 +187,7 @@ function iconImage(src, className = 'icon') {
 }
 
 class FloorMap {
-    constructor(container) {
+    constructor(container, audio) {
         this.dom = {
             hpFill: document.getElementById('hp-fill'),
             hpText: document.getElementById('hp-text'),
@@ -222,7 +222,7 @@ class FloorMap {
         this.inventoryTab = 'potions';
         this.announcements = []; // achievements waiting to be shown
         this.buffs = {}; // timed potion effects: name -> game time it wears off
-        this.audio = createAudio();
+        this.audio = audio ?? createAudio(); // the loading screen may have started it already
         this.scene = new THREE.Scene();
         this.camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
         this.renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -3497,6 +3497,35 @@ class FloorMap {
     }
 }
 
+// Music for the loading screen. Browsers only start audio after a tap or key press, so the first one
+// anywhere starts it; the button turns it on and off (the same setting as M in the game).
+const audio = createAudio();
+audio.setLoadingTheme(true);
+const loadingSound = document.getElementById('loading-sound');
+const updateLoadingSound = () => {
+    if (!loadingSound) return;
+    loadingSound.textContent = audio.isMuted() ? '♪ Music off · tap to turn on'
+        : audio.isStarted() ? '♪ Music on · tap to mute' : '♪ Tap anywhere for music';
+    loadingSound.setAttribute('aria-pressed', String(!audio.isMuted() && audio.isStarted()));
+};
+const startLoadingMusic = (e) => {
+    if (e.target === loadingSound) return; // the button handles its own taps
+    audio.unlock();
+    setTimeout(updateLoadingSound, 50); // the audio clock starts a moment after unlock()
+};
+loadingSound?.addEventListener('click', () => {
+    if (!audio.isStarted()) {
+        audio.unlock();
+        if (audio.isMuted()) audio.toggleMute();
+    } else {
+        audio.toggleMute();
+    }
+    setTimeout(updateLoadingSound, 50);
+});
+window.addEventListener('pointerdown', startLoadingMusic);
+window.addEventListener('keydown', startLoadingMusic);
+updateLoadingSound();
+
 // What each model downloads, so the loading percentage follows bytes; without it, it counts files.
 const modelDownloads = await fetch('/model-downloads.json').then((r) => (r.ok ? r.json() : {})).catch(() => ({}));
 const loadingPercent = document.getElementById('loading-percent');
@@ -3510,5 +3539,8 @@ await preloadModels([...new Set([...Object.values(KIT), ...HERO_MODEL_PATHS, ...
     if (loadingFill) loadingFill.style.width = `${fraction * 100}%`;
     loadingBar?.setAttribute('aria-valuenow', String(percent));
 }, modelDownloads);
+window.removeEventListener('pointerdown', startLoadingMusic);
+window.removeEventListener('keydown', startLoadingMusic);
+audio.setLoadingTheme(false); // fades out; the dungeon's own music takes over
 document.getElementById('loading')?.remove();
-new FloorMap(document.getElementById('container'));
+new FloorMap(document.getElementById('container'), audio);

@@ -9,6 +9,14 @@ for (const [k, b] of Object.entries(L.BOX_TYPES)) for (const i of b.pool) if (!L
 const hero = { money: 0, potions: 0, armor: 0, items: [] };
 if (!A.award(hero, 'welcome') || A.award(hero, 'welcome') || hero.boxes.length !== 1) fail('award once');
 if (A.award(hero, 'died') === null || hero.boxes.length !== 1) fail('no-reward achievement');
+// On phones the achievement waits in the folder, and its box comes only when it is claimed
+const phone = { money: 0, potions: 0, armor: 0, items: [], boxes: [] };
+if (!A.award(phone, 'welcome', { defer: true }) || phone.boxes.length !== 0 || phone.unseenAchievements.join() !== 'welcome') fail('deferred award');
+A.award(phone, 'died', { defer: true });
+if (A.award(phone, 'welcome', { defer: true }) || phone.unseenAchievements.length !== 2) fail('deferred award once');
+const claimed = A.claimUnseen(phone);
+if (claimed.map((a) => a.id).join() !== 'welcome,died' || phone.boxes.length !== 1 || phone.unseenAchievements.length !== 0) fail('claim unseen');
+if (A.claimUnseen(phone).length !== 0 || phone.boxes.length !== 1) fail('claim twice');
 // Boxes: tiers give more, items never duplicate, never above tier+1
 let avg = []; for (let t = 0; t < 6; t++) { let m = 0, n = 0, items = 0; for (let k = 0; k < 2000; k++) { const c = L.rollBox({ type: 'adventurer', tier: t }); m += c.money; items += c.items.length; for (const i of c.items) if (L.ITEMS[i].tier > t + 1) fail('item tier too high'); if (new Set(c.items).size !== c.items.length) fail('dup in box'); } avg.push([L.TIERS[t], Math.round(m / 2000), (items / 2000).toFixed(2)]); }
 for (let t = 1; t < 6; t++) if (avg[t][1] <= avg[t - 1][1]) fail('money not increasing');

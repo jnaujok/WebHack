@@ -53,15 +53,60 @@ body {
     margin-top: 6px;
 }
 
+/* Fatigue as a bar: only on touch screens, where it and health are all the HUD shows. On a
+   desktop fatigue is in the supplies line instead. */
+#fatigue {
+    display: none;
+    margin-top: 6px;
+    background: #0d1a3a;
+}
+
+#fatigue-fill {
+    height: 100%;
+    background: #4a78d0;
+    transition: width 0.2s;
+}
+
+#fatigue-text {
+    position: absolute;
+    inset: 0;
+    text-align: center;
+    font-size: 12px;
+    line-height: 18px;
+    font-weight: 600;
+    text-shadow: 0 1px 2px #000;
+}
+
 .help {
     margin-top: 4px;
     font-size: 12px;
     color: #a89f90;
 }
 
+/* The log: the newest two messages, each fading out after a few seconds (hud.js). */
 #log {
     bottom: 12px;
     max-width: 360px;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+    padding: 0;
+    background: none;
+}
+
+#log .log-line {
+    max-width: 100%;
+    box-sizing: border-box;
+    padding: 3px 9px;
+    border-radius: 4px;
+    background: rgba(0, 0, 0, 0.6);
+    animation: log-fade 5s linear forwards;
+}
+
+@keyframes log-fade {
+    0%, 80% { opacity: 1; }
+    100% { opacity: 0; }
 }
 
 #log:empty {
@@ -1343,60 +1388,174 @@ li.with-icon {
     background: rgba(120, 90, 30, 0.9);
 }
 
-/* Make room for the controls: the hot list and log sit above them, the keyboard help goes. */
-body.touch .help {
+/* Phones and tablets. Along the bottom, from the edge up: the controls, the two-line log, then the
+   hot list in one row. --touch-controls-h is the controls' height (touch-controls.js keeps it up
+   to date, so opening "More" pushes the log and hot list up with it). */
+body.touch {
+    --touch-bottom: var(--touch-controls-h, 162px);
+    --log-room: 54px;
+    --slot: min(38px, calc((100vw - 24px - 10px - 27px) / 10));
+}
+
+/* No pinch or double-tap zoom, no long-press menus, no text selection while playing. Panels can
+   still scroll. */
+html.touch,
+body.touch {
+    touch-action: none;
+    overscroll-behavior: none;
+}
+
+body.touch {
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+    -webkit-tap-highlight-color: transparent;
+}
+
+body.touch .panel,
+body.touch #shop {
+    touch-action: pan-x pan-y;
+}
+
+body.touch input,
+body.touch textarea {
+    user-select: text;
+    -webkit-user-select: text;
+}
+
+body.touch img {
+    -webkit-user-drag: none;
+}
+
+/* The HUD is just health and fatigue. */
+body.touch .help,
+body.touch #stats,
+body.touch #gear,
+body.touch #potions,
+body.touch #sound {
     display: none;
+}
+
+body.touch #fatigue:not([hidden]) {
+    display: block;
 }
 
 body.touch #hud {
     top: max(12px, env(safe-area-inset-top));
     left: max(12px, env(safe-area-inset-left));
-    width: min(280px, calc(100vw - 48px));
+    width: min(240px, calc(100vw - 48px));
+    padding: 6px;
     font-size: 13px;
 }
 
-body.touch #hotbar {
-    bottom: 196px;
-    display: grid;
-    grid-template-columns: repeat(5, auto);
-}
-
-body.touch.touch-more-open #hotbar {
-    bottom: 330px;
-}
-
-body.touch.touch-more-open #log {
-    bottom: 434px;
-}
-
-body.touch .hot-slot {
-    width: 38px;
-    height: 38px;
-}
-
-body.touch .hot-slot img {
-    width: 32px;
-    height: 32px;
-}
-
 body.touch #log {
-    bottom: 300px;
-    max-width: calc(100vw - 48px);
+    bottom: calc(var(--touch-bottom) + 4px);
+    left: max(12px, env(safe-area-inset-left));
+    max-width: calc(100vw - 24px);
     font-size: 12px;
 }
 
+body.touch #log .log-line {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+body.touch #hotbar {
+    bottom: calc(var(--touch-bottom) + var(--log-room));
+    display: grid;
+    grid-template-columns: repeat(10, auto);
+    gap: 3px;
+}
+
+body.touch .hot-slot {
+    width: var(--slot);
+    height: var(--slot);
+}
+
+body.touch .hot-slot img {
+    width: calc(var(--slot) - 6px);
+    height: calc(var(--slot) - 6px);
+}
+
 body.touch #hint {
-    bottom: 292px;
+    bottom: calc(var(--touch-bottom) + var(--log-room) + var(--slot) + 18px);
 }
 
-body.touch #achievement {
+/* The achievements folder (phones only): new achievements wait in it, with a count; it flashes
+   when one arrives and glows while any are waiting. Tap it to see them and collect their boxes. */
+#ach-folder {
+    display: none;
+}
+
+body.touch #ach-folder {
+    position: fixed;
     top: max(12px, env(safe-area-inset-top));
-    right: max(16px, env(safe-area-inset-right));
-    bottom: auto;
+    right: max(12px, env(safe-area-inset-right));
+    z-index: 14;
+    display: grid;
+    place-items: center;
+    width: 46px;
+    height: 46px;
+    padding: 0;
+    border: 2px solid #7a5a2a;
+    border-radius: 10px;
+    background: rgba(40, 30, 18, 0.85);
+    color: #6a6050;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
 }
 
-body.touch #log {
+body.touch #ach-folder.has-new {
+    border-color: #4fd8e8;
+    color: #f0c850;
+    box-shadow: 0 0 12px rgba(79, 216, 232, 0.55);
+}
+
+body.touch #ach-folder .ach-count {
+    position: absolute;
+    top: -7px;
+    right: -7px;
+    min-width: 20px;
+    height: 20px;
+    padding: 0 5px;
+    box-sizing: border-box;
+    border-radius: 10px;
+    background: #c8321e;
+    color: #fff;
+    font: 700 12px/20px system-ui, sans-serif;
+    text-align: center;
+    display: none;
+}
+
+body.touch #ach-folder.has-new .ach-count {
+    display: block;
+}
+
+body.touch #ach-folder.active {
+    animation: folder-flash 0.5s ease-in-out 4;
+}
+
+@keyframes folder-flash {
+    0%, 100% { transform: scale(1); background: rgba(40, 30, 18, 0.85); }
+    50% { transform: scale(1.18); background: rgba(79, 216, 232, 0.75); }
+}
+
+body.touch.touch-paused #ach-folder {
+    display: none;
+}
+
+/* Played back from the folder: across the top, under the HUD, and tapping it moves on. */
+body.touch #achievement {
+    top: calc(max(12px, env(safe-area-inset-top)) + 62px);
+    right: max(12px, env(safe-area-inset-right));
     left: max(12px, env(safe-area-inset-left));
+    bottom: auto;
+    width: auto;
+    max-width: 420px;
+    margin-left: auto;
+    box-sizing: border-box;
+    pointer-events: auto;
 }
 
 /* While a panel is open the controls are gone. The hot list hides too (on a small screen it would
@@ -1410,6 +1569,10 @@ body.touch.touch-paused #hotbar {
     bottom: max(12px, env(safe-area-inset-bottom));
 }
 
+body.touch.touch-paused #log {
+    bottom: calc(max(12px, env(safe-area-inset-bottom)) + var(--slot) + 18px);
+}
+
 body.touch.touch-paused #inventory {
     top: calc(50% - 56px);
     max-height: calc(100vh - 140px);
@@ -1419,11 +1582,14 @@ body.touch #banner.tappable {
     pointer-events: auto;
 }
 
-/* Sideways: the hot list goes to the top right, clear of the pad and buttons on any width; the log
-   sits just right of the pad. */
+/* Sideways: the hot list goes to the top right in one row, clear of the pad and buttons on any
+   width; the log sits just right of the pad at the bottom. */
 @media (orientation: landscape) {
-    body.touch #hotbar,
-    body.touch.touch-more-open #hotbar {
+    body.touch {
+        --slot: min(38px, calc((100vw - 24px - 260px - 37px) / 10));
+    }
+
+    body.touch #hotbar {
         top: max(12px, env(safe-area-inset-top));
         right: max(14px, env(safe-area-inset-right));
         bottom: auto;
@@ -1431,14 +1597,13 @@ body.touch #banner.tappable {
         transform: none;
     }
 
-    /* With a panel open, one row along the bottom, below the panel. */
+    /* With a panel open, along the bottom, below the panel. */
     body.touch.touch-paused #hotbar {
         top: auto;
         right: auto;
         bottom: max(12px, env(safe-area-inset-bottom));
         left: 50%;
         transform: translateX(-50%);
-        grid-template-columns: repeat(10, auto);
     }
 
     body.touch.touch-paused #inventory {
@@ -1446,30 +1611,25 @@ body.touch #banner.tappable {
         max-height: calc(100vh - 96px);
     }
 
-    body.touch #log,
-    body.touch.touch-more-open #log {
+    body.touch #log {
         bottom: max(14px, env(safe-area-inset-bottom));
         left: 176px;
         max-width: calc(100vw - 440px);
-        /* Keep the newest lines; older ones drop off the top instead of covering the HUD. */
-        display: flex;
-        flex-direction: column;
-        justify-content: flex-end;
-        max-height: calc(100vh - 230px);
-        overflow: hidden;
-    }
-
-    body.touch #log:empty {
-        display: none;
     }
 
     body.touch #hint {
         bottom: 116px;
     }
 
-    body.touch #hud {
-        max-width: calc(100vw - 290px);
-        max-height: calc(100vh - 190px);
-        overflow: hidden;
+    body.touch #ach-folder {
+        top: calc(max(12px, env(safe-area-inset-top)) + var(--slot) + 22px);
+    }
+
+    /* Over the HUD while it plays: the top right has the hot list, the bottom the controls. */
+    body.touch #achievement {
+        top: max(12px, env(safe-area-inset-top));
+        right: auto;
+        width: min(400px, calc(100vw - 480px));
+        margin-left: 0;
     }
 }

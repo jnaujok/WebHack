@@ -3,6 +3,11 @@
 import { POTIONS } from './potions.js';
 import { SKILLS, FATIGUE, weaponOf, dodgeScore, formatMoney, skillLevel } from './character.js';
 
+/** How many messages the on-screen log shows, how long each stays, and how many are remembered. */
+export const LOG_LINES = 2;
+export const LOG_SECONDS = 5;
+export const LOG_HISTORY = 50;
+
 export const hudMethods = {
     showToast(title, text) {
         const toast = document.getElementById('toast');
@@ -19,17 +24,19 @@ export const hudMethods = {
         element.classList.add('active');
     },
 
+    // The on-screen log shows only the newest LOG_LINES messages, and each fades away after
+    // LOG_SECONDS so it never covers the dungeon for long. this.messages keeps a longer history.
     log(text, kind = '') {
+        if (!this.messages.length) this.dom.log.replaceChildren(); // a fresh history (a new or loaded game)
         this.messages.push({ text, kind });
-        if (this.messages.length > 5) this.messages.shift();
-        this.dom.log.replaceChildren(
-            ...this.messages.map(({ text, kind }) => {
-                const line = document.createElement('div');
-                line.textContent = text;
-                if (kind) line.className = kind;
-                return line;
-            })
-        );
+        if (this.messages.length > LOG_HISTORY) this.messages.shift();
+        const line = document.createElement('div');
+        line.textContent = text;
+        line.className = kind ? `${kind} log-line` : 'log-line';
+        line.style.animationDuration = `${LOG_SECONDS}s`;
+        this.dom.log.append(line);
+        while (this.dom.log.children.length > LOG_LINES) this.dom.log.firstElementChild.remove();
+        setTimeout(() => line.remove(), LOG_SECONDS * 1000);
     },
 
     showBanner(title, subtitle) {
@@ -70,12 +77,19 @@ export const hudMethods = {
         if (hero.boxes.length) {
             supplies.push(this.isSafe(this.cell.i, this.cell.j) ? `Open ${hero.boxes.length} loot box${hero.boxes.length > 1 ? 'es' : ''} (O)` : `Loot boxes ${hero.boxes.length} (open in a safe room)`);
         }
-        if (this.hasSpells(hero)) {
+        // Fatigue also gets its own bar, which is all a phone shows besides health.
+        const casts = this.hasSpells(hero);
+        this.dom.fatigue.hidden = !casts;
+        if (casts) {
             const tired = hero.fatigue >= FATIGUE.exhausted ? ' — exhausted!' : '';
-            supplies.push(`Fatigue ${Math.round(hero.fatigue)}/${FATIGUE.exhausted}${tired}`);
+            const label = `Fatigue ${Math.round(hero.fatigue)}/${FATIGUE.exhausted}${tired}`;
+            supplies.push(label);
+            this.dom.fatigueFill.style.width = `${Math.min(1, hero.fatigue / FATIGUE.exhausted) * 100}%`;
+            this.dom.fatigueText.textContent = label;
         }
         this.dom.potions.textContent = supplies.join(' · ');
         this.renderHotbar();
+        this.updateAchievementFolder();
         if (this.inventoryOpen) this.renderInventory(); // using something from the page changes it
         this.updateHint(true);
         this.inventoryAchievements();

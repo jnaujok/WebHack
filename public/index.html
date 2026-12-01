@@ -3,15 +3,18 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-    <title>3D Floor Map</title>
+    <title>WebHack</title>
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
-    <div id="loading">
+    <div id="loading" role="dialog" aria-labelledby="game-title">
         <div class="loading-box">
-            <div class="loading-title">Loading the dungeon… <span id="loading-percent">0%</span></div>
+            <h1 id="game-title">WebHack</h1>
+            <p class="tagline">Find the stairs. Mind the troll.</p>
+            <button id="enter-dungeon" type="button">Enter the Dungeon</button>
+            <div class="loading-title"><span id="loading-status">Loading the dungeon…</span> <span id="loading-percent">0%</span></div>
             <div id="loading-bar" role="progressbar" aria-label="Loading" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="loading-fill"></div></div>
-            <button id="loading-sound" type="button" aria-pressed="false">♪ Tap anywhere for music</button>
+            <button id="loading-sound" type="button" aria-pressed="false">♪ Music on</button>
         </div>
     </div>
     <div id="container"></div>

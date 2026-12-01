@@ -686,6 +686,50 @@ body {
     text-align: center;
 }
 
+#game-title {
+    margin: 0;
+    font: 600 clamp(2.6rem, 11vw, 4.2rem) Georgia, serif;
+    letter-spacing: 0.08em;
+    color: #e8c060;
+    text-shadow: 0 0 24px rgba(232, 160, 60, 0.35), 0 2px 0 #3a2a10;
+}
+
+#loading .tagline {
+    margin: 0.4rem 0 2rem;
+    font-style: italic;
+    color: #a89878;
+}
+
+#enter-dungeon {
+    display: block;
+    width: 100%;
+    margin-bottom: 1.6rem;
+    padding: 0.9rem 1rem;
+    border: 1px solid #f0c850;
+    border-radius: 6px;
+    background: #6a4a1a;
+    color: #f4e4c0;
+    font: 600 1.25rem Georgia, serif;
+    letter-spacing: 0.06em;
+    cursor: pointer;
+}
+
+#enter-dungeon:hover:not(:disabled),
+#enter-dungeon:focus-visible {
+    background: #85602a;
+}
+
+#enter-dungeon:disabled {
+    opacity: 0.75;
+    cursor: wait;
+}
+
+#loading.leaving {
+    opacity: 0;
+    transition: opacity 0.6s ease-out;
+    pointer-events: none;
+}
+
 #loading-percent {
     font-variant-numeric: tabular-nums;
 }

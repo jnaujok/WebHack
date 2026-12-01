@@ -1288,6 +1288,8 @@ body.touch .help {
 }
 
 body.touch #hud {
+    top: max(12px, env(safe-area-inset-top));
+    left: max(12px, env(safe-area-inset-left));
     width: min(280px, calc(100vw - 48px));
     font-size: 13px;
 }
@@ -1327,28 +1329,77 @@ body.touch #hint {
 }
 
 body.touch #achievement {
-    top: 12px;
+    top: max(12px, env(safe-area-inset-top));
+    right: max(16px, env(safe-area-inset-right));
     bottom: auto;
+}
+
+body.touch #log {
+    left: max(12px, env(safe-area-inset-left));
+}
+
+/* While a panel is open the controls are gone. The hot list hides too (on a small screen it would
+   cover the panel's buttons), except with the inventory, which assigns to it: then it drops to the
+   bottom and the inventory leaves room above it. */
+body.touch.touch-paused #hotbar:not(.assigning) {
+    display: none;
+}
+
+body.touch.touch-paused #hotbar {
+    bottom: max(12px, env(safe-area-inset-bottom));
+}
+
+body.touch.touch-paused #inventory {
+    top: calc(50% - 56px);
+    max-height: calc(100vh - 140px);
 }
 
 body.touch #banner.tappable {
     pointer-events: auto;
 }
 
-/* Sideways: the hot list and log sit just right of the pad, clear of the buttons. */
+/* Sideways: the hot list goes to the top right, clear of the pad and buttons on any width; the log
+   sits just right of the pad. */
 @media (orientation: landscape) {
     body.touch #hotbar,
     body.touch.touch-more-open #hotbar {
-        bottom: 14px;
-        left: 176px;
+        top: max(12px, env(safe-area-inset-top));
+        right: max(14px, env(safe-area-inset-right));
+        bottom: auto;
+        left: auto;
         transform: none;
+    }
+
+    /* With a panel open, one row along the bottom, below the panel. */
+    body.touch.touch-paused #hotbar {
+        top: auto;
+        right: auto;
+        bottom: max(12px, env(safe-area-inset-bottom));
+        left: 50%;
+        transform: translateX(-50%);
+        grid-template-columns: repeat(10, auto);
+    }
+
+    body.touch.touch-paused #inventory {
+        top: calc(50% - 34px);
+        max-height: calc(100vh - 96px);
     }
 
     body.touch #log,
     body.touch.touch-more-open #log {
-        bottom: 116px;
+        bottom: max(14px, env(safe-area-inset-bottom));
         left: 176px;
         max-width: calc(100vw - 440px);
+        /* Keep the newest lines; older ones drop off the top instead of covering the HUD. */
+        display: flex;
+        flex-direction: column;
+        justify-content: flex-end;
+        max-height: calc(100vh - 230px);
+        overflow: hidden;
+    }
+
+    body.touch #log:empty {
+        display: none;
     }
 
     body.touch #hint {
@@ -1356,6 +1407,7 @@ body.touch #banner.tappable {
     }
 
     body.touch #hud {
+        max-width: calc(100vw - 290px);
         max-height: calc(100vh - 190px);
         overflow: hidden;
     }

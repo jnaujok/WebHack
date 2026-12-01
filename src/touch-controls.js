@@ -142,15 +142,31 @@ export function setupTouchControls(game) {
     moreToggle.addEventListener('click', () => showMore(more.hidden));
     actions.append(more, menus, main);
 
+    // Taps act on pointerdown, for speed. Screen readers (and anything else that clicks without a
+    // pointer) act on click instead; a click just after a tap is the tap's own and is skipped.
+    let lastTap = -Infinity;
+    const activate = (b) => {
+        // After dying, Attack starts a new character, as R does on a keyboard.
+        if (game.dead && b.dataset.code === 'Space') return press('KeyR', 'r');
+        press(b.dataset.code, b.dataset.key);
+        if (b.dataset.code === 'KeyO' || b.dataset.code === 'KeyM') showMore(false);
+    };
     actions.addEventListener('pointerdown', (e) => {
         const b = e.target.closest('button[data-code]');
         if (!b) return;
         e.preventDefault(); // no focus, no double-tap zoom, no click delay
         b.classList.add('pressed');
-        // After dying, Attack starts a new character, as R does on a keyboard.
-        if (game.dead && b.dataset.code === 'Space') return press('KeyR', 'r');
-        press(b.dataset.code, b.dataset.key);
-        if (b.dataset.code === 'KeyO' || b.dataset.code === 'KeyM') showMore(false);
+        lastTap = performance.now();
+        activate(b);
+    });
+    actions.addEventListener('click', (e) => {
+        const b = e.target.closest('button[data-code]');
+        if (!b || performance.now() - lastTap < 1000) return;
+        activate(b);
+    });
+    // Enter or Space on a focused button clicks it; don't let the game also read the key.
+    root.addEventListener('keydown', (e) => {
+        if (e.target.closest('button') && (e.code === 'Enter' || e.code === 'Space')) e.stopPropagation();
     });
     const unpress = (e) => e.target.closest?.('button')?.classList.remove('pressed');
     actions.addEventListener('pointerup', unpress);
@@ -172,11 +188,15 @@ export function setupTouchControls(game) {
         const busy = !!(game.creating || game.menuOpen || game.shopOpen || game.sheetOpen || game.inventoryOpen || game.boxesOpen);
         if (busy !== root.classList.contains('hidden')) {
             root.classList.toggle('hidden', busy);
+            document.body.classList.toggle('touch-paused', busy);
             if (busy) {
                 showMore(false);
                 if (padPointer !== null) endPad({ pointerId: padPointer });
             }
         }
+        // A stun or paralysis lets go of every held key; keep walking once it wears off if the thumb
+        // is still on the pad (onKeyDown ignores the press until then).
+        if (!busy && padCode && !game.heldKeys.includes(padCode)) press(padCode, padCode);
         game.dom.banner.classList.toggle('tappable', !!game.dead);
         requestAnimationFrame(watch);
     };

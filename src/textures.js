@@ -20,15 +20,18 @@ export const MAX_TEXTURE_SIZE = IS_MOBILE ? 1024 : 2048;
 
 const MAX_DECODES = 2; // full-size images being decoded at once
 
-// Safari before 17 has createImageBitmap bugs (GLTFLoader avoids it there too), so decode with an <img>.
-const safariVersion = (() => {
-    if (typeof navigator === 'undefined') return -1;
-    const ua = navigator.userAgent;
-    if (!/^((?!chrome|android).)*safari/i.test(ua)) return -1;
-    const match = ua.match(/Version\/(\d+)/);
-    return match ? Number(match[1]) : -1;
-})();
-const USE_BITMAPS = typeof createImageBitmap === 'function' && !(safariVersion >= 0 && safariVersion < 17);
+// WebKit before 17 has createImageBitmap bugs (GLTFLoader avoids it there too), so decode with an <img>.
+// Every iOS browser is WebKit, and Chrome or Firefox on iOS carry no Safari "Version/", so on iOS
+// the OS version is the WebKit version. A Safari-style agent with no readable version counts as old.
+export function oldWebKit(ua) {
+    const ios = ua.match(/(?:iPhone|iPad|iPod).*? OS (\d+)_/);
+    if (ios) return Number(ios[1]) < 17;
+    if (!/^((?!chrome|chromium|android|edg).)*safari/i.test(ua)) return false;
+    const version = ua.match(/Version\/(\d+)/);
+    return !version || Number(version[1]) < 17;
+}
+const OLD_WEBKIT = typeof navigator !== 'undefined' && oldWebKit(navigator.userAgent ?? '');
+const USE_BITMAPS = typeof createImageBitmap === 'function' && !OLD_WEBKIT;
 
 /** The size an image of width x height is shrunk to (unchanged if it already fits). */
 export function cappedSize(width, height, max = MAX_TEXTURE_SIZE) {
@@ -39,15 +42,21 @@ export function cappedSize(width, height, max = MAX_TEXTURE_SIZE) {
 let active = 0;
 const waiting = [];
 async function limited(task) {
-    if (active >= MAX_DECODES) await new Promise((resolve) => waiting.push(resolve));
-    active++;
+    // A finishing task hands its slot straight to the next one waiting, so nothing can slip in between.
+    if (active < MAX_DECODES) active++;
+    else await new Promise((resolve) => waiting.push(resolve));
     try {
         return await task();
     } finally {
-        active--;
-        waiting.shift()?.();
+        const next = waiting.shift();
+        if (next) next();
+        else active--;
     }
 }
+
+/** For tests: runs task under the decode limit. */
+export const withDecodeSlot = limited;
+export { MAX_DECODES };
 
 async function decode(blob) {
     if (USE_BITMAPS) return createImageBitmap(blob, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' });

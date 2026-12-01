@@ -53,6 +53,7 @@ class FloorMap {
             menuSlots: document.getElementById('menu-slots'),
             menuStatus: document.getElementById('menu-status'),
             achievement: document.getElementById('achievement'),
+            achFolder: document.getElementById('ach-folder'),
             boxes: document.getElementById('boxes'),
             boxesBody: document.getElementById('boxes-body'),
             inventory: document.getElementById('inventory'),

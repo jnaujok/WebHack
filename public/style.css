@@ -1438,10 +1438,80 @@ body.touch #hint {
     bottom: calc(var(--touch-bottom) + var(--log-room) + var(--slot) + 18px);
 }
 
-body.touch #achievement {
+/* The achievements folder (phones only): new achievements wait in it, with a count; it flashes
+   when one arrives and glows while any are waiting. Tap it to see them and collect their boxes. */
+#ach-folder {
+    display: none;
+}
+
+body.touch #ach-folder {
+    position: fixed;
     top: max(12px, env(safe-area-inset-top));
-    right: max(16px, env(safe-area-inset-right));
+    right: max(12px, env(safe-area-inset-right));
+    z-index: 14;
+    display: grid;
+    place-items: center;
+    width: 46px;
+    height: 46px;
+    padding: 0;
+    border: 2px solid #7a5a2a;
+    border-radius: 10px;
+    background: rgba(40, 30, 18, 0.85);
+    color: #6a6050;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+}
+
+body.touch #ach-folder.has-new {
+    border-color: #4fd8e8;
+    color: #f0c850;
+    box-shadow: 0 0 12px rgba(79, 216, 232, 0.55);
+}
+
+body.touch #ach-folder .ach-count {
+    position: absolute;
+    top: -7px;
+    right: -7px;
+    min-width: 20px;
+    height: 20px;
+    padding: 0 5px;
+    box-sizing: border-box;
+    border-radius: 10px;
+    background: #c8321e;
+    color: #fff;
+    font: 700 12px/20px system-ui, sans-serif;
+    text-align: center;
+    display: none;
+}
+
+body.touch #ach-folder.has-new .ach-count {
+    display: block;
+}
+
+body.touch #ach-folder.active {
+    animation: folder-flash 0.5s ease-in-out 4;
+}
+
+@keyframes folder-flash {
+    0%, 100% { transform: scale(1); background: rgba(40, 30, 18, 0.85); }
+    50% { transform: scale(1.18); background: rgba(79, 216, 232, 0.75); }
+}
+
+body.touch.touch-paused #ach-folder {
+    display: none;
+}
+
+/* Played back from the folder: across the top, under the HUD, and tapping it moves on. */
+body.touch #achievement {
+    top: calc(max(12px, env(safe-area-inset-top)) + 62px);
+    right: max(12px, env(safe-area-inset-right));
+    left: max(12px, env(safe-area-inset-left));
     bottom: auto;
+    width: auto;
+    max-width: 420px;
+    margin-left: auto;
+    box-sizing: border-box;
+    pointer-events: auto;
 }
 
 /* While a panel is open the controls are gone. The hot list hides too (on a small screen it would
@@ -1505,5 +1575,17 @@ body.touch #banner.tappable {
 
     body.touch #hint {
         bottom: 116px;
+    }
+
+    body.touch #ach-folder {
+        top: calc(max(12px, env(safe-area-inset-top)) + var(--slot) + 22px);
+    }
+
+    /* Over the HUD while it plays: the top right has the hot list, the bottom the controls. */
+    body.touch #achievement {
+        top: max(12px, env(safe-area-inset-top));
+        right: auto;
+        width: min(400px, calc(100vw - 480px));
+        margin-left: 0;
     }
 }

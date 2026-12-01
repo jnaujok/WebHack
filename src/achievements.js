@@ -407,16 +407,30 @@ export const ACHIEVEMENTS = {
 
 /**
  * Awards an achievement if the hero hasn't earned it yet. Returns the achievement (with its id)
- * when newly earned, else null. A reward box goes into the hero's unopened boxes.
+ * when newly earned, else null. A reward box goes into the hero's unopened boxes, unless `defer`
+ * is set (phones): then the achievement waits, unseen, in hero.unseenAchievements and its box comes
+ * with claimUnseen().
  */
-export function award(hero, id) {
+export function award(hero, id, { defer = false } = {}) {
     const achievement = ACHIEVEMENTS[id];
     if (!achievement) throw new Error(`Unknown achievement: ${id}`);
     hero.achievements ??= {};
     if (hero.achievements[id]) return null;
     hero.achievements[id] = true;
-    if (achievement.reward) (hero.boxes ??= []).push({ ...achievement.reward });
+    if (defer) (hero.unseenAchievements ??= []).push(id);
+    else if (achievement.reward) (hero.boxes ??= []).push({ ...achievement.reward });
     return { id, ...achievement };
+}
+
+/** Hands over the waiting achievements: their boxes go into the pack; returns them, oldest first. */
+export function claimUnseen(hero) {
+    const ids = hero.unseenAchievements ?? [];
+    hero.unseenAchievements = [];
+    return ids.filter((id) => ACHIEVEMENTS[id]).map((id) => {
+        const achievement = ACHIEVEMENTS[id];
+        if (achievement.reward) (hero.boxes ??= []).push({ ...achievement.reward });
+        return { id, ...achievement };
+    });
 }
 
 /** How many achievements there are, and how many the hero has. */

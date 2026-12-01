@@ -1,7 +1,7 @@
 // Achievements and their announcements, safe rooms, and opening loot boxes.
 // These are FloorMap methods (app.js adds them to the class), so `this` is the game.
 import * as THREE from 'three';
-import { award } from './achievements.js';
+import { award, claimUnseen } from './achievements.js';
 import { ITEMS, TIER_COLORS, boxName, rollBox, applyBox } from './loot.js';
 import { POTIONS } from './potions.js';
 import { ARMORS, lightRadius, armorRank, formatMoney } from './character.js';
@@ -20,15 +20,56 @@ export const rewardMethods = {
     },
 
     // Awards an achievement (once per character) and queues the System AI's announcement.
+    // On phones (this.touchUi) the announcement waits in the achievements folder instead, and so
+    // does its loot box, until the player taps the folder (playAchievements).
     achieve(id) {
-        const earned = award(this.hero, id);
+        const earned = award(this.hero, id, { defer: !!this.touchUi });
         if (!earned) return;
-        const reward = earned.reward ? `Reward: ${boxName(earned.reward)}` : 'Reward: nothing. Absolutely nothing';
         const title = /[!?.]$/.test(earned.title) ? earned.title : `${earned.title}!`;
+        if (this.touchUi) {
+            this.log(`New achievement: ${title}`, 'gold');
+            this.audio.play('achievement');
+            this.updateAchievementFolder(true);
+            this.updateHud();
+            return;
+        }
+        const reward = earned.reward ? `Reward: ${boxName(earned.reward)}` : 'Reward: nothing. Absolutely nothing';
         this.log(`Achievement: ${title} ${reward}.`, 'gold');
         this.announcements.push(earned);
         if (!this.announcing) this.nextAnnouncement();
         this.updateHud();
+    },
+
+    // The folder was tapped: hand over the waiting achievements (and their boxes) and show them.
+    playAchievements() {
+        const waiting = claimUnseen(this.hero);
+        if (!waiting.length) return;
+        for (const earned of waiting) {
+            if (earned.reward) this.log(`${earned.title}: you receive a ${boxName(earned.reward)}.`, 'gold');
+        }
+        this.announcements.push(...waiting);
+        if (!this.announcing) this.nextAnnouncement();
+        this.updateHud();
+    },
+
+    // The achievements folder (phones): its count badge, and a flash when something new goes in.
+    updateAchievementFolder(flash = false) {
+        // A save from a phone opened on a computer (no folder): show what was waiting right away.
+        if (!this.touchUi && this.hero?.unseenAchievements?.length) return this.playAchievements();
+        const folder = this.dom.achFolder;
+        if (!folder) return;
+        const count = this.hero?.unseenAchievements?.length ?? 0;
+        folder.querySelector('.ach-count').textContent = count > 9 ? '9+' : String(count);
+        folder.classList.toggle('has-new', count > 0);
+        folder.setAttribute('aria-label', count ? `Achievements: ${count} new, tap to see` : 'Achievements: nothing new');
+        if (flash) this.pulse(folder);
+    },
+
+    // Tapping the announcement moves on to the next one.
+    skipAnnouncement() {
+        if (!this.announcing) return;
+        clearTimeout(this.announceTimer);
+        this.nextAnnouncement();
     },
 
     nextAnnouncement() {
@@ -51,7 +92,8 @@ export const rewardMethods = {
         void box.offsetWidth; // restart the slide-in
         box.style.animation = '';
         this.audio.play('achievement');
-        setTimeout(() => this.nextAnnouncement(), ACHIEVEMENT_SECONDS * 1000);
+        clearTimeout(this.announceTimer);
+        this.announceTimer = setTimeout(() => this.nextAnnouncement(), ACHIEVEMENT_SECONDS * 1000);
     },
 
     // Checks achievements about what the hero is carrying (cheap; run whenever the HUD updates).

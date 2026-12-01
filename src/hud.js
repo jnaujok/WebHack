@@ -89,6 +89,7 @@ export const hudMethods = {
         }
         this.dom.potions.textContent = supplies.join(' · ');
         this.renderHotbar();
+        this.updateAchievementFolder();
         if (this.inventoryOpen) this.renderInventory(); // using something from the page changes it
         this.updateHint(true);
         this.inventoryAchievements();

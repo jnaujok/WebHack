@@ -81,6 +81,7 @@ export function setupTouchControls(game) {
     const coarse = window.matchMedia?.('(pointer: coarse)').matches ?? false;
     if (!wantsTouchControls(location.search, coarse)) return false;
     document.body.classList.add('touch');
+    game.touchUi = true; // achievements wait in the folder (rewards.js)
     document.documentElement.classList.add('touch');
     blockBrowserGestures();
 
@@ -198,6 +199,13 @@ export function setupTouchControls(game) {
     actions.addEventListener('pointercancel', unpress);
     actions.addEventListener('pointerout', unpress);
     root.addEventListener('contextmenu', (e) => e.preventDefault());
+
+    // The achievements folder plays back what's new; tapping an announcement skips to the next.
+    game.dom.achFolder?.addEventListener('click', () => {
+        game.audio?.unlock();
+        game.playAchievements();
+    });
+    game.dom.achievement?.addEventListener('click', () => game.skipAnnouncement());
 
     // The banner after dying can be tapped too.
     game.dom.banner.addEventListener('click', () => {

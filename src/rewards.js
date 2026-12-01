@@ -133,7 +133,7 @@ export const rewardMethods = {
             if (contents.money) list.append(el('li', '', formatMoney(contents.money)));
             for (const [type, count] of Object.entries(contents.potionTypes ?? {})) {
                 const li = el('li', 'with-icon');
-                li.append(iconImage(potionIcon(type)), document.createTextNode(`${count} × ${POTIONS[type].name.toLowerCase()}${hotbarKeyOf(hero, `potion:${type}`) ? ` (key ${hotbarKeyOf(hero, `potion:${type}`)})` : ''}`));
+                li.append(iconImage(potionIcon(type)), document.createTextNode(`${count} × ${POTIONS[type].name.toLowerCase()}${hotbarKeyOf(this.hero, `potion:${type}`) ? ` (key ${hotbarKeyOf(this.hero, `potion:${type}`)})` : ''}`));
                 list.append(li);
             }
             if (contents.hardened) list.append(el('li', '', `Armor hardened +${contents.hardened} (armor rank ${armorRank(this.hero)})`));

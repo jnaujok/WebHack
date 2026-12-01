@@ -1157,3 +1157,206 @@ li.with-icon {
         bottom: 84px;
     }
 }
+
+/* Touch controls (touch-controls.js): shown on phones and tablets only. */
+#touch-controls {
+    position: fixed;
+    inset: auto 0 0 0;
+    z-index: 15;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    padding: 0 max(14px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+    pointer-events: none;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+}
+
+#touch-controls.hidden {
+    display: none;
+}
+
+#touch-pad {
+    position: relative;
+    width: 148px;
+    height: 148px;
+    border: 2px solid rgba(240, 200, 80, 0.35);
+    border-radius: 50%;
+    background: rgba(0, 0, 0, 0.35);
+    pointer-events: auto;
+    touch-action: none;
+}
+
+.pad-arrow {
+    position: absolute;
+    width: 0;
+    height: 0;
+    border: 11px solid transparent;
+    opacity: 0.6;
+}
+
+.pad-up { top: 8px; left: calc(50% - 11px); border-bottom: 14px solid #f0c850; border-top: 0; }
+.pad-down { bottom: 8px; left: calc(50% - 11px); border-top: 14px solid #f0c850; border-bottom: 0; }
+.pad-left { left: 8px; top: calc(50% - 11px); border-right: 14px solid #f0c850; border-left: 0; }
+.pad-right { right: 8px; top: calc(50% - 11px); border-left: 14px solid #f0c850; border-right: 0; }
+
+#touch-pad[data-dir='ArrowUp'] .pad-up,
+#touch-pad[data-dir='ArrowDown'] .pad-down,
+#touch-pad[data-dir='ArrowLeft'] .pad-left,
+#touch-pad[data-dir='ArrowRight'] .pad-right {
+    opacity: 1;
+}
+
+.pad-knob {
+    position: absolute;
+    top: calc(50% - 26px);
+    left: calc(50% - 26px);
+    width: 52px;
+    height: 52px;
+    border: 2px solid #7a5a2a;
+    border-radius: 50%;
+    background: rgba(60, 44, 24, 0.85);
+    pointer-events: none;
+}
+
+#touch-actions {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 8px;
+}
+
+.touch-main,
+.touch-row,
+.touch-more {
+    display: flex;
+    gap: 8px;
+    pointer-events: auto;
+}
+
+.touch-main {
+    align-items: flex-end;
+}
+
+.touch-more {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    max-width: 236px;
+}
+
+.touch-more[hidden] {
+    display: none;
+}
+
+.touch-btn {
+    width: 58px;
+    height: 58px;
+    padding: 0;
+    border: 2px solid #7a5a2a;
+    border-radius: 50%;
+    background: rgba(40, 30, 18, 0.85);
+    color: #f0e6d2;
+    font: 600 13px system-ui, sans-serif;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.touch-btn.big {
+    width: 76px;
+    height: 76px;
+    border-color: #b8402a;
+    background: rgba(90, 24, 16, 0.85);
+    font-size: 15px;
+}
+
+.touch-btn.small {
+    width: 52px;
+    height: 36px;
+    border-radius: 8px;
+    font-size: 12px;
+}
+
+.touch-btn.pressed {
+    border-color: #f0c850;
+    background: rgba(120, 90, 30, 0.9);
+}
+
+/* Make room for the controls: the hot list and log sit above them, the keyboard help goes. */
+body.touch .help {
+    display: none;
+}
+
+body.touch #hud {
+    width: min(280px, calc(100vw - 48px));
+    font-size: 13px;
+}
+
+body.touch #hotbar {
+    bottom: 196px;
+    display: grid;
+    grid-template-columns: repeat(5, auto);
+}
+
+body.touch.touch-more-open #hotbar {
+    bottom: 330px;
+}
+
+body.touch.touch-more-open #log {
+    bottom: 434px;
+}
+
+body.touch .hot-slot {
+    width: 38px;
+    height: 38px;
+}
+
+body.touch .hot-slot img {
+    width: 32px;
+    height: 32px;
+}
+
+body.touch #log {
+    bottom: 300px;
+    max-width: calc(100vw - 48px);
+    font-size: 12px;
+}
+
+body.touch #hint {
+    bottom: 292px;
+}
+
+body.touch #achievement {
+    top: 12px;
+    bottom: auto;
+}
+
+body.touch #banner.tappable {
+    pointer-events: auto;
+}
+
+/* Sideways: the hot list and log sit just right of the pad, clear of the buttons. */
+@media (orientation: landscape) {
+    body.touch #hotbar,
+    body.touch.touch-more-open #hotbar {
+        bottom: 14px;
+        left: 176px;
+        transform: none;
+    }
+
+    body.touch #log,
+    body.touch.touch-more-open #log {
+        bottom: 116px;
+        left: 176px;
+        max-width: calc(100vw - 440px);
+    }
+
+    body.touch #hint {
+        bottom: 116px;
+    }
+
+    body.touch #hud {
+        max-height: calc(100vh - 190px);
+        overflow: hidden;
+    }
+}

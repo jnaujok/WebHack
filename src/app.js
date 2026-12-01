@@ -421,9 +421,10 @@ enterButton?.addEventListener('click', () => {
     }
     startGame();
 });
-// Enter (or Space) on the keyboard presses it too.
+// Enter (or Space) on the keyboard presses it too, unless a button has focus: that button
+// (Enter the Dungeon itself, or the music toggle) keeps its own Enter and Space.
 const pressEnterKey = (e) => {
-    if ((e.code === 'Enter' || e.code === 'NumpadEnter' || e.code === 'Space') && !entered && e.target !== enterButton) {
+    if ((e.code === 'Enter' || e.code === 'NumpadEnter' || e.code === 'Space') && !entered && !e.target?.closest?.('button, a, input, select, textarea')) {
         e.preventDefault();
         enterButton?.click();
     }

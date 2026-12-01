@@ -58,6 +58,15 @@ The repository includes about 324 MB of 3D model assets, so the first clone take
 While creating a hero, press **R** to reroll and **Enter** to begin. After dying, press **R** to
 start again.
 
+### On a phone or tablet
+
+Touch screens get on-screen controls: a movement pad at the bottom left (hold it to keep walking,
+slide your thumb to turn) and buttons at the bottom right for Attack, Use (E) and Drink (Q), plus
+Bag, Hero and Menu. **More** shows the spells, prayers, caltrops, traps, loot boxes and sound
+buttons. Tap a hot-list slot to use it, drag the dungeon to turn the camera and pinch to zoom. After
+dying, tap the banner or Attack to start again. Add `?touch=1` to the address to show the controls
+on any screen, or `?touch=0` to hide them.
+
 ## Running the tests
 
 ```sh
@@ -84,6 +93,7 @@ src/                Game code (ES modules loaded directly by the browser)
   combat.js         Combat rules
   monsters.js       Monster definitions
   inventory.js      Inventory and hotbar
+  touch-controls.js On-screen controls for phones and tablets
   models.js         Model loading and animation helpers
   ...
 tests/              Node test scripts

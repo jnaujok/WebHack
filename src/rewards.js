@@ -1,0 +1,159 @@
+// Achievements and their announcements, safe rooms, and opening loot boxes.
+// These are FloorMap methods (app.js adds them to the class), so `this` is the game.
+import * as THREE from 'three';
+import { award } from './achievements.js';
+import { ITEMS, TIER_COLORS, boxName, rollBox, applyBox } from './loot.js';
+import { POTIONS } from './potions.js';
+import { ARMORS, lightRadius, armorRank, formatMoney } from './character.js';
+import { itemIcon, potionIcon, boxIcon } from './icons.js';
+import { hotbarKeyOf, autoSlot } from './inventory.js';
+import { SQUARE_SIZE, ACHIEVEMENT_SECONDS, cellKey, iconImage } from './shared.js';
+
+export const rewardMethods = {
+    // ---- Achievements, loot boxes and safe rooms ----
+
+    // Counts something for achievements (kept with the character); returns the new count.
+    count(key, n = 1) {
+        const { stats } = this.hero;
+        stats[key] = (stats[key] ?? 0) + n;
+        return stats[key];
+    },
+
+    // Awards an achievement (once per character) and queues the System AI's announcement.
+    achieve(id) {
+        const earned = award(this.hero, id);
+        if (!earned) return;
+        const reward = earned.reward ? `Reward: ${boxName(earned.reward)}` : 'Reward: nothing. Absolutely nothing';
+        const title = /[!?.]$/.test(earned.title) ? earned.title : `${earned.title}!`;
+        this.log(`Achievement: ${title} ${reward}.`, 'gold');
+        this.announcements.push(earned);
+        if (!this.announcing) this.nextAnnouncement();
+        this.updateHud();
+    },
+
+    nextAnnouncement() {
+        const next = this.announcements.shift();
+        const box = this.dom.achievement;
+        if (!next) {
+            this.announcing = false;
+            box.hidden = true;
+            return;
+        }
+        this.announcing = true;
+        box.querySelector('.ach-title').textContent = next.title;
+        box.querySelector('.ach-text').textContent = next.text;
+        const reward = box.querySelector('.ach-reward');
+        reward.textContent = next.reward ? `Reward: ${boxName(next.reward)}` : 'Reward: the satisfaction of a job done. Barely.';
+        reward.className = `ach-reward${next.reward ? '' : ' none'}`;
+        reward.style.color = next.reward ? TIER_COLORS[next.reward.tier] : '';
+        box.hidden = false;
+        box.style.animation = 'none';
+        void box.offsetWidth; // restart the slide-in
+        box.style.animation = '';
+        this.audio.play('achievement');
+        setTimeout(() => this.nextAnnouncement(), ACHIEVEMENT_SECONDS * 1000);
+    },
+
+    // Checks achievements about what the hero is carrying (cheap; run whenever the HUD updates).
+    inventoryAchievements() {
+        const { hero } = this;
+        if (hero.potions >= 5) this.achieve('prepper');
+        if (hero.money >= 10000) this.achieve('rich');
+        if (hero.items.length >= 5) this.achieve('collector');
+    },
+
+    isSafe(i, j) {
+        const room = this.roomIndex?.[i]?.[j] ?? -1;
+        return room >= 0 && (this.plan.safeRooms ?? []).includes(room);
+    },
+
+    // A glowing ward on the floor of each safe room, so it reads from across the room.
+    createSafeWards() {
+        for (const n of this.plan.safeRooms) {
+            const r = this.dungeon.rooms[n];
+            const ward = new THREE.Group();
+            const material = new THREE.MeshBasicMaterial({ color: 0x4fd8e8, transparent: true, opacity: 0.45, blending: THREE.AdditiveBlending, depthWrite: false });
+            for (const [inner, outer] of [[1.55, 1.7], [1.25, 1.32]]) {
+                ward.add(new THREE.Mesh(new THREE.RingGeometry(inner, outer, 64).rotateX(-Math.PI / 2), material));
+            }
+            ward.position.set(this.toWorld(r.x + r.width / 2), this.floorAt(r.x + (r.width >> 1), r.y + (r.height >> 1)) + 0.03, this.toWorld(r.y + r.height / 2));
+            ward.visible = false;
+            this.levelGroup.add(ward);
+            (this.wards ??= []).push({ ward, cell: cellKey(Math.floor(r.x + r.width / 2), Math.floor(r.y + r.height / 2)), room: n });
+        }
+    },
+
+    // O: open every unopened loot box, but only in a safe room.
+    openBoxes() {
+        const { hero } = this;
+        if (this.dead) return;
+        if (!hero.boxes.length) return this.log('You have no loot boxes. Do something worth rewarding.');
+        if (!this.isSafe(this.cell.i, this.cell.j)) {
+            this.audio.play('denied');
+            return this.log('Loot boxes can only be opened in a safe room. The System AI insists. It has a clipboard.');
+        }
+        const results = hero.boxes.map((box) => {
+            const contents = rollBox(box, hero.items, Math.random, this.depth);
+            applyBox(hero, contents, ARMORS.length - 1);
+            for (const type of Object.keys(contents.potionTypes ?? {})) autoSlot(hero, `potion:${type}`);
+            if (contents.caltrops) autoSlot(hero, 'tool:caltrops');
+            return { box, contents };
+        });
+        hero.boxes = [];
+        this.audio.play('boxOpen');
+        this.renderBoxes(results);
+        this.toggleBoxes(true);
+        this.achieve('unboxing');
+        this.warrior.setTorchRadius(lightRadius(hero) * SQUARE_SIZE);
+        this.refreshView();
+        this.updateHud();
+    },
+
+    renderBoxes(results) {
+        const el = (tag, className, text) => {
+            const node = document.createElement(tag);
+            if (className) node.className = className;
+            if (text !== undefined) node.textContent = text;
+            return node;
+        };
+        const intro = el('p', 'box-system', `SYSTEM: Opening ${results.length} box${results.length > 1 ? 'es' : ''}. Please contain your excitement. We certainly will.`);
+        const cards = results.map(({ box, contents }, k) => {
+            const card = el('div', 'box-result');
+            card.style.borderLeftColor = TIER_COLORS[box.tier];
+            card.style.animationDelay = `${k * 0.12}s`;
+            const title = el('h3');
+            title.append(iconImage(boxIcon(box, true), 'icon box-icon'), document.createTextNode(boxName(box)));
+            title.style.color = TIER_COLORS[box.tier];
+            const list = el('ul');
+            for (const key of contents.items) {
+                const li = el('li', 'item');
+                li.append(iconImage(itemIcon(key), 'icon item-icon'), el('strong', '', ITEMS[key].name), el('span', 'item-text', ITEMS[key].text));
+                list.append(li);
+            }
+            if (contents.money) list.append(el('li', '', formatMoney(contents.money)));
+            for (const [type, count] of Object.entries(contents.potionTypes ?? {})) {
+                const li = el('li', 'with-icon');
+                li.append(iconImage(potionIcon(type)), document.createTextNode(`${count} × ${POTIONS[type].name.toLowerCase()}${hotbarKeyOf(this.hero, `potion:${type}`) ? ` (key ${hotbarKeyOf(this.hero, `potion:${type}`)})` : ''}`));
+                list.append(li);
+            }
+            if (contents.hardened) list.append(el('li', '', `Armor hardened +${contents.hardened} (armor rank ${armorRank(this.hero)})`));
+            if (contents.caltrops) list.append(el('li', '', `${contents.caltrops} caltrops`));
+            if (contents.enchant) list.append(el('li', '', `Weapon enchantment +${contents.enchant} (to hit and damage, up to +5)`));
+            if (contents.armor > (contents.hardened ?? 0)) list.append(el('li', '', `Armor upgrade: now wearing ${ARMORS[this.hero.armor].name}`));
+            for (const key of contents.items) {
+                if (ITEMS[key].effects.maxHealth) list.append(el('li', '', `Maximum health is now ${this.hero.maxHealth}`));
+            }
+            if (!list.children.length) list.append(el('li', '', 'Dust. A small, disappointed amount of dust.'));
+            card.append(title, list);
+            return card;
+        });
+        this.dom.boxesBody.replaceChildren(intro, ...cards);
+    },
+
+    toggleBoxes(open) {
+        this.boxesOpen = open;
+        this.dom.boxes.hidden = !open;
+        if (open) this.heldKeys = [];
+        else this.lastFrame = performance.now();
+    },
+};

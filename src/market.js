@@ -1,7 +1,7 @@
 // The market: the shop room holds several merchants' stalls along its walls, and the doorway of
 // the Training Guild (where skills are learned and trained). Pure layout rules, so they can be
 // tested in Node.
-import { edgeKey } from './dungeon.js';
+import { canMove, ROOM } from './dungeon.js';
 
 export const STALLS = {
     apothecary: { name: 'Apothecary', title: 'The Apothecary', greeting: '"Draughts, tonics, antidotes. Don\'t ask what\'s in them. I certainly don\'t."' },
@@ -30,14 +30,17 @@ const key = ([i, j]) => `${i},${j}`;
  */
 export function planMarket(dungeon, roomIndex, random = Math.random) {
     const r = dungeon.rooms[roomIndex];
-    const inRoom = ([i, j]) => i >= r.x && i < r.x + r.width && j >= r.y && j < r.y + r.height;
-    const isWall = ([i, j], [di, dj]) => !dungeon.doorEdges.has(edgeKey(i, j, i + di, j + dj));
+    // A shaped room (L, cross, round, pillars) has squares of rock inside its rectangle, and a
+    // corridor can run through those corners, so only the room's own floor squares count. A wall
+    // is any edge you can't walk through: open floor of the same kind behind a square is not one.
+    const inRoom = ([i, j]) => i >= r.x && i < r.x + r.width && j >= r.y && j < r.y + r.height && dungeon.grid[i][j] === ROOM;
+    const isWall = ([i, j], [di, dj]) => !canMove(dungeon, i, j, di, dj);
 
     // Squares next to a doorway (and the doorway squares themselves) stay clear.
     const blocked = new Set();
     for (const side of SIDES) {
         for (const cell of side.cells(r)) {
-            if (isWall(cell, side.dir)) continue;
+            if (!inRoom(cell) || isWall(cell, side.dir)) continue;
             blocked.add(key(cell));
             for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
                 const near = [cell[0] + di, cell[1] + dj];
@@ -52,7 +55,8 @@ export function planMarket(dungeon, roomIndex, random = Math.random) {
         const cells = side.cells(r);
         for (let k = 1; k + 1 < cells.length - 1 && !guild; k++) {
             const pair = [cells[k], cells[k + 1]];
-            if (pair.every((c) => isWall(c, side.dir) && !blocked.has(key(c)))) guild = { cells: pair, dir: side.dir };
+            const front = ([i, j]) => [i - side.dir[0], j - side.dir[1]];
+            if (pair.every((c) => inRoom(c) && isWall(c, side.dir) && !blocked.has(key(c)) && inRoom(front(c)))) guild = { cells: pair, dir: side.dir };
         }
         if (guild) break;
     }
@@ -68,7 +72,7 @@ export function planMarket(dungeon, roomIndex, random = Math.random) {
     const candidates = [];
     for (const side of SIDES) {
         for (const cell of side.cells(r)) {
-            if (!reserved.has(key(cell)) && isWall(cell, side.dir) && !candidates.some((c) => key(c.cell) === key(cell))) {
+            if (!reserved.has(key(cell)) && inRoom(cell) && isWall(cell, side.dir) && !candidates.some((c) => key(c.cell) === key(cell))) {
                 candidates.push({ cell, dir: side.dir });
             }
         }
@@ -79,7 +83,8 @@ export function planMarket(dungeon, roomIndex, random = Math.random) {
     for (const kind of STALL_ORDER) {
         const options = candidates.filter((c) => taken.every((t) => gap(t, c.cell) >= 2));
         if (!options.length) break;
-        const score = (c) => (taken.length ? Math.min(...taken.map((t) => gap(t, c.cell))) : random());
+        // The first stall (when there is no guild) goes anywhere: every option scores the same.
+        const score = (c) => (taken.length ? Math.min(...taken.map((t) => gap(t, c.cell))) : 0);
         options.sort((a, b) => score(b) - score(a));
         const best = options.filter((c) => score(c) === score(options[0]));
         const choice = best[Math.floor(random() * best.length)];

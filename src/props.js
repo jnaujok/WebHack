@@ -1,0 +1,454 @@
+// Level props: the stairway down, the market's merchants and the Training Guild's doorway.
+// Units are metres; each prop is centred on its grid square at floor level (y = 0).
+// Merchants, their wares and the guild doorway use Quaternius models at their authored
+// (real-world) size when loaded; the stairs, traps and fallbacks are built from primitives.
+import * as THREE from 'three';
+import { getModel, getAnimations, attachSkinned, trimToBones, isLoaded, characterClips, ANIMATION_LIBRARY } from './models.js';
+
+const FP = (name) => `fantasy-props/${name}.gltf`;
+const MD = (name) => `modular-dungeon/${name}.obj`;
+
+// The market's stalls. Each merchant stands in its 2 x 2 m square facing into the room (+z), with
+// the wall behind (its inner face at z = -0.78). Props are the Fantasy Props kit at real size.
+const STALL_LOOKS = {
+    apothecary: {
+        trader: 'fantasy-races/Elf_Male.glb', head: 'Elf_Male_Body', clothes: ['character-outfits/outfits/Male_Peasant.gltf'],
+        props: [
+            [FP('Shelf_Small_Bottles'), 0, -0.64, 1.2], // a shelf of bottles on the wall
+            [FP('Cauldron'), 0.5, -0.3],
+            [FP('Potion_2'), -0.55, 0.55], [FP('Potion_4'), -0.38, 0.62], [FP('Potion_1'), -0.7, 0.4], [FP('SmallBottles_1'), -0.5, 0.25],
+        ],
+    },
+    armorer: {
+        trader: 'base-characters/Superhero_Male_FullBody.gltf', head: 'SuperHero_Male',
+        clothes: ['character-outfits/outfits/Male_Ranger.gltf', 'base-characters/hair/Hair_Beard.gltf', 'base-characters/hair/Hair_Buzzed.gltf'],
+        hide: ['Male_Ranger_Head_Hood'],
+        props: [[FP('Dummy'), 0.55, -0.4], [FP('Shield_Wooden'), -0.55, -0.62, 0.35, 0, -0.25], [FP('Anvil'), -0.45, 0.5, 0, Math.PI / 2]],
+    },
+    weaponsmith: {
+        trader: 'fantasy-races/Orc_Male.glb', clothes: [],
+        props: [[FP('WeaponStand'), 0, -0.35], [FP('Whetstone'), 0.55, 0.55, 0, -Math.PI / 2], [FP('Sword_Bronze'), -0.7, 0.55, 0, 0, 0.3]],
+        traderZ: 0.45,
+    },
+    trapper: {
+        trader: 'fantasy-races/Elf_Female.glb', head: 'Elf_Female_Body', clothes: ['character-outfits/outfits/Female_Ranger.gltf'],
+        props: [[FP('Cage_Small'), 0.5, -0.38], [FP('Rope_2'), -0.45, 0.45], [FP('Rope_1'), 0.45, 0.55], [FP('Chain_Coil'), -0.4, -0.4, 0, 0.6]],
+    },
+    clothier: {
+        trader: 'base-characters/Superhero_Female_FullBody.gltf', head: 'Superhero_Female',
+        clothes: ['character-outfits/outfits/Female_Peasant.gltf', 'base-characters/hair/Hair_Buns.gltf'],
+        props: [
+            [FP('Banner_1_Cloth'), -0.45, -0.76, 3.0], [FP('Banner_2_Cloth'), 0.45, -0.76, 3.0], // bolts of cloth on the wall
+            [FP('Bag'), 0.6, -0.3], [FP('Pouch_Large'), -0.55, 0.5], [FP('CandleStick_Triple'), 0.45, 0.55],
+        ],
+    },
+};
+
+// The Training Guild's doorway: the Modular Dungeon kit's arch (4.1 m wide, 4 m tall: two wall
+// squares) and door at their own size, with a banner, set against the market's wall.
+const GUILD_PARTS = { arch: MD('Arch'), door: MD('Arch_Door'), banner: MD('Banner_wall') };
+
+/** The files props need, for preloading. */
+export const PROP_MODEL_PATHS = [
+    ...new Set([
+        ANIMATION_LIBRARY,
+        ...Object.values(STALL_LOOKS).flatMap((look) => [look.trader, ...look.clothes, ...look.props.map((p) => p[0])]),
+        ...Object.values(GUILD_PARTS),
+    ]),
+];
+
+const lambert = (color, extra = {}) => new THREE.MeshLambertMaterial({ color, ...extra });
+
+function part(parent, geometry, material, x = 0, y = 0, z = 0) {
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.position.set(x, y, z);
+    parent.add(mesh);
+    return mesh;
+}
+
+/**
+ * A stone stairway descending northwards (-z) into a 2 x 2 m shaft. The game leaves out the
+ * floor tile on this square so the steps show through.
+ */
+export function createStairsModel(squareSize) {
+    const group = new THREE.Group();
+    const stone = lambert(0x5c5a58);
+    const darkStone = lambert(0x2e2c2a);
+    const rim = lambert(0x9a9288);
+    const half = squareSize / 2;
+    const depth = 3; // shaft depth below the floor
+
+    // Steps: solid blocks, each a little lower and further north, down into the dark.
+    const STEPS = 7;
+    const run = squareSize / STEPS;
+    const rise = 0.34;
+    for (let k = 0; k < STEPS; k++) {
+        const top = -(k + 1) * rise;
+        const height = depth - (k + 1) * rise;
+        const step = part(
+            group,
+            new THREE.BoxGeometry(squareSize - 0.1, height, run),
+            k % 2 ? stone : darkStone,
+            0,
+            top - height / 2,
+            half - (k + 0.5) * run
+        );
+        step.receiveShadow = true;
+        step.castShadow = true;
+    }
+
+    // Shaft walls (tops just under the floor so they never z-fight with the floor tiles around).
+    const wallHeight = depth - 0.01;
+    for (const [w, d, x, z] of [
+        [0.1, squareSize, -half, 0],
+        [0.1, squareSize, half, 0],
+        [squareSize, 0.1, 0, -half],
+        [squareSize, 0.1, 0, half],
+    ]) {
+        part(group, new THREE.BoxGeometry(w, wallHeight, d), darkStone, x, -0.01 - wallHeight / 2, z).receiveShadow = true;
+    }
+    part(group, new THREE.PlaneGeometry(squareSize, squareSize).rotateX(-Math.PI / 2), lambert(0x000000), 0, -depth + 0.02, 0);
+
+    // A raised stone rim marks the opening so it stands out on the floor.
+    for (const [w, d, x, z] of [
+        [squareSize, 0.16, 0, -half + 0.08],
+        [squareSize, 0.16, 0, half - 0.08],
+        [0.16, squareSize - 0.32, -half + 0.08, 0],
+        [0.16, squareSize - 0.32, half - 0.08, 0],
+    ]) {
+        const stoneRim = part(group, new THREE.BoxGeometry(w, 0.1, d), rim, x, 0.05, z);
+        stoneRim.castShadow = true;
+        stoneRim.receiveShadow = true;
+    }
+    return { group };
+}
+
+/**
+ * A merchant's stall of the given kind (see market.js): the trader, talking with their hands, and
+ * their wares. Faces +z; the game turns it to face into the room. Returns { group, update }.
+ */
+export function createMerchantModel(kind = 'apothecary') {
+    const look = STALL_LOOKS[kind] ?? STALL_LOOKS.apothecary;
+    const paths = [look.trader, ...look.clothes, ...look.props.map((p) => p[0]), ANIMATION_LIBRARY];
+    if (!paths.every(isLoaded)) return createProceduralMerchant();
+    const group = new THREE.Group();
+    for (const [path, x, z, y = 0, turn = 0, tilt = 0] of look.props) {
+        const prop = getModel(path);
+        prop.position.set(x, y, z);
+        prop.rotation.set(tilt, turn, 0);
+        group.add(prop);
+    }
+    const trader = getModel(look.trader);
+    trader.position.set(0, 0, look.traderZ ?? 0.15);
+    group.add(trader);
+    for (const path of look.clothes) attachSkinned(trader, path);
+    // The outfits are cut for a slimmer body than these: keep only the trader's own head.
+    if (look.head) trimToBones(trader.getObjectByName(look.head), ['Head', 'neck_01']);
+    for (const name of look.hide ?? []) trader.getObjectByName(name).visible = false;
+    trader.traverse((o) => {
+        if (o.isMesh) o.frustumCulled = false; // skinned bounds don't follow the animation
+    });
+    const mixer = new THREE.AnimationMixer(trader);
+    const talk = mixer.clipAction(characterClips(look.trader).Idle_Talking_Loop);
+    talk.time = Math.random() * talk.getClip().duration;
+    talk.play();
+    return { group, update: (dt) => mixer.update(dt) };
+}
+
+/**
+ * The Training Guild's doorway, centred on the wall line between its two squares and facing +z
+ * (into the room). A painted sign above the door names it.
+ */
+export function createGuildDoor() {
+    const group = new THREE.Group();
+    const ready = Object.values(GUILD_PARTS).every(isLoaded);
+    const WALL_FACE = 0.22; // half the wall tiles' thickness
+    if (ready) {
+        const arch = getModel(GUILD_PARTS.arch);
+        arch.position.z = WALL_FACE + 0.47; // its back against the wall
+        const door = getModel(GUILD_PARTS.door);
+        door.position.z = WALL_FACE + 0.2;
+        const banner = getModel(GUILD_PARTS.banner);
+        banner.position.set(-1.45, 3.7, WALL_FACE + 0.1);
+        const banner2 = getModel(GUILD_PARTS.banner);
+        banner2.position.set(1.45, 3.7, WALL_FACE + 0.1);
+        group.add(arch, door, banner, banner2);
+    } else {
+        part(group, new THREE.BoxGeometry(2.2, 3, 0.2), lambert(0x5a3a1e), 0, 1.5, WALL_FACE + 0.1);
+    }
+    // The sign: painted letters on a dark board, lit by its own glow so it reads in the dark.
+    const canvas = document.createElement('canvas');
+    canvas.width = 512;
+    canvas.height = 96;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#2a1a0e';
+    ctx.fillRect(0, 0, 512, 96);
+    ctx.strokeStyle = '#c8a050';
+    ctx.lineWidth = 6;
+    ctx.strokeRect(6, 6, 500, 84);
+    ctx.fillStyle = '#f0c850';
+    ctx.font = 'bold 44px Georgia, serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('THE TRAINING GUILD', 256, 50);
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    const sign = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 0.42), new THREE.MeshBasicMaterial({ map: texture, color: 0xd8d0c0 }));
+    sign.position.set(0, ready ? 3.45 : 3.25, WALL_FACE + 1.0);
+    group.add(sign);
+    return { group };
+}
+
+/**
+ * The procedural merchant: a bearded traveller in a blue robe and wide hat, with a backpack, a lantern and
+ * a rug and chest of wares. The lantern's light is added by the game (see `lanternOffset`).
+ */
+function createProceduralMerchant() {
+    const group = new THREE.Group();
+    const body = new THREE.Group();
+    group.add(body);
+
+    const robe = lambert(0x2c3e8c);
+    const skin = lambert(0xd9a07a);
+    const leather = lambert(0x6b4423);
+    const gold = new THREE.MeshPhongMaterial({ color: 0xe0b030, emissive: 0x3a2800, shininess: 80 });
+
+    // Rug and chest of wares
+    part(group, new THREE.PlaneGeometry(1.7, 1.3).rotateX(-Math.PI / 2), lambert(0x6a1a1a), 0, 0.01, 0.1);
+    part(group, new THREE.PlaneGeometry(1.5, 1.1).rotateX(-Math.PI / 2), lambert(0x9a3020), 0, 0.012, 0.1);
+    const chest = new THREE.Group();
+    chest.position.set(0.55, 0, 0.45);
+    chest.rotation.y = -0.4;
+    group.add(chest);
+    part(chest, new THREE.BoxGeometry(0.45, 0.28, 0.3), leather, 0, 0.14, 0);
+    part(chest, new THREE.BoxGeometry(0.47, 0.06, 0.32), lambert(0x4a2e14), 0, 0.31, 0);
+    for (let k = 0; k < 5; k++) {
+        part(chest, new THREE.CylinderGeometry(0.05, 0.05, 0.015, 12), gold, -0.12 + k * 0.06, 0.35 + (k % 2) * 0.015, (k % 3) * 0.04 - 0.04);
+    }
+    const flask = part(chest, new THREE.SphereGeometry(0.06, 10, 8), lambert(0xd01818, { emissive: 0x500000 }), -0.28, 0.06, 0.12);
+    flask.scale.y = 1.2;
+
+    // Robe, sash, arms
+    part(body, new THREE.CylinderGeometry(0.2, 0.38, 1.1, 14), robe, 0, 0.55, 0);
+    part(body, new THREE.CylinderGeometry(0.21, 0.21, 0.08, 14), gold, 0, 0.82, 0);
+    part(body, new THREE.SphereGeometry(0.23, 14, 10), robe, 0, 1.12, 0).scale.set(1, 0.8, 0.9);
+    const arms = [-1, 1].map((side) => {
+        const shoulder = new THREE.Group();
+        shoulder.position.set(side * 0.24, 1.18, 0);
+        body.add(shoulder);
+        part(shoulder, new THREE.CapsuleGeometry(0.07, 0.36, 4, 8), robe, 0, -0.22, 0);
+        part(shoulder, new THREE.SphereGeometry(0.06, 10, 8), skin, 0, -0.46, 0);
+        return shoulder;
+    });
+    arms[0].rotation.set(-0.5, 0, 0.2); // right hand gestures towards the wares
+    arms[1].rotation.set(-0.9, 0, -0.1); // left hand holds the lantern out
+
+    // Lantern in the left hand
+    const lantern = new THREE.Group();
+    lantern.position.set(0, -0.5, 0);
+    arms[1].add(lantern);
+    const swing = new THREE.Group();
+    swing.rotation.x = 0.9; // hang straight down despite the raised arm
+    lantern.add(swing);
+    part(swing, new THREE.CylinderGeometry(0.005, 0.005, 0.12, 4), leather, 0, -0.06, 0);
+    part(swing, new THREE.BoxGeometry(0.13, 0.16, 0.13), lambert(0x2a2a2a, { transparent: true, opacity: 0.6 }), 0, -0.2, 0);
+    part(swing, new THREE.SphereGeometry(0.045, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffc060 }), 0, -0.2, 0);
+
+    // Head: face, nose, long white beard, wide-brimmed hat
+    part(body, new THREE.SphereGeometry(0.14, 14, 10), skin, 0, 1.42, 0.02);
+    part(body, new THREE.SphereGeometry(0.03, 8, 6), skin, 0, 1.41, 0.16);
+    part(body, new THREE.ConeGeometry(0.12, 0.32, 10).rotateX(Math.PI), lambert(0xe8e4dc), 0, 1.24, 0.1);
+    part(body, new THREE.CylinderGeometry(0.34, 0.34, 0.025, 20), leather, 0, 1.53, 0);
+    part(body, new THREE.CylinderGeometry(0.15, 0.17, 0.2, 14), leather, 0, 1.64, 0);
+    part(body, new THREE.CylinderGeometry(0.172, 0.172, 0.04, 14), gold, 0, 1.56, 0);
+
+    // Backpack with a bedroll
+    part(body, new THREE.BoxGeometry(0.36, 0.42, 0.2), leather, 0, 1.05, -0.28);
+    part(body, new THREE.CylinderGeometry(0.07, 0.07, 0.42, 10).rotateZ(Math.PI / 2), lambert(0x6a7a4a), 0, 1.32, -0.28);
+
+    let time = Math.random() * 10;
+    function update(dt) {
+        time += dt;
+        body.rotation.z = Math.sin(time * 0.9) * 0.025;
+        body.rotation.y = Math.sin(time * 0.4) * 0.2;
+        swing.rotation.z = Math.sin(time * 1.6) * 0.12;
+        arms[0].rotation.x = -0.5 + Math.sin(time * 1.1) * 0.08;
+    }
+
+    // Roughly where the lantern hangs, for the game's lantern light.
+    return { group, update, lanternOffset: new THREE.Vector3(0.3, 0.9, 0.4) };
+}
+
+/** A rope snare pegged to the floor (Trap Laying). Low and dark, so it reads as a hazard. */
+export function createTrapModel() {
+    const group = new THREE.Group();
+    const rope = lambert(0x9a8058);
+    const wood = lambert(0x5a3a1e);
+    const loop = part(group, new THREE.TorusGeometry(0.35, 0.025, 6, 20), rope, 0, 0.03, 0);
+    loop.rotation.x = Math.PI / 2;
+    for (const [x, z] of [[-0.45, -0.3], [0.45, 0.3], [0.4, -0.4]]) {
+        part(group, new THREE.CylinderGeometry(0.03, 0.02, 0.22, 6), wood, x, 0.08, z);
+    }
+    // A taut trip line between two pegs
+    const line = part(group, new THREE.CylinderGeometry(0.008, 0.008, 1.0, 4), rope, 0, 0.12, 0);
+    line.rotation.z = Math.PI / 2;
+    line.rotation.y = -0.6;
+    return { group };
+}
+
+/** A small four-pointed caltrop, used for the thrown projectile. */
+export function createCaltropModel() {
+    const group = new THREE.Group();
+    const metal = new THREE.MeshPhongMaterial({ color: 0x9aa0a8, shininess: 80 });
+    for (const axis of [[0, 0, 0], [Math.PI / 2, 0, 0], [0, 0, Math.PI / 2]]) {
+        const spike = part(group, new THREE.CylinderGeometry(0.005, 0.03, 0.24, 6), metal);
+        spike.rotation.set(...axis);
+    }
+    group.scale.setScalar(1.6);
+    return { group };
+}
+
+// ---- Room dressing (see decor.js) ----
+
+const stone = (color = 0x8a8680) => new THREE.MeshLambertMaterial({ color });
+
+/** Small dressing pieces built from primitives, at real sizes. Returns { group, update? }. */
+function createProcPiece(kind) {
+    const group = new THREE.Group();
+    let update = null;
+    if (kind === 'coffin') {
+        const wood = lambert(0x3a2418);
+        part(group, new THREE.BoxGeometry(0.7, 0.45, 1.95), wood, 0, 0.225, 0);
+        part(group, new THREE.BoxGeometry(0.8, 0.08, 2.05), lambert(0x2a1810), 0, 0.49, 0);
+        part(group, new THREE.BoxGeometry(0.08, 0.02, 0.6), lambert(0x8a7a5a), 0, 0.54, 0.4); // a tarnished cross
+        part(group, new THREE.BoxGeometry(0.35, 0.02, 0.08), lambert(0x8a7a5a), 0, 0.54, 0.5);
+    } else if (kind === 'skull') {
+        const bone = lambert(0xe0d8c0);
+        part(group, new THREE.SphereGeometry(0.1, 12, 10), bone, 0, 0.1, 0).scale.set(0.9, 1, 1.1);
+        part(group, new THREE.BoxGeometry(0.11, 0.05, 0.08), bone, 0, 0.03, 0.06);
+        [-1, 1].forEach((s) => part(group, new THREE.SphereGeometry(0.025, 6, 4), lambert(0x101010), s * 0.035, 0.11, 0.09));
+    } else if (kind === 'bones') {
+        const bone = lambert(0xe0d8c0);
+        for (let k = 0; k < 4; k++) {
+            const b = part(group, new THREE.CylinderGeometry(0.015, 0.015, 0.4 - k * 0.05, 6), bone, (k - 1.5) * 0.08, 0.02, (k % 2) * 0.06);
+            b.rotation.set(Math.PI / 2, 0, k * 0.7);
+        }
+    } else if (kind === 'stalagmite') {
+        const rock = stone(0x7a7268);
+        part(group, new THREE.ConeGeometry(0.28, 1.6, 7), rock, 0, 0.8, 0);
+        part(group, new THREE.ConeGeometry(0.16, 0.9, 6), rock, 0.2, 0.45, 0.12);
+        part(group, new THREE.ConeGeometry(0.12, 0.6, 6), rock, -0.18, 0.3, -0.1);
+    } else if (kind === 'rocks') {
+        const rock = stone(0x6e6a64);
+        for (let k = 0; k < 5; k++) {
+            const r = part(group, new THREE.DodecahedronGeometry(0.12 + (k % 3) * 0.06, 0), rock, (k - 2) * 0.15, 0.08, Math.sin(k * 2.3) * 0.2);
+            r.rotation.set(k, k * 2, 0);
+        }
+    } else if (kind === 'puddle') {
+        const water = new THREE.MeshPhongMaterial({ color: 0x1a2630, shininess: 120, specular: 0x8899aa, transparent: true, opacity: 0.85 });
+        const puddle = part(group, new THREE.CircleGeometry(0.5, 20).rotateX(-Math.PI / 2), water, 0, 0.015, 0);
+        puddle.scale.set(1, 1, 0.7);
+    } else if (kind === 'fountain') {
+        // A two-tier stone fountain, 1.8 m across, with water that ripples and a jet that sprays.
+        const carved = stone(0x9a968c);
+        const basin = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.95, 0.5, 8, 1, true), carved);
+        basin.position.y = 0.25;
+        group.add(basin);
+        part(group, new THREE.TorusGeometry(0.9, 0.07, 6, 8).rotateX(Math.PI / 2), carved, 0, 0.5, 0);
+        part(group, new THREE.CylinderGeometry(0.95, 0.95, 0.05, 8), carved, 0, 0.03, 0);
+        part(group, new THREE.CylinderGeometry(0.14, 0.2, 1.1, 8), carved, 0, 0.55, 0);
+        part(group, new THREE.CylinderGeometry(0.42, 0.3, 0.14, 8), carved, 0, 1.1, 0);
+        const waterMaterial = new THREE.MeshPhongMaterial({ color: 0x3a6a8a, transparent: true, opacity: 0.8, shininess: 120, specular: 0xffffff, emissive: 0x0a1820 });
+        const pool = part(group, new THREE.CircleGeometry(0.86, 24).rotateX(-Math.PI / 2), waterMaterial, 0, 0.42, 0);
+        const top = part(group, new THREE.CircleGeometry(0.38, 16).rotateX(-Math.PI / 2), waterMaterial, 0, 1.18, 0);
+        const spray = Array.from({ length: 28 }, (_, k) => {
+            const drop = new THREE.Mesh(new THREE.SphereGeometry(0.025, 5, 4), new THREE.MeshBasicMaterial({ color: 0xb8dcf0, transparent: true, opacity: 0.8 }));
+            drop.userData = { phase: k / 28, angle: (k / 28) * Math.PI * 2 * 3 };
+            group.add(drop);
+            return drop;
+        });
+        update = (dt, time) => {
+            for (const drop of spray) {
+                const p = (drop.userData.phase + time * 0.6) % 1;
+                const r = 0.05 + p * 0.38;
+                drop.position.set(Math.cos(drop.userData.angle) * r, 1.25 + 0.55 * p - 1.1 * p * p * 1.2, Math.sin(drop.userData.angle) * r);
+            }
+            pool.scale.setScalar(1 + Math.sin(time * 4) * 0.01);
+            top.position.y = 1.18 + Math.sin(time * 6) * 0.005;
+        };
+    }
+    return { group, update };
+}
+
+/**
+ * One piece of room dressing: a Fantasy Props model at its real size, or a piece built here.
+ * `piece` is a PIECES entry from decor.js. Returns { group, update? }.
+ */
+export function createDecorProp(piece) {
+    if (piece.proc) return createProcPiece(piece.proc);
+    if (!isLoaded(piece.model)) return { group: new THREE.Group() };
+    return { group: getModel(piece.model) };
+}
+
+/** Shallow water standing in a pool square (2 x 2 m), a little below the room's floor. */
+export function createPoolWater() {
+    const group = new THREE.Group();
+    const water = new THREE.Mesh(
+        new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2),
+        new THREE.MeshPhongMaterial({ color: 0x24485a, transparent: true, opacity: 0.72, shininess: 140, specular: 0xaaccdd, emissive: 0x061218, depthWrite: false })
+    );
+    group.add(water);
+    let time = Math.random() * 10;
+    return {
+        group,
+        update(dt) {
+            time += dt;
+            water.material.opacity = 0.7 + Math.sin(time * 1.3) * 0.04;
+        },
+    };
+}
+
+/**
+ * Water dripping from the ceiling at a few spots in a room: a drop falls, then a ripple spreads.
+ * `spots` are [x, floorY, z] in world space. Calls onSplash() when a drop lands (for a sound).
+ */
+export function createDrips(spots, ceiling, onSplash) {
+    const group = new THREE.Group();
+    const dropMaterial = new THREE.MeshBasicMaterial({ color: 0xa8d0e8, transparent: true, opacity: 0.85 });
+    const drips = spots.map(([x, floorY, z]) => {
+        const drop = new THREE.Mesh(new THREE.SphereGeometry(0.03, 6, 4).scale(1, 1.6, 1), dropMaterial);
+        const ripple = new THREE.Mesh(
+            new THREE.RingGeometry(0.05, 0.08, 20).rotateX(-Math.PI / 2),
+            new THREE.MeshBasicMaterial({ color: 0x9ac0d8, transparent: true, opacity: 0, depthWrite: false })
+        );
+        ripple.position.set(x, floorY + 0.02, z);
+        group.add(drop, ripple);
+        return { drop, ripple, x, z, floorY, t: Math.random() * 3, period: 2 + Math.random() * 3 };
+    });
+    return {
+        group,
+        update(dt) {
+            for (const d of drips) {
+                d.t += dt;
+                if (d.t > d.period) d.t -= d.period;
+                const fall = 0.8; // seconds for a drop to fall
+                if (d.t < fall) {
+                    const p = d.t / fall;
+                    d.drop.visible = true;
+                    d.drop.position.set(d.x, ceiling - (ceiling - d.floorY) * p * p, d.z);
+                    d.ripple.material.opacity = 0;
+                    d.landed = false;
+                } else {
+                    d.drop.visible = false;
+                    if (!d.landed) {
+                        d.landed = true;
+                        onSplash?.();
+                    }
+                    const p = Math.min(1, (d.t - fall) / 1.2);
+                    d.ripple.scale.setScalar(1 + p * 6);
+                    d.ripple.material.opacity = 0.6 * (1 - p);
+                }
+            }
+        },
+    };
+}

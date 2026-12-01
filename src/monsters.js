@@ -1,0 +1,816 @@
+// Monster models with idle, walk, attack, hurt and death animations. Each stands on y = 0 and
+// faces +z, like the warrior. Goblins and trolls use rigged Quaternius characters at their authored
+// (real-world) size, animated with the Universal Animation Library; skeletons and slimes, which the
+// kits don't have, are built from primitives. Rigged models fall back to primitives if not loaded.
+import * as THREE from 'three';
+import { getModel, isLoaded, characterClips, attachSkinned, trimToBones, ANIMATION_LIBRARY } from './models.js';
+
+const CHEST = 'fantasy-props/Chest_Wood.gltf'; // the large mimic's disguise (1.28 m wide)
+
+const lambert = (color, extra = {}) => new THREE.MeshLambertMaterial({ color, ...extra });
+const UP = new THREE.Vector3(0, 1, 0);
+const glow = (color) => new THREE.MeshBasicMaterial({ color }); // eyes that shine in the dark
+
+function part(parent, geometry, material, x = 0, y = 0, z = 0) {
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.position.set(x, y, z);
+    parent.add(mesh);
+    return mesh;
+}
+
+function joint(parent, x, y, z) {
+    const pivot = new THREE.Group();
+    pivot.position.set(x, y, z);
+    parent.add(pivot);
+    return pivot;
+}
+
+// Each builder fills `body` and returns { height, weapon?, idle(time, body) }.
+// `weapon` is a joint that swings forward when the monster attacks.
+const BUILDERS = {
+    goblin(body) {
+        const skin = lambert(0x5f8f3a);
+        const cloth = lambert(0x5a3a1e);
+        [-1, 1].forEach((s) => part(body, new THREE.CapsuleGeometry(0.06, 0.3, 4, 8), skin, s * 0.09, 0.22, 0));
+        part(body, new THREE.CylinderGeometry(0.15, 0.19, 0.18, 10), cloth, 0, 0.45, 0);
+        part(body, new THREE.CapsuleGeometry(0.15, 0.22, 4, 10), skin, 0, 0.66, 0);
+        const head = joint(body, 0, 0.98, 0.03);
+        part(head, new THREE.SphereGeometry(0.15, 14, 10), skin);
+        part(head, new THREE.ConeGeometry(0.035, 0.12, 8).rotateX(Math.PI / 2), skin, 0, -0.02, 0.15); // nose
+        [-1, 1].forEach((s) => {
+            const ear = part(head, new THREE.ConeGeometry(0.05, 0.22, 8), skin, s * 0.17, 0.03, -0.02);
+            ear.rotation.z = -s * 1.2;
+            part(head, new THREE.SphereGeometry(0.025, 8, 6), glow(0xffd020), s * 0.055, 0.03, 0.13);
+        });
+        [-1, 1].forEach((s) => {
+            const arm = part(body, new THREE.CapsuleGeometry(0.045, 0.28, 4, 8), skin, s * 0.2, 0.68, 0.02);
+            arm.rotation.z = s * 0.25;
+        });
+        const weapon = joint(body, -0.23, 0.6, 0.06); // dagger in the right hand
+        part(weapon, new THREE.BoxGeometry(0.03, 0.06, 0.03), cloth, 0, 0, 0);
+        part(weapon, new THREE.BoxGeometry(0.035, 0.25, 0.01), lambert(0x9a9a9a), 0, 0, 0.14).rotation.x = Math.PI / 2;
+        return {
+            height: 1.2,
+            weapon,
+            idle: (t) => {
+                head.rotation.y = Math.sin(t * 1.3) * 0.4;
+                body.position.y = Math.abs(Math.sin(t * 4)) * 0.02;
+            },
+        };
+    },
+
+    skeleton(body) {
+        const bone = lambert(0xe8e2cf);
+        const rust = lambert(0x7a5a3a);
+        [-1, 1].forEach((s) => {
+            part(body, new THREE.CylinderGeometry(0.03, 0.025, 0.8, 6), bone, s * 0.1, 0.42, 0);
+            part(body, new THREE.SphereGeometry(0.045, 8, 6), bone, s * 0.1, 0.42, 0.01); // knee
+        });
+        part(body, new THREE.BoxGeometry(0.28, 0.1, 0.14), bone, 0, 0.86, 0); // pelvis
+        part(body, new THREE.CylinderGeometry(0.03, 0.03, 0.55, 6), bone, 0, 1.15, -0.04); // spine
+        for (let r = 0; r < 4; r++) {
+            const rib = part(body, new THREE.TorusGeometry(0.15 - r * 0.012, 0.016, 5, 16), bone, 0, 1.38 - r * 0.08, 0);
+            rib.rotation.x = Math.PI / 2;
+        }
+        const head = joint(body, 0, 1.6, 0);
+        part(head, new THREE.SphereGeometry(0.13, 14, 10), bone);
+        part(head, new THREE.BoxGeometry(0.15, 0.06, 0.1), bone, 0, -0.11, 0.04); // jaw
+        [-1, 1].forEach((s) => {
+            part(head, new THREE.SphereGeometry(0.035, 8, 6), lambert(0x111111), s * 0.05, 0.01, 0.105);
+            part(head, new THREE.SphereGeometry(0.015, 6, 4), glow(0xff3020), s * 0.05, 0.01, 0.125);
+        });
+        const shoulders = [-1, 1].map((s) => {
+            const shoulder = joint(body, s * 0.2, 1.42, 0);
+            part(shoulder, new THREE.CylinderGeometry(0.025, 0.02, 0.6, 6), bone, 0, -0.3, 0);
+            return shoulder;
+        });
+        shoulders[0].rotation.x = -0.5;
+        const weapon = joint(shoulders[0], 0, -0.6, 0); // rusty sword in the right hand
+        part(weapon, new THREE.BoxGeometry(0.05, 0.6, 0.012), rust, 0, 0, 0.32).rotation.x = Math.PI / 2;
+        return {
+            height: 1.85,
+            weapon: shoulders[0],
+            idle: (t) => {
+                head.rotation.z = Math.sin(t * 2.1) * 0.08;
+                shoulders[1].rotation.x = Math.sin(t * 1.7) * 0.15;
+                body.position.y = Math.sin(t * 9) * 0.004; // bones rattle
+            },
+        };
+    },
+
+    slime(body) {
+        const jelly = new THREE.MeshPhongMaterial({
+            color: 0x40c060,
+            transparent: true,
+            opacity: 0.75,
+            shininess: 100,
+            specular: 0x88ffaa,
+        });
+        const blob = part(body, new THREE.SphereGeometry(0.42, 20, 14), jelly, 0, 0.3, 0);
+        part(blob, new THREE.SphereGeometry(0.16, 12, 8), lambert(0x1e6030), 0.05, -0.05, -0.05); // core
+        [-1, 1].forEach((s) => {
+            part(blob, new THREE.SphereGeometry(0.06, 10, 8), lambert(0xffffff), s * 0.13, 0.12, 0.33);
+            part(blob, new THREE.SphereGeometry(0.03, 8, 6), lambert(0x101010), s * 0.13, 0.12, 0.38);
+        });
+        return {
+            height: 0.8,
+            weapon: null,
+            idle: (t) => {
+                const squash = Math.sin(t * 3);
+                blob.scale.set(1 + squash * 0.08, 0.75 - squash * 0.08, 1 + squash * 0.08);
+                blob.position.y = 0.3 * blob.scale.y;
+            },
+        };
+    },
+
+    troll(body) {
+        const skin = lambert(0x6a7a5a);
+        const hide = lambert(0x4a3420);
+        [-1, 1].forEach((s) => part(body, new THREE.CapsuleGeometry(0.16, 0.6, 4, 10), skin, s * 0.24, 0.48, 0));
+        part(body, new THREE.CylinderGeometry(0.42, 0.45, 0.3, 14), hide, 0, 0.95, 0);
+        part(body, new THREE.SphereGeometry(0.5, 18, 14), skin, 0, 1.4, 0.05).scale.set(1, 1.1, 0.85);
+        const head = joint(body, 0, 2.05, 0.12);
+        part(head, new THREE.SphereGeometry(0.22, 14, 10), skin).scale.set(1, 0.9, 1);
+        part(head, new THREE.BoxGeometry(0.3, 0.07, 0.08), skin, 0, 0.08, 0.17); // heavy brow
+        [-1, 1].forEach((s) => {
+            part(head, new THREE.SphereGeometry(0.03, 8, 6), glow(0xff7a20), s * 0.08, 0.03, 0.2);
+            part(head, new THREE.ConeGeometry(0.03, 0.12, 6), lambert(0xf0ead0), s * 0.09, -0.1, 0.18);
+        });
+        const arms = [-1, 1].map((s) => {
+            const shoulder = joint(body, s * 0.55, 1.7, 0);
+            part(shoulder, new THREE.CapsuleGeometry(0.12, 0.8, 4, 10), skin, 0, -0.5, 0);
+            part(shoulder, new THREE.SphereGeometry(0.15, 10, 8), skin, 0, -1.0, 0);
+            return shoulder;
+        });
+        // Spiked club in the right hand
+        const club = joint(arms[0], 0, -1.0, 0);
+        club.rotation.x = Math.PI / 2 - 0.3;
+        part(club, new THREE.CylinderGeometry(0.12, 0.05, 0.9, 10), lambert(0x5a3a1a), 0, 0.45, 0);
+        for (let k = 0; k < 6; k++) {
+            const spike = part(club, new THREE.ConeGeometry(0.03, 0.1, 6), lambert(0x888888), 0, 0.7 + (k % 2) * 0.12, 0);
+            spike.rotation.z = Math.PI / 2;
+            spike.rotation.y = (k / 6) * Math.PI * 2;
+            spike.translateY(-0.12);
+        }
+        arms[0].rotation.x = -0.4;
+        return {
+            height: 2.5,
+            weapon: arms[0],
+            idle: (t) => {
+                body.scale.set(1, 1 + Math.sin(t * 1.5) * 0.015, 1); // heavy breathing
+                arms[1].rotation.x = Math.sin(t * 1.2) * 0.12;
+                head.rotation.y = Math.sin(t * 0.7) * 0.3;
+            },
+        };
+    },
+};
+
+
+// ---- NetHack creatures, built at real-world sizes ----
+
+// A four-legged animal: `shoulder` is its height at the shoulder (m). Legs swing while it walks;
+// the head is the "weapon" (it lunges and bites).
+function quadruped(body, { shoulder, length, fur, belly = fur, snout = 0.6, ears = 'pointed', tail = 0.6, eyes = 0xffd040 }) {
+    const coat = lambert(fur);
+    const under = lambert(belly);
+    const s = shoulder;
+    const legLength = s * 0.62;
+    const torso = part(body, new THREE.CapsuleGeometry(s * 0.2, length * 0.55, 4, 10).rotateX(Math.PI / 2), coat, 0, s * 0.78, 0);
+    torso.scale.y = 1.1;
+    part(body, new THREE.SphereGeometry(s * 0.17, 10, 8), under, 0, s * 0.68, 0).scale.set(1, 0.7, length * 2.2);
+    const legs = [[-1, 1], [1, 1], [-1, -1], [1, -1]].map(([side, end]) => {
+        const hip = joint(body, side * s * 0.13, s * 0.66, end * length * 0.32);
+        part(hip, new THREE.CapsuleGeometry(s * 0.055, legLength, 4, 6), coat, 0, -legLength / 2 - s * 0.02, 0);
+        return { hip, phase: (side === end ? 0 : Math.PI) };
+    });
+    const neck = joint(body, 0, s * 0.92, length * 0.42);
+    const head = part(neck, new THREE.SphereGeometry(s * 0.17, 12, 10), coat, 0, 0.02, s * 0.1);
+    part(neck, new THREE.ConeGeometry(s * 0.09, s * snout, 10).rotateX(Math.PI / 2), coat, 0, -0.01, s * (0.22 + snout / 2));
+    part(neck, new THREE.SphereGeometry(s * 0.035, 8, 6), lambert(0x111111), 0, 0, s * (0.24 + snout));
+    [-1, 1].forEach((side) => {
+        if (ears === 'pointed') {
+            const ear = part(neck, new THREE.ConeGeometry(s * 0.06, s * 0.18, 6), coat, side * s * 0.09, s * 0.18, s * 0.05);
+            ear.rotation.z = -side * 0.25;
+        } else {
+            part(neck, new THREE.SphereGeometry(s * 0.07, 8, 6), lambert(0xd8a0a0), side * s * 0.12, s * 0.12, 0);
+        }
+        part(neck, new THREE.SphereGeometry(s * 0.025, 6, 4), glow(eyes), side * s * 0.07, s * 0.06, s * 0.22);
+    });
+    void head;
+    const tailPivot = joint(body, 0, s * 0.85, -length * 0.45);
+    part(tailPivot, new THREE.CapsuleGeometry(s * 0.04, s * tail, 4, 6), coat, 0, -s * tail * 0.4, -s * tail * 0.25).rotation.x = -0.6;
+    let phase = 0;
+    return {
+        height: s * 1.15,
+        weapon: neck,
+        idle: (t, _body, walk = 0) => {
+            phase += 0.016 * (6 + 10 * walk);
+            for (const leg of legs) leg.hip.rotation.x = Math.sin(phase + leg.phase) * 0.7 * walk;
+            tailPivot.rotation.y = Math.sin(t * 6) * 0.4;
+            neck.rotation.y = Math.sin(t * 0.9) * 0.3 * (1 - walk);
+        },
+    };
+}
+
+// A six-legged insect (ants) or a beetle: body segments, legs that scuttle, mandibles.
+function insect(body, { height, length, shell, legs: legColor = shell, shiny = 40, segments = 3, mandibles = 0x2a1a10, legPairs = 3, antennae = true }) {
+    const carapace = new THREE.MeshPhongMaterial({ color: shell, shininess: shiny, specular: 0x333333 });
+    const h = height;
+    const pieces = segments === 3 ? [[0.42, 0.2], [0, 0.16], [-0.42, 0.3]] : [[0.38, 0.22], [-0.12, 0.42]];
+    pieces.forEach(([z, r]) => part(body, new THREE.SphereGeometry(r * length, 12, 10), carapace, 0, h * 0.55, z * length).scale.set(0.85, 0.75, 1.15));
+    const legs = [];
+    for (const side of [-1, 1]) {
+        for (let k = 0; k < legPairs; k++) {
+            const hip = joint(body, side * length * 0.1, h * 0.55, (0.12 - k * (0.36 / legPairs) * 1.0) * length);
+            const leg = part(hip, new THREE.CylinderGeometry(length * 0.018, length * 0.012, h * 0.95, 5), lambert(legColor), side * h * 0.35, -h * 0.25, 0);
+            leg.rotation.z = side * 1.0;
+            legs.push({ hip, phase: (k % 2 === (side > 0 ? 0 : 1) ? 0 : Math.PI) });
+        }
+    }
+    const headPivot = joint(body, 0, h * 0.55, length * 0.55);
+    [-1, 1].forEach((side) => {
+        const jaw = part(headPivot, new THREE.ConeGeometry(length * 0.03, length * 0.16, 5).rotateX(Math.PI / 2), lambert(mandibles), side * length * 0.05, 0, length * 0.08);
+        jaw.rotation.y = -side * 0.4;
+        part(headPivot, new THREE.SphereGeometry(length * 0.025, 6, 4), glow(0xff3020), side * length * 0.08, length * 0.06, 0);
+        if (!antennae) return;
+        const antenna = part(headPivot, new THREE.CylinderGeometry(0.006, 0.004, length * 0.35, 4), lambert(legColor), side * length * 0.05, length * 0.14, -length * 0.02);
+        antenna.rotation.set(-0.7, 0, side * 0.4);
+    });
+    let phase = 0;
+    return {
+        height: h,
+        weapon: headPivot,
+        idle: (t, _body, walk = 0) => {
+            phase += 0.016 * (8 + 22 * walk);
+            for (const leg of legs) leg.hip.rotation.y = Math.sin(phase + leg.phase) * 0.45 * (0.15 + walk);
+            headPivot.rotation.y = Math.sin(t * 3) * 0.12;
+        },
+    };
+}
+
+Object.assign(BUILDERS, {
+    // Jackal: 45 cm at the shoulder, sandy coat.
+    jackal: (body) => quadruped(body, { shoulder: 0.45, length: 0.75, fur: 0xa8834e, belly: 0xd8c098, snout: 0.55 }),
+    // Wolf: 80 cm at the shoulder, grey.
+    wolf: (body) => quadruped(body, { shoulder: 0.8, length: 1.2, fur: 0x6e6e72, belly: 0xb0aaa0, snout: 0.5, tail: 0.5 }),
+    // Sewer rat: 12 cm at the shoulder, with a long bare tail.
+    sewerRat: (body) => quadruped(body, { shoulder: 0.13, length: 0.24, fur: 0x5a4a3c, belly: 0x8a7a6a, snout: 0.7, ears: 'round', tail: 1.6, eyes: 0xff4030 }),
+    // Giant ant: half a metre tall, a metre long.
+    giantAnt: (body) => insect(body, { height: 0.5, length: 1.0, shell: 0x2a1c14, shiny: 50 }),
+    // Soldier ant: the same size, red and black.
+    soldierAnt: (body) => insect(body, { height: 0.55, length: 1.1, shell: 0x8a1810, legs: 0x1a0c08, shiny: 60 }),
+    // Giant beetle: 70 cm tall, 1.5 m long, a glossy shell.
+    giantBeetle: (body) => insect(body, { height: 0.7, length: 1.5, shell: 0x1c2a3c, legs: 0x101418, shiny: 120, segments: 2 }),
+
+    acidBlob(body) {
+        const goo = new THREE.MeshPhongMaterial({ color: 0xb8d040, transparent: true, opacity: 0.8, shininess: 90, specular: 0xeeff99, emissive: 0x1a2200 });
+        const blob = part(body, new THREE.SphereGeometry(0.28, 16, 12), goo, 0, 0.18, 0);
+        const bubbles = [0, 1, 2].map((k) => part(blob, new THREE.SphereGeometry(0.05, 8, 6), lambert(0xe8ff80), Math.sin(k * 2) * 0.1, 0, Math.cos(k * 2) * 0.1));
+        return {
+            height: 0.45,
+            weapon: null,
+            idle: (t) => {
+                const squash = Math.sin(t * 2.2);
+                blob.scale.set(1 + squash * 0.06, 0.6 - squash * 0.06, 1 + squash * 0.06);
+                bubbles.forEach((b, k) => (b.position.y = ((t * 0.3 + k / 3) % 1) * 0.3 - 0.1));
+            },
+        };
+    },
+
+    floatingEye(body) {
+        const eye = joint(body, 0, 1.2, 0); // hovers at head height
+        part(eye, new THREE.SphereGeometry(0.3, 20, 16), new THREE.MeshPhongMaterial({ color: 0xe8eef8, shininess: 80, specular: 0xffffff }));
+        part(eye, new THREE.SphereGeometry(0.14, 16, 12), lambert(0x2860c8, { emissive: 0x0a1a40 }), 0, 0, 0.21).scale.z = 0.5;
+        part(eye, new THREE.SphereGeometry(0.07, 12, 8), new THREE.MeshBasicMaterial({ color: 0x050505 }), 0, 0, 0.27).scale.z = 0.4;
+        return {
+            height: 1.5,
+            weapon: null,
+            idle: (t) => {
+                eye.position.y = 1.2 + Math.sin(t * 1.4) * 0.08;
+                eye.rotation.y = Math.sin(t * 0.7) * 0.5;
+                eye.rotation.x = Math.sin(t * 0.5) * 0.15;
+            },
+        };
+    },
+
+    yellowMold(body) {
+        const mold = lambert(0xd8c030, { emissive: 0x2a2000 });
+        const clumps = Array.from({ length: 9 }, (_, k) => {
+            const angle = k * 2.4;
+            const r = k === 0 ? 0 : 0.18 + (k % 3) * 0.1;
+            return part(body, new THREE.SphereGeometry(0.1 + (k % 2) * 0.05, 8, 6), mold, Math.cos(angle) * r, 0.05, Math.sin(angle) * r);
+        });
+        clumps.forEach((c) => (c.scale.y = 0.6));
+        return {
+            height: 0.3,
+            weapon: null,
+            idle: (t) => clumps.forEach((c, k) => (c.scale.y = 0.6 + Math.sin(t * 1.5 + k) * 0.08)),
+        };
+    },
+
+    gasSpore(body) {
+        const spore = joint(body, 0, 1.0, 0);
+        part(spore, new THREE.SphereGeometry(0.38, 18, 14), lambert(0x8a8f80, { emissive: 0x101208 }));
+        for (let k = 0; k < 14; k++) {
+            const dot = part(spore, new THREE.SphereGeometry(0.05, 6, 4), lambert(0x5a6a40), 0, 0, 0);
+            dot.position.setFromSphericalCoords(0.37, Math.acos(1 - 2 * ((k + 0.5) / 14)), k * 2.4);
+        }
+        return {
+            height: 1.4,
+            weapon: null,
+            idle: (t) => {
+                spore.position.y = 1.0 + Math.sin(t * 1.1) * 0.1;
+                spore.rotation.y = t * 0.3;
+                spore.scale.setScalar(1 + Math.sin(t * 2.6) * 0.03);
+            },
+        };
+    },
+
+    owlbear(body) {
+        const fur = lambert(0x6a4a2a);
+        const feathers = lambert(0x8a6a40);
+        [-1, 1].forEach((s) => part(body, new THREE.CapsuleGeometry(0.17, 0.55, 4, 10), fur, s * 0.28, 0.48, 0));
+        part(body, new THREE.SphereGeometry(0.6, 18, 14), fur, 0, 1.35, 0).scale.set(1, 1.2, 0.85);
+        part(body, new THREE.SphereGeometry(0.45, 14, 10), feathers, 0, 1.45, 0.25).scale.set(1, 1.1, 0.6);
+        const head = joint(body, 0, 2.15, 0.1);
+        part(head, new THREE.SphereGeometry(0.32, 16, 12), feathers);
+        part(head, new THREE.ConeGeometry(0.08, 0.22, 8).rotateX(Math.PI / 2 + 0.5), lambert(0xd8c060), 0, -0.05, 0.32);
+        [-1, 1].forEach((s) => {
+            part(head, new THREE.SphereGeometry(0.1, 10, 8), lambert(0xf0e8c0), s * 0.13, 0.06, 0.24);
+            part(head, new THREE.SphereGeometry(0.05, 8, 6), glow(0xffa020), s * 0.13, 0.06, 0.32);
+            part(head, new THREE.ConeGeometry(0.05, 0.18, 6), feathers, s * 0.2, 0.3, 0).rotation.z = -s * 0.4;
+        });
+        const arms = [-1, 1].map((s) => {
+            const shoulder = joint(body, s * 0.6, 1.75, 0.1);
+            part(shoulder, new THREE.CapsuleGeometry(0.14, 0.7, 4, 10), fur, 0, -0.45, 0);
+            [-1, 0, 1].forEach((k) => part(shoulder, new THREE.ConeGeometry(0.025, 0.12, 5), lambert(0xe8e0d0), k * 0.05, -0.9, 0.08).rotation.x = Math.PI);
+            return shoulder;
+        });
+        arms.forEach((a) => (a.rotation.x = -0.5));
+        return {
+            height: 2.5,
+            weapon: arms[0],
+            idle: (t) => {
+                head.rotation.y = Math.sin(t * 2.3) * 0.5; // owl-like head turns
+                arms[1].rotation.x = -0.5 + Math.sin(t * 1.3) * 0.15;
+                body.scale.set(1, 1 + Math.sin(t * 1.5) * 0.015, 1);
+            },
+        };
+    },
+});
+
+
+// ---- Deeper NetHack creatures ----
+
+function blob(body, { radius, color, specular = 0xffffff, emissive = 0x000000, opacity = 0.8 }) {
+    const goo = new THREE.MeshPhongMaterial({ color, transparent: true, opacity, shininess: 90, specular, emissive });
+    const mass = part(body, new THREE.SphereGeometry(radius, 18, 12), goo, 0, radius * 0.65, 0);
+    return {
+        height: radius * 1.6,
+        weapon: null,
+        idle: (t) => {
+            const squash = Math.sin(t * 1.6);
+            mass.scale.set(1 + squash * 0.05, 0.62 - squash * 0.05, 1 + squash * 0.05);
+        },
+    };
+}
+
+Object.assign(BUILDERS, {
+    // Giant spider: eight legs, a metre and a half across.
+    giantSpider(body) {
+        const model = insect(body, { height: 0.55, length: 1.1, shell: 0x2a2228, legs: 0x1a1418, segments: 2, legPairs: 4, antennae: false, shiny: 30 });
+        [-1, 1].forEach((side) => part(model.weapon, new THREE.SphereGeometry(0.035, 6, 4), glow(0xff2020), side * 0.04, 0.09, 0.02));
+        return model;
+    },
+    // Scorpion: a metre long, with pincers and a raised stinger.
+    scorpion(body) {
+        const model = insect(body, { height: 0.4, length: 1.0, shell: 0x8a6a2a, legs: 0x6a4a1a, segments: 2, legPairs: 4, antennae: false, shiny: 60 });
+        const shell = lambert(0x8a6a2a);
+        [-1, 1].forEach((side) => {
+            const claw = part(model.weapon, new THREE.SphereGeometry(0.09, 8, 6), shell, side * 0.2, -0.05, 0.18);
+            claw.scale.set(0.8, 0.5, 1.4);
+        });
+        const tail = joint(body, 0, 0.3, -0.5);
+        for (let k = 0; k < 5; k++) {
+            const seg = part(tail, new THREE.SphereGeometry(0.07 - k * 0.006, 8, 6), shell, 0, 0.12 * k + 0.05 * k * k, -0.1 * k + 0.03 * k * k);
+            seg.scale.set(1, 1, 1.2);
+        }
+        part(tail, new THREE.ConeGeometry(0.03, 0.12, 6), lambert(0x2a1a0a), 0, 1.0, 0.1).rotation.x = 2.2;
+        const idle = model.idle;
+        model.idle = (t, b, walk) => {
+            idle(t, b, walk);
+            tail.rotation.x = Math.sin(t * 2) * 0.12;
+        };
+        return model;
+    },
+    // Vampire bat: a metre of wingspan, flitting at head height.
+    vampireBat(body) {
+        const hide = lambert(0x2a1a22);
+        const bat = joint(body, 0, 1.5, 0);
+        part(bat, new THREE.SphereGeometry(0.1, 10, 8), hide).scale.set(1, 1.2, 1.4);
+        part(bat, new THREE.SphereGeometry(0.07, 10, 8), hide, 0, 0.08, 0.12);
+        [-1, 1].forEach((side) => {
+            part(bat, new THREE.ConeGeometry(0.03, 0.08, 4), hide, side * 0.04, 0.16, 0.1);
+            part(bat, new THREE.SphereGeometry(0.015, 6, 4), glow(0xff2030), side * 0.03, 0.1, 0.18);
+        });
+        const wings = [-1, 1].map((side) => {
+            const shoulder = joint(bat, side * 0.08, 0.02, 0);
+            const wing = part(shoulder, new THREE.PlaneGeometry(0.45, 0.28).translate(side * 0.22, 0, 0), new THREE.MeshLambertMaterial({ color: 0x3a2028, side: THREE.DoubleSide }));
+            wing.rotation.x = -Math.PI / 2;
+            return { shoulder, side };
+        });
+        return {
+            height: 1.8,
+            weapon: bat,
+            idle: (t) => {
+                const flap = Math.sin(t * 22);
+                for (const w of wings) w.shoulder.rotation.z = w.side * flap * 0.8;
+                bat.position.y = 1.5 + Math.sin(t * 3.1) * 0.15;
+                bat.position.x = Math.sin(t * 1.7) * 0.15;
+            },
+        };
+    },
+    // Gelatinous cube: nearly fills a 2 m corridor, with an unlucky adventurer's leftovers inside.
+    gelatinousCube(body) {
+        const jelly = new THREE.MeshPhongMaterial({ color: 0x70e0c0, transparent: true, opacity: 0.45, shininess: 100, specular: 0xffffff, depthWrite: false });
+        const cube = part(body, new THREE.BoxGeometry(1.7, 1.7, 1.7), jelly, 0, 0.85, 0);
+        cube.renderOrder = 2;
+        part(body, new THREE.SphereGeometry(0.12, 10, 8), lambert(0xe8e2cf), 0.2, 0.6, 0.1); // a skull
+        part(body, new THREE.CylinderGeometry(0.02, 0.02, 0.6, 6), lambert(0xe8e2cf), -0.3, 0.5, -0.2).rotation.z = 1.2; // a bone
+        part(body, new THREE.CylinderGeometry(0.06, 0.06, 0.01, 12), lambert(0xe0b030, { emissive: 0x3a2800 }), -0.1, 0.25, 0.3); // a coin
+        return {
+            height: 1.8,
+            weapon: null,
+            idle: (t) => {
+                const wobble = Math.sin(t * 2.4) * 0.03;
+                cube.scale.set(1 + wobble, 1 - wobble, 1 + wobble);
+            },
+        };
+    },
+    // Leocrotta: a huge, hyena-like predator, 1.1 m at the shoulder.
+    leocrotta: (body) => quadruped(body, { shoulder: 1.1, length: 1.6, fur: 0x8a6a3a, belly: 0xb09060, snout: 0.45, tail: 0.5, eyes: 0xff6020 }),
+    ochreJelly: (body) => blob(body, { radius: 0.5, color: 0xc08a30, specular: 0xffd080, emissive: 0x201000 }),
+    // Warg: a huge black wolf, 1.1 m at the shoulder.
+    warg: (body) => quadruped(body, { shoulder: 1.1, length: 1.6, fur: 0x2a2624, belly: 0x4a4440, snout: 0.5, tail: 0.5, eyes: 0xffd020 }),
+    winterWolf: (body) => quadruped(body, { shoulder: 0.95, length: 1.4, fur: 0xe8eef4, belly: 0xc8d8e8, snout: 0.5, tail: 0.5, eyes: 0x60c8ff }),
+    hellHoundPup: (body) => quadruped(body, { shoulder: 0.7, length: 1.0, fur: 0x8a2410, belly: 0x5a1408, snout: 0.5, eyes: 0xffa020 }),
+    hellHound: (body) => quadruped(body, { shoulder: 1.05, length: 1.5, fur: 0x6a1608, belly: 0x3a0a04, snout: 0.5, tail: 0.6, eyes: 0xffc020 }),
+
+    // Large mimic: a treasure chest (the kit's, at its own size) until you come too close.
+    largeMimic(body) {
+        const disguise = isLoaded(CHEST) ? getModel(CHEST) : part(new THREE.Group(), new THREE.BoxGeometry(1.2, 0.7, 0.75), lambert(0x6b4423), 0, 0.35, 0);
+        if (!disguise.parent) body.add(disguise);
+        disguise.rotation.y = Math.PI; // keyhole towards the hero, mostly
+        const mouth = joint(body, 0, 0.5, 0.38);
+        mouth.visible = false;
+        for (let k = 0; k < 9; k++) {
+            const tooth = part(mouth, new THREE.ConeGeometry(0.035, 0.12, 5), lambert(0xf0ead8), -0.5 + k * 0.125, 0.04, 0);
+            tooth.rotation.x = Math.PI;
+        }
+        part(mouth, new THREE.BoxGeometry(0.5, 0.05, 0.4), lambert(0xc04050), 0, -0.04, 0.12); // tongue
+        [-1, 1].forEach((side) => part(mouth, new THREE.SphereGeometry(0.06, 10, 8), glow(0xffe040), side * 0.32, 0.28, -0.02));
+        let revealed = false;
+        return {
+            height: 1.0,
+            weapon: mouth,
+            setRevealed: (value) => {
+                revealed = value;
+                mouth.visible = value;
+            },
+            idle: (t) => {
+                body.position.y = revealed ? Math.abs(Math.sin(t * 5)) * 0.05 : 0;
+                body.rotation.z = revealed ? Math.sin(t * 9) * 0.03 : 0;
+            },
+        };
+    },
+});
+
+function createProceduralMonster(typeName) {
+    const group = new THREE.Group(); // positioned and turned by the game
+    const lunge = joint(group, 0, 0, 0); // pushed forward during attacks
+    const body = joint(lunge, 0, 0, 0); // animated by the idle function
+    const model = (BUILDERS[typeName] ?? BUILDERS.goblin)(body); // imps fall back to a goblin shape
+    const weaponRest = model.weapon ? model.weapon.rotation.x : 0;
+
+    // Health bar: a billboard above the head, shown once the monster is wounded.
+    const bar = joint(group, 0, model.height + 0.25, 0);
+    bar.visible = false;
+    const barBack = part(bar, new THREE.PlaneGeometry(0.8, 0.09), new THREE.MeshBasicMaterial({ color: 0x400000 }));
+    const barFill = part(
+        bar,
+        new THREE.PlaneGeometry(0.76, 0.06).translate(0.38, 0, 0),
+        new THREE.MeshBasicMaterial({ color: 0x40d040 }),
+        -0.38,
+        0,
+        0.001
+    );
+    barBack.renderOrder = barFill.renderOrder = 3;
+
+    // Hit flash uses each material's emissive colour (per-monster materials, so only this one glows).
+    const flashMaterials = [];
+    body.traverse((o) => {
+        if (o.isMesh && o.material.emissive) flashMaterials.push(o.material);
+    });
+
+    let time = Math.random() * 10;
+    let walk = 0;
+    let attackTime = -1;
+    let windup = 0.3;
+    let hurtTime = -1;
+    let deathTime = -1;
+    const STRIKE_SECONDS = 0.18;
+    const HURT_SECONDS = 0.18;
+    const DEATH_SECONDS = 0.7;
+
+    function update(dt, camera, moving) {
+        time += dt;
+        if (deathTime < 0) model.idle(time, body, walk);
+
+        walk += ((moving ? 1 : 0) - walk) * Math.min(1, dt * 12);
+        lunge.position.y = Math.abs(Math.sin(time * 12)) * 0.06 * walk;
+
+        // Attack: lean back and raise the weapon during the wind-up, then a quick forward strike.
+        if (attackTime >= 0) {
+            attackTime += dt;
+            let arc;
+            if (attackTime < windup) {
+                arc = -0.35 * (attackTime / windup);
+            } else {
+                const p = Math.min((attackTime - windup) / STRIKE_SECONDS, 1);
+                arc = -0.35 + 1.35 * Math.sin(Math.PI * p);
+                if (p === 1) attackTime = -1;
+            }
+            if (attackTime < 0) arc = 0;
+            lunge.position.z = arc * 0.45;
+            if (model.weapon) model.weapon.rotation.x = weaponRest - arc * 1.4;
+        }
+
+        if (hurtTime >= 0) {
+            hurtTime += dt;
+            const strength = Math.max(0, 1 - hurtTime / HURT_SECONDS);
+            for (const m of flashMaterials) m.emissive.setRGB(strength * 0.9, 0, 0);
+            if (strength === 0) hurtTime = -1;
+        }
+
+        if (deathTime >= 0) {
+            deathTime += dt;
+            const p = Math.min(deathTime / DEATH_SECONDS, 1);
+            lunge.rotation.x = -p * (Math.PI / 2); // topple backwards
+            lunge.position.y = -p * 0.4;
+            group.scale.setScalar(1 - p * 0.6);
+            bar.visible = false;
+        }
+
+        // Face the camera: the camera's rotation with the group's own turn undone.
+        bar.quaternion.setFromAxisAngle(UP, -group.rotation.y).multiply(camera.quaternion);
+    }
+
+    return {
+        group,
+        update,
+        attack: (windupSeconds) => {
+            windup = windupSeconds;
+            attackTime = 0;
+        },
+        hurt: (hpFraction) => {
+            hurtTime = 0;
+            bar.visible = hpFraction < 1;
+            barFill.scale.x = Math.max(hpFraction, 0.001);
+            barFill.material.color.setHSL(0.33 * hpFraction, 0.8, 0.45);
+        },
+        die: () => (deathTime = 0),
+        isGone: () => deathTime >= DEATH_SECONDS,
+        setRevealed: (revealed) => model.setRevealed?.(revealed),
+    };
+}
+
+// ---- Rigged monsters ----
+
+// Models are used at their authored size (the Puglin stands 0.93 m), with one deliberate exception:
+// the troll boss is a giant, so the whole orc model, sword included, is scaled up uniformly to
+// stand about 2.5 m (the orc is 1.85 m as authored, the hero 1.83 m). Nothing is stretched, so its
+// proportions are the orc's own.
+const RIGGED = {
+    goblin: { path: 'bestiary/Puglin.glb' },
+    imp: { path: 'bestiary/Imp.glb' }, // 1.68 m, with its own spiked mace
+    // NetHack's kobold: the Puglin's small build, recoloured rust-red and scaly.
+    kobold: { path: 'bestiary/Puglin.glb', tint: 0xc07050 },
+    hillOrc: { path: 'fantasy-races/Orc_Female.glb', weapon: { path: 'fantasy-props/Sword_Bronze.gltf', bone: 'hand_r' } },
+    // The ghoul: a human body, grey-green and gaunt-looking.
+    ghoul: { path: 'base-characters/Superhero_Male_FullBody.gltf', tint: 0x8a9a80 },
+    // Floors 5 and below. The ogre and rock troll are giants: the orc model, weapon included,
+    // scaled up uniformly (like the troll boss), never stretched.
+    leprechaun: { path: 'bestiary/Puglin.glb', tint: 0x80c060 },
+    ogre: { path: 'fantasy-races/Orc_Male.glb', scale: 1.25, tint: 0xc8a070, weapon: { make: 'club', bone: 'hand_r' } },
+    humanMummy: { path: 'base-characters/Superhero_Male_FullBody.gltf', tint: 0xd8cca8 },
+    gargoyle: { path: 'bestiary/Imp.glb', stone: 0x7a7a80 }, // carved from stone
+    rockTroll: { path: 'fantasy-races/Orc_Male.glb', scale: 1.3, tint: 0x9a9a88, weapon: { make: 'club', bone: 'hand_r' } },
+    vampire: {
+        path: 'base-characters/Superhero_Male_FullBody.gltf',
+        head: 'SuperHero_Male',
+        clothes: ['character-outfits/outfits/Male_Peasant.gltf', 'base-characters/hair/Hair_SimpleParted.gltf'],
+        tint: 0xa894b0,
+    },
+    lich: {
+        path: 'base-characters/Superhero_Male_FullBody.gltf',
+        head: 'SuperHero_Male',
+        clothes: ['character-outfits/outfits/Male_Ranger.gltf'], // hooded
+        tint: 0x7a6a92,
+    },
+    troll: {
+        path: 'fantasy-races/Orc_Male.glb',
+        scale: 1.35,
+        weapon: { path: 'fantasy-props/Sword_Bronze.gltf', bone: 'hand_r' },
+    },
+};
+const SWORD_IMPACT = 0.45; // seconds into Sword_Attack when the blade comes down (measured from the hand's path)
+const WALK_SPEED = 1.5; // m/s the Walk_Loop clip covers for a human-sized character
+const JOG_SPEED = 3.4; // m/s for Jog_Fwd_Loop
+const SQUARE = 2; // metres per grid square
+const HURT_SECONDS = 0.18;
+const LIE_SECONDS = 1.6; // the body lies still this long after the death animation...
+const SINK_SECONDS = 0.8; // ...then sinks into the floor
+
+/** The files rigged monsters need, for preloading. */
+const specPaths = (r) => [r.path, r.weapon?.path, ...(r.clothes ?? [])].filter(Boolean);
+export const MONSTER_MODEL_PATHS = [...new Set([ANIMATION_LIBRARY, CHEST, ...Object.values(RIGGED).flatMap(specPaths)])];
+
+// A rough wooden club for ogres and trolls: 0.9 m, grip at the origin, along +y.
+function createClub() {
+    const club = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.03, 0.9, 8).translate(0, 0.4, 0), lambert(0x5a3a1a));
+    return club;
+}
+
+function healthBar(group, height) {
+    const bar = joint(group, 0, height + 0.25, 0);
+    bar.visible = false;
+    const back = part(bar, new THREE.PlaneGeometry(0.8, 0.09), new THREE.MeshBasicMaterial({ color: 0x400000 }));
+    const fill = part(
+        bar,
+        new THREE.PlaneGeometry(0.76, 0.06).translate(0.38, 0, 0),
+        new THREE.MeshBasicMaterial({ color: 0x40d040 }),
+        -0.38,
+        0,
+        0.001
+    );
+    back.renderOrder = fill.renderOrder = 3;
+    return {
+        bar,
+        set(hpFraction) {
+            bar.visible = hpFraction < 1;
+            fill.scale.x = Math.max(hpFraction, 0.001);
+            fill.material.color.setHSL(0.33 * hpFraction, 0.8, 0.45);
+        },
+    };
+}
+
+function createRiggedMonster(spec, stepSeconds) {
+    const group = new THREE.Group();
+    const body = getModel(spec.path);
+    const scale = spec.scale ?? 1;
+    body.scale.setScalar(scale);
+    group.add(body);
+    if (spec.clothes) {
+        for (const path of spec.clothes) attachSkinned(body, path);
+        trimToBones(body.getObjectByName(spec.head), ['Head', 'neck_01']); // the outfit supplies the rest
+    }
+
+    // Own copies of the materials so a hit flash only lights up this monster.
+    const flashMaterials = [];
+    body.traverse((o) => {
+        if (!o.isMesh) return;
+        o.material = [o.material].flat().map((m) => {
+            const copy = m.clone();
+            copy.userData.shared = false;
+            if (spec.stone) {
+                // Carved from stone: one flat grey, without the model's painted colours.
+                copy.map = null;
+                copy.color.set(spec.stone);
+            } else if (spec.tint) copy.color.multiply(new THREE.Color(spec.tint));
+            if (copy.emissive) flashMaterials.push(copy);
+            return copy;
+        });
+        if (o.material.length === 1) o.material = o.material[0];
+        o.frustumCulled = false; // skinned bounds don't follow the animation
+    });
+
+    if (spec.weapon) {
+        const weapon = spec.weapon.make === 'club' ? createClub() : getModel(spec.weapon.path);
+        // The sword's grip sits at its origin with the blade along +y; turn it to point out of the fist.
+        // The sword's guard is at its origin with the blade along +y; the hand bone's +z points out of
+        // the fist, so turn the blade onto it and slide the grip into the palm.
+        weapon.rotation.set(Math.PI / 2, 0, 0);
+        weapon.position.set(0, 0.08, 0.1);
+        body.getObjectByName(spec.weapon.bone).add(weapon);
+    }
+
+    const height = new THREE.Box3().setFromObject(body).max.y;
+    const { bar, set: setHealth } = healthBar(group, height);
+
+    const clips = characterClips(spec.path);
+    const mixer = new THREE.AnimationMixer(body);
+    const idle = mixer.clipAction(clips.Idle_Loop);
+    const pelvis = body.getObjectByName('pelvis').position.length() * scale; // hip height in metres
+    const human = 0.917; // the animation mannequin's hip height (m)
+    // Short legs take quicker steps: match the clip's ground speed to this monster's walking pace.
+    const speed = SQUARE / stepSeconds;
+    const fast = speed > JOG_SPEED * (pelvis / human) * 1.2;
+    const walk = mixer.clipAction(fast ? clips.Jog_Fwd_Loop : clips.Walk_Loop);
+    walk.timeScale = speed / ((fast ? JOG_SPEED : WALK_SPEED) * (pelvis / human));
+    idle.time = Math.random() * clips.Idle_Loop.duration;
+    for (const loop of [idle, walk]) loop.play();
+    walk.setEffectiveWeight(0);
+
+    let oneShot = null; // the attack, hit or death action currently playing over the loops
+    function playOnce(clip, { timeScale = 1, clamp = false } = {}) {
+        if (oneShot) oneShot.fadeOut(0.08);
+        oneShot = mixer.clipAction(clip).reset();
+        oneShot.setLoop(THREE.LoopOnce, 1);
+        oneShot.clampWhenFinished = clamp;
+        oneShot.timeScale = timeScale;
+        oneShot.fadeIn(0.08).play();
+        return oneShot;
+    }
+    mixer.addEventListener('finished', (e) => {
+        if (e.action === oneShot && !dying) {
+            oneShot.fadeOut(0.15);
+            oneShot = null;
+        }
+    });
+
+    let walking = 0;
+    let striking = false;
+    let hurtTime = -1;
+    let dying = false;
+    let deadTime = -1;
+    const DEATH_SPEED = 1.3;
+    const deathSeconds = clips.Death01.duration / DEATH_SPEED;
+
+    function update(dt, camera, moving) {
+        walking += ((moving ? 1 : 0) - walking) * Math.min(1, dt * 10);
+        // The wind-up is slowed to the monster's telegraph time; after the impact the swing plays on at full speed.
+        if (striking && oneShot && oneShot.time >= SWORD_IMPACT) {
+            oneShot.timeScale = 1.8;
+            striking = false;
+        }
+        // Walking off cuts short a swing's recovery or a flinch.
+        if (moving && oneShot && !striking && !dying) {
+            oneShot.fadeOut(0.15);
+            oneShot = null;
+        }
+        mixer.update(dt);
+        // The loops share whatever weight the one-shot action leaves over, read after the mixer has
+        // advanced its fade (a just-started action reports full weight until then, which would leave
+        // no animation at all for a frame and flash the bind pose).
+        const free = oneShot ? 1 - oneShot.getEffectiveWeight() : 1;
+        idle.setEffectiveWeight(dying ? 0 : free * (1 - walking));
+        walk.setEffectiveWeight(dying ? 0 : free * walking);
+
+        if (hurtTime >= 0) {
+            hurtTime += dt;
+            const strength = Math.max(0, 1 - hurtTime / HURT_SECONDS);
+            for (const m of flashMaterials) m.emissive.setRGB(strength * 0.9, 0, 0);
+            if (strength === 0) hurtTime = -1;
+        }
+        if (dying) {
+            deadTime += dt;
+            const sink = Math.max(0, deadTime - deathSeconds - LIE_SECONDS) / SINK_SECONDS;
+            body.position.y = -Math.min(sink, 1) * 0.6 * scale;
+        }
+        bar.quaternion.setFromAxisAngle(UP, -group.rotation.y).multiply(camera.quaternion);
+    }
+
+    return {
+        group,
+        update,
+        attack: (windupSeconds) => {
+            if (dying) return;
+            playOnce(clips.Sword_Attack, { timeScale: SWORD_IMPACT / windupSeconds });
+            striking = true;
+        },
+        hurt: (hpFraction) => {
+            hurtTime = 0;
+            setHealth(hpFraction);
+            if (!striking && !dying && hpFraction > 0) playOnce(clips.Hit_Chest, { timeScale: 1.4 });
+        },
+        die: () => {
+            dying = true;
+            striking = false;
+            deadTime = 0;
+            bar.visible = false;
+            playOnce(clips.Death01, { timeScale: DEATH_SPEED, clamp: true });
+        },
+        isGone: () => dying && deadTime >= deathSeconds + LIE_SECONDS + SINK_SECONDS,
+    };
+}
+
+/**
+ * Creates a monster model of the given type ('goblin' | 'skeleton' | 'slime' | 'troll'); `stepSeconds`
+ * (time per square) sets the walk cycle speed of rigged models.
+ * Returns { group, update(dt, camera, moving), attack(windupSeconds), hurt(hpFraction), die(), isGone() }.
+ */
+export function createMonsterModel(typeName, stepSeconds = 0.5) {
+    const spec = RIGGED[typeName];
+    const ready = spec && [...specPaths(spec), ANIMATION_LIBRARY].every(isLoaded);
+    return ready ? createRiggedMonster(spec, stepSeconds) : createProceduralMonster(typeName);
+}

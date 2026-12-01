@@ -1,0 +1,238 @@
+// Loads the Quaternius 3D models in public/assets/models (see the README there).
+//
+// Scale: the game works in metres (a grid square is 2 m) and so are the characters and the Fantasy
+// Props kit, so models are always used at their authored size (scale 1) and never fitted to a box.
+// (The 2019 RPG Items pack is not to scale, so it is not used.)
+//
+// The game preloads the files it needs (preloadModels) and then builds copies synchronously
+// (getModel). Geometry and materials are shared between copies and flagged `userData.shared`, so
+// level teardown can skip them; clone a material before changing it on one copy.
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { OBJLoader } from 'three/addons/loaders/OBJLoader.js';
+import { MTLLoader } from 'three/addons/loaders/MTLLoader.js';
+import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
+
+export const MODEL_ROOT = '/assets/models/';
+export const ANIMATION_LIBRARY = 'animations/UAL1_Standard.glb';
+
+const gltfLoader = new GLTFLoader();
+const pending = new Map(); // path -> Promise<{ scene, animations }>
+const loaded = new Map(); // path -> { scene, animations } once ready
+const retargeted = new Map(); // model path -> { clipName: AnimationClip }
+
+async function loadGltf(url) {
+    const gltf = await gltfLoader.loadAsync(url);
+    return { scene: gltf.scene, animations: gltf.animations };
+}
+
+async function loadObj(url) {
+    const base = url.slice(0, url.lastIndexOf('/') + 1);
+    const name = url.slice(base.length, -'.obj'.length);
+    const materials = await new MTLLoader().setPath(base).loadAsync(`${name}.mtl`);
+    materials.preload();
+    const scene = await new OBJLoader().setMaterials(materials).setPath(base).loadAsync(`${name}.obj`);
+    // Blender writes linear colours into .mtl files, but MTLLoader reads them as sRGB, which makes
+    // every surface darker than the artist set it. Undo that conversion.
+    scene.traverse((o) => {
+        if (!o.isMesh) return;
+        for (const m of [o.material].flat()) {
+            for (const key of ['color', 'emissive']) m[key]?.convertLinearToSRGB();
+            // Ks 0.5 is just Blender's default export, not a real shine; as Phong specular it turns
+            // floors and walls into mirrors with bright highlights. These kits are matte flat colour.
+            m.specular?.setScalar(0.03);
+        }
+    });
+    return { scene, animations: [] };
+}
+
+// The dungeon has no environment map (light comes only from torches), and fully metallic PBR surfaces
+// show nothing but reflections, so they would render near-black. Metalness is toned down to keep
+// the kits' metal and gold readable under torchlight.
+const MAX_METALNESS = 0.35;
+
+function markShared(scene) {
+    scene.traverse((object) => {
+        if (!object.isMesh) return;
+        object.geometry.userData.shared = true;
+        for (const m of [object.material].flat()) {
+            m.userData.shared = true;
+            if (m.metalness !== undefined) m.metalness = Math.min(m.metalness, MAX_METALNESS);
+        }
+    });
+}
+
+function loadShared(path) {
+    if (!pending.has(path)) {
+        const url = MODEL_ROOT + path;
+        const promise = (path.endsWith('.obj') ? loadObj(url) : loadGltf(url)).then((model) => {
+            markShared(model.scene);
+            loaded.set(path, model);
+            return model;
+        });
+        promise.catch(() => pending.delete(path)); // a later call can retry
+        pending.set(path, promise);
+    }
+    return pending.get(path);
+}
+
+/** Loads files ahead of time so getModel() can build them synchronously. Never rejects; returns the paths that failed. */
+export async function preloadModels(paths) {
+    const results = await Promise.allSettled(paths.map(loadShared));
+    const failed = paths.filter((_, k) => results[k].status === 'rejected');
+    for (const path of failed) console.warn(`Could not load model ${path}`);
+    return failed;
+}
+
+export const isLoaded = (path) => loaded.has(path);
+
+/** A new copy of a preloaded model at its authored size (skinned meshes get their own skeleton). */
+export function getModel(path) {
+    const model = loaded.get(path);
+    if (!model) throw new Error(`Model not preloaded: ${path}`);
+    return cloneSkinned(model.scene);
+}
+
+/**
+ * The meshes of a preloaded (static) model as [{ geometry, material }], with each mesh's own
+ * transform baked into its geometry, for building InstancedMeshes. Shared: don't modify them.
+ */
+const partsCache = new Map();
+export function getMeshParts(path) {
+    if (partsCache.has(path)) return partsCache.get(path);
+    const model = loaded.get(path);
+    if (!model) throw new Error(`Model not preloaded: ${path}`);
+    model.scene.updateMatrixWorld(true);
+    const parts = [];
+    model.scene.traverse((o) => {
+        if (!o.isMesh) return;
+        const geometry = o.geometry.clone().applyMatrix4(o.matrixWorld);
+        geometry.userData.shared = true;
+        parts.push({ geometry, material: o.material });
+    });
+    partsCache.set(path, parts);
+    return parts;
+}
+
+/** The animation clips stored in a preloaded file itself (e.g. a chest's Chest_Open). */
+export function getAnimations(path) {
+    const model = loaded.get(path);
+    if (!model) throw new Error(`Model not preloaded: ${path}`);
+    return model.animations;
+}
+
+/**
+ * Dresses a character: copies the skinned meshes of a preloaded part (an outfit, hair) onto
+ * `character`, bound to the character's own bones by name, so they follow its animation. The
+ * outfits and hairstyles are made for the Universal Base Characters and share their skeleton and size.
+ */
+export function attachSkinned(character, partPath) {
+    const bones = new Map();
+    character.traverse((o) => o.isBone && bones.set(o.name, o));
+    const anchor = character.getObjectByProperty('isSkinnedMesh', true)?.parent ?? character;
+    const part = getModel(partPath);
+    const meshes = [];
+    part.traverse((o) => o.isSkinnedMesh && meshes.push(o));
+    for (const mesh of meshes) {
+        const skeleton = new THREE.Skeleton(
+            mesh.skeleton.bones.map((bone) => bones.get(bone.name) ?? bone),
+            mesh.skeleton.boneInverses
+        );
+        anchor.add(mesh);
+        mesh.bind(skeleton, mesh.bindMatrix);
+    }
+    return meshes;
+}
+
+/**
+ * Keeps only the part of a skinned mesh that is driven by the given bones (by name), e.g. the head
+ * of a base body whose outfit supplies everything else. The outfits are cut for a slimmer body
+ * than the free kits include, so a whole body would show through them. Returns the triangle count.
+ */
+export function trimToBones(mesh, boneNames) {
+    const wanted = new Set(boneNames.map((name) => mesh.skeleton.bones.findIndex((b) => b.name === name)));
+    const { index, attributes } = mesh.geometry;
+    const { skinIndex, skinWeight } = attributes;
+    const strongest = (v) => {
+        let bone = -1;
+        let weight = -1;
+        for (let k = 0; k < 4; k++) {
+            if (skinWeight.getComponent(v, k) > weight) {
+                weight = skinWeight.getComponent(v, k);
+                bone = skinIndex.getComponent(v, k);
+            }
+        }
+        return bone;
+    };
+    const source = index ? index.array : Array.from({ length: attributes.position.count }, (_, k) => k);
+    const kept = [];
+    for (let t = 0; t < source.length; t += 3) {
+        const triangle = [source[t], source[t + 1], source[t + 2]];
+        if (triangle.every((v) => wanted.has(strongest(v)))) kept.push(...triangle);
+    }
+    mesh.geometry = mesh.geometry.clone(); // the original is shared with other copies
+    mesh.geometry.setIndex(kept);
+    return kept.length / 3;
+}
+
+/**
+ * Parents `object` to a bone of a character in its rest pose so that it ends up at the given place
+ * relative to the character (character space: +z forward, +y up, metres), whatever the bone's axes.
+ */
+export function attachAtRest(character, boneName, object, position, rotation = new THREE.Euler()) {
+    const bone = character.getObjectByName(boneName);
+    character.updateMatrixWorld(true);
+    const toCharacter = new THREE.Matrix4().copy(character.matrixWorld).invert().multiply(bone.matrixWorld);
+    const wanted = new THREE.Matrix4().compose(position, new THREE.Quaternion().setFromEuler(rotation), new THREE.Vector3(1, 1, 1));
+    toCharacter.invert().multiply(wanted).decompose(object.position, object.quaternion, object.scale);
+    bone.add(object);
+    return object;
+}
+
+/** Loads (if needed) and copies a model: { scene, animations }. */
+export async function loadModel(path) {
+    const { animations } = await loadShared(path);
+    return { scene: getModel(path), animations };
+}
+
+/** Every model file, grouped by folder: { 'fantasy-props': ['Anvil.gltf', ...], ... }. */
+export async function listModels() {
+    const response = await fetch(MODEL_ROOT + 'manifest.json');
+    return response.json();
+}
+
+/**
+ * The Universal Animation Library clips, adapted to a preloaded character that shares its skeleton
+ * (all the Quaternius characters do). The library's clips also move every bone to the mannequin's
+ * proportions, which would stretch a small creature to human size, so only bone rotations are kept,
+ * plus the hip height scaled to this character's own hip height. Returns { name: AnimationClip }.
+ */
+export function characterClips(path) {
+    if (retargeted.has(path)) return retargeted.get(path);
+    const library = loaded.get(ANIMATION_LIBRARY);
+    const model = loaded.get(path);
+    if (!library || !model) throw new Error(`Not preloaded: ${library ? path : ANIMATION_LIBRARY}`);
+
+    const bones = new Set();
+    model.scene.traverse((o) => o.isBone && bones.add(o.name));
+    const hips = (scene) => scene.getObjectByName('pelvis').position.length();
+    const hipScale = hips(model.scene) / hips(library.scene);
+
+    const clips = {};
+    for (const clip of library.animations) {
+        const tracks = [];
+        for (const track of clip.tracks) {
+            const [bone, property] = track.name.split('.');
+            if (!bones.has(bone)) continue;
+            if (property === 'quaternion') tracks.push(track);
+            else if (property === 'position' && bone === 'pelvis') {
+                const scaled = track.clone();
+                for (let k = 0; k < scaled.values.length; k++) scaled.values[k] *= hipScale;
+                tracks.push(scaled);
+            }
+        }
+        clips[clip.name] = new THREE.AnimationClip(clip.name, clip.duration, tracks);
+    }
+    retargeted.set(path, clips);
+    return clips;
+}

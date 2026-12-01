@@ -1,0 +1,37 @@
+# Dependencies
+node_modules/
+
+# Logs and debug output
+*.log
+npm-debug.log*
+logs/
+
+# Environment / secrets
+.env
+.env.*
+!.env.example
+
+# OS / editor cruft
+.DS_Store
+Thumbs.db
+*~
+*.swp
+.idea/
+.vscode/
+
+# Build / coverage output
+dist/
+build/
+coverage/
+.cache/
+
+# Claude Code local state (keep shared launch.json)
+.claude/settings.local.json
+
+# Third-party asset packs (large, licensed downloads; not redistributable)
+*.zip
+
+# Extracted model files from those packs (keep the manifest and README)
+public/assets/models/*
+!public/assets/models/manifest.json
+!public/assets/models/README.md

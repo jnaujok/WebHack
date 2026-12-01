@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>Icon Studio</title>
+    <style>
+        body { margin: 16px; background: #555; color: #eee; font: 13px sans-serif; }
+        #out { display: flex; flex-wrap: wrap; gap: 8px; }
+        figure { margin: 0; text-align: center; }
+        img { width: 128px; height: 128px; background: #666; display: block; }
+    </style>
+    <script type="importmap">
+        { "imports": { "three": "/node_modules/three/build/three.module.js", "three/addons/": "/node_modules/three/examples/jsm/" } }
+    </script>
+</head>
+<body>
+    <p>Renders the game's own item icons in the style of the Ultimate RPG Items pack (128 px, transparent).</p>
+    <div id="out"></div>
+    <script type="module" src="/src/icon-studio.js"></script>
+</body>
+</html>

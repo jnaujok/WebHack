@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>3D Floor Map</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div id="loading">Loading the dungeon…</div>
+    <div id="container"></div>
+    <div id="hud">
+        <div class="hp-bar"><div id="hp-fill"></div><span id="hp-text"></span></div>
+        <div id="stats"></div>
+        <div id="gear"></div>
+        <div id="potions"></div>
+        <div class="help">Move: arrows / WASD · Attack: Space or walk into a monster · Drink a healing draught: Q · Hot list: 1–9, 0 · Inventory: I · Search things and bodies: E · Spells: Z, X · Heal: H · Open loot boxes: O (in a safe room) · Trade / descend: E · Character: C · Menu, save & load: Esc · Drag to orbit, scroll to zoom</div>
+        <div id="sound"></div>
+    </div>
+    <div id="log" aria-live="polite"></div>
+    <div id="damage-flash"></div>
+    <div id="heal-flash"></div>
+    <div id="banner" hidden><h1></h1><p></p></div>
+    <div id="fade"></div>
+    <div id="menu" class="panel" role="dialog" aria-labelledby="menu-title" hidden>
+        <header><h2 id="menu-title">Game Menu</h2><button id="menu-resume">Resume (Esc)</button></header>
+        <p class="menu-note">Games are saved in this browser. The world pauses while this menu is open.</p>
+        <div id="menu-slots"></div>
+        <p id="menu-status" aria-live="polite"></p>
+        <footer><span></span><button id="menu-new">New character</button></footer>
+    </div>
+    <div id="toast"><strong></strong><span></span></div>
+    <div id="achievement" aria-live="polite" hidden>
+        <div class="ach-kicker">New achievement!</div>
+        <div class="ach-title"></div>
+        <div class="ach-text"></div>
+        <div class="ach-reward"></div>
+    </div>
+    <div id="boxes" class="panel" role="dialog" aria-labelledby="boxes-title" hidden>
+        <header><h2 id="boxes-title">Loot Boxes</h2><button id="boxes-close">Close (O / Esc)</button></header>
+        <div id="boxes-body"></div>
+    </div>
+    <div id="inventory" class="panel" role="dialog" aria-labelledby="inventory-title" hidden>
+        <header><h2 id="inventory-title">Inventory</h2><button id="inventory-close">Close (I / Esc)</button></header>
+        <div id="inventory-tabs" role="tablist" aria-label="Item categories"></div>
+        <div id="inventory-body"></div>
+        <p class="inv-footnote">← → tabs · ↑ ↓ items · Enter use · 1–9, 0 put on the hot list · Del take off · right-click a slot to empty it · the dungeon waits while you rummage</p>
+    </div>
+    <div id="hint" hidden></div>
+    <div id="hotbar" aria-label="Hot list"></div>
+    <div id="sheet" class="panel" role="dialog" aria-labelledby="sheet-title" hidden>
+        <header><h2 id="sheet-title">Character Sheet</h2><button id="sheet-close">Close (C / Esc)</button></header>
+        <div id="sheet-body"></div>
+    </div>
+    <div id="creation" class="panel" role="dialog" aria-labelledby="creation-title" hidden>
+        <header><h2 id="creation-title">A New Adventurer</h2><span class="creation-system">DragonSpawn rules</span></header>
+        <div id="creation-body"></div>
+        <footer>
+            <span class="footer-group">
+                <button id="creation-reroll">Roll again (R)</button>
+                <button id="creation-load">Load game</button>
+            </span>
+            <button id="creation-begin" class="primary">Enter the dungeon (Enter)</button>
+        </footer>
+    </div>
+    <div id="shop" role="dialog" aria-labelledby="shop-title" hidden>
+        <header>
+            <h2 id="shop-title">The Wandering Merchant</h2>
+            <span id="shop-gold"></span>
+        </header>
+        <p class="shop-greeting">"Dangerous down here, friend. Armor, light, a draught — or a lesson, if you've earned one."</p>
+        <div id="shop-list"></div>
+        <footer>
+            <span>Press a number or letter to buy · the dungeon waits while you shop</span>
+            <button id="shop-leave">Leave (E / Esc)</button>
+        </footer>
+    </div>
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "/node_modules/three/build/three.module.js",
+                "three/addons/": "/node_modules/three/examples/jsm/"
+            }
+        }
+    </script>
+    <script type="module" src="/src/app.js"></script>
+</body>
+</html>

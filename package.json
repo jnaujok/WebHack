@@ -1,0 +1,20 @@
+{
+  "name": "floor-map-project",
+  "version": "1.0.0",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node tests/run.mjs"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "express": "^4.21.2",
+    "three": "^0.174.0"
+  },
+  "type": "module",
+  "engines": {
+    "node": ">=26"
+  }
+}

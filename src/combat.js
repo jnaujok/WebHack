@@ -1,0 +1,442 @@
+// Pure game rules: monster types, spawning, line of sight and pathfinding.
+// (Attack and damage rolls follow the DragonSpawn rules in character.js.)
+// No three.js / DOM dependencies, so it can be tested in Node.
+import { canMove } from './dungeon.js';
+
+// Monsters as DragonSpawn-style stat blocks: health, dodge, attack bonus (added to the d20),
+// damage dice (+ bonus), and armor rank. `acid` attacks only count half of the target's armor;
+// `blade` weapons can be parried with Bladecraft; `undead` and `fiend` are affected by prayer.
+// The guidebook has no bestiary, so these stat blocks are the GM's call; the ones marked NetHack
+// are adapted from NetHack 3.6's monster list (NethackMonsters.md) into DragonSpawn terms.
+// level: the NetHack monster's base level (from NethackMonsters.md), which sets the floors it
+// appears on (see spawnDepths). minDepth: shallowest floor for the game's own monsters.
+// pack: [min, max] that spawn together.
+// inert: never moves or attacks (it only hurts what touches it). noAttack: moves but never strikes.
+// passive: what happens to you when you hit it in melee ({ kind: 'acid' | 'paralyze' | 'spores',
+// sides, seconds }). poison: extra damage that armor doesn't stop. paralyze: seconds a hit freezes
+// you. hold: seconds a hit pins you in place. explodes: damage dice to everything adjacent on death.
+// breath: a ranged attack down a straight row or column ({ count, sides, range, element:
+// 'fire' | 'cold', cooldown }); fire is reduced by Elemental Control - Fire's protection.
+// regen: health regained per second. drain: its hit costs you half the uses (progress towards
+// training) of your most-practised skill, DragonSpawn's version of NetHack's level drain.
+// steals: a hit takes a share of your coin and it teleports away. disguise: looks like a
+// treasure chest and lies still until you come next to it.
+// money: copper pieces dropped ([min, max]); potionChance: chance of also dropping a draught.
+// Real-time stats, in seconds: stepSeconds is how long one square of walking takes, windup is the
+// telegraphed pause before a blow lands (step away to dodge it), attackCooldown is the time
+// between attacks.
+export const MONSTER_TYPES = {
+    goblin: {
+        name: 'goblin', maxHp: 7, dodge: 4, attack: 2, damage: { sides: 6, bonus: 0 }, armor: 2, blade: true,
+        money: [10, 60], potionChance: 0.1, stepSeconds: 0.3, windup: 0.25, attackCooldown: 0.9, weight: 4,
+    },
+    skeleton: {
+        name: 'skeleton', maxHp: 10, dodge: 3, attack: 3, damage: { sides: 10, bonus: 0 }, armor: 4, blade: true, undead: true,
+        money: [20, 120], potionChance: 0.12, stepSeconds: 0.42, windup: 0.35, attackCooldown: 1.1, weight: 3,
+    },
+    slime: {
+        name: 'slime', maxHp: 12, dodge: 1, attack: 1, damage: { sides: 6, bonus: 0 }, armor: 0, acid: true,
+        money: [5, 40], potionChance: 0.08, stepSeconds: 0.8, windup: 0.4, attackCooldown: 1.2, weight: 3,
+    },
+    imp: { // a nimble fiend with a spiked mace: hard to hit, hits hard, and prayer works on it
+        name: 'imp', maxHp: 11, dodge: 5, attack: 3, damage: { sides: 8, bonus: 1 }, armor: 2, fiend: true,
+        money: [40, 160], potionChance: 0.15, stepSeconds: 0.34, windup: 0.3, attackCooldown: 1.0, weight: 2,
+    },
+    // ---- From NetHack ----
+    jackal: { // weak, fast, comes in packs
+        name: 'jackal', maxHp: 4, dodge: 3, attack: 1, damage: { sides: 4, bonus: 0 }, armor: 0,
+        money: [0, 6], potionChance: 0.02, stepSeconds: 0.24, windup: 0.2, attackCooldown: 0.8, weight: 3, level: 0, pack: [2, 4],
+    },
+    sewerRat: {
+        name: 'sewer rat', maxHp: 3, dodge: 3, attack: 1, damage: { sides: 4, bonus: 0 }, armor: 0,
+        money: [0, 4], potionChance: 0.02, stepSeconds: 0.27, windup: 0.2, attackCooldown: 0.8, weight: 3, level: 0, pack: [2, 3],
+    },
+    kobold: {
+        name: 'kobold', maxHp: 5, dodge: 3, attack: 1, damage: { sides: 6, bonus: 0 }, armor: 1, blade: true,
+        money: [5, 35], potionChance: 0.08, stepSeconds: 0.32, windup: 0.26, attackCooldown: 1.0, weight: 3, level: 0, pack: [1, 3],
+    },
+    acidBlob: { // splashes acid on whoever hits it
+        name: 'acid blob', maxHp: 6, dodge: 1, attack: 0, damage: { sides: 1, bonus: 0 }, armor: 0, inert: true,
+        passive: { kind: 'acid', sides: 8 },
+        money: [0, 10], potionChance: 0.05, stepSeconds: 9, windup: 1, attackCooldown: 9, weight: 2, level: 1,
+    },
+    floatingEye: { // never attacks; hitting it in melee freezes you
+        name: 'floating eye', maxHp: 8, dodge: 2, attack: 0, damage: { sides: 1, bonus: 0 }, armor: 0, noAttack: true,
+        passive: { kind: 'paralyze', seconds: 4 },
+        money: [10, 50], potionChance: 0.1, stepSeconds: 2.5, windup: 1, attackCooldown: 9, weight: 1, level: 2,
+    },
+    giantAnt: {
+        name: 'giant ant', maxHp: 9, dodge: 4, attack: 3, damage: { sides: 4, bonus: 0 }, armor: 3,
+        money: [0, 15], potionChance: 0.05, stepSeconds: 0.2, windup: 0.2, attackCooldown: 0.7, weight: 3, level: 2, pack: [2, 3],
+    },
+    hillOrc: {
+        name: 'hill orc', maxHp: 10, dodge: 3, attack: 3, damage: { sides: 6, bonus: 1 }, armor: 4, blade: true,
+        money: [20, 90], potionChance: 0.1, stepSeconds: 0.38, windup: 0.32, attackCooldown: 1.0, weight: 3, level: 2, pack: [1, 2],
+    },
+    yellowMold: { // stunning spores when struck
+        name: 'yellow mold', maxHp: 8, dodge: 0, attack: 0, damage: { sides: 1, bonus: 0 }, armor: 0, inert: true,
+        passive: { kind: 'spores', sides: 4, seconds: 1.5 },
+        money: [0, 5], potionChance: 0.03, stepSeconds: 9, windup: 1, attackCooldown: 9, weight: 2, level: 1,
+    },
+    gasSpore: { // drifts close and bursts: 4d6 to everything adjacent
+        name: 'gas spore', maxHp: 6, dodge: 1, attack: 0, damage: { sides: 1, bonus: 0 }, armor: 0,
+        explodes: { count: 4, sides: 6 },
+        money: [0, 0], potionChance: 0, stepSeconds: 1.1, windup: 1.0, attackCooldown: 9, weight: 1, level: 1,
+    },
+    soldierAnt: { // venomous: the poison ignores armor
+        name: 'soldier ant', maxHp: 12, dodge: 5, attack: 4, damage: { count: 3, sides: 4, bonus: 0 }, armor: 3,
+        poison: { sides: 4 },
+        money: [0, 25], potionChance: 0.08, stepSeconds: 0.2, windup: 0.24, attackCooldown: 0.8, weight: 2, level: 3, pack: [1, 2],
+    },
+    wolf: {
+        name: 'wolf', maxHp: 14, dodge: 4, attack: 3, damage: { count: 2, sides: 4, bonus: 0 }, armor: 2,
+        money: [0, 20], potionChance: 0.05, stepSeconds: 0.25, windup: 0.28, attackCooldown: 0.9, weight: 2, level: 5, pack: [2, 3],
+    },
+    giantBeetle: { // slow, heavily armored, bites hard
+        name: 'giant beetle', maxHp: 22, dodge: 1, attack: 3, damage: { count: 3, sides: 6, bonus: 0 }, armor: 8,
+        money: [10, 60], potionChance: 0.12, stepSeconds: 0.7, windup: 0.55, attackCooldown: 1.6, weight: 1, level: 5,
+    },
+    ghoul: { // undead whose claws paralyze
+        name: 'ghoul', maxHp: 13, dodge: 2, attack: 3, damage: { sides: 4, bonus: 0 }, armor: 2, undead: true,
+        paralyze: 1.2,
+        money: [10, 70], potionChance: 0.1, stepSeconds: 0.6, windup: 0.35, attackCooldown: 1.2, weight: 2, level: 3,
+    },
+    owlbear: { // its crushing hug pins you in place
+        name: 'owlbear', maxHp: 30, dodge: 2, attack: 4, damage: { count: 2, sides: 8, bonus: 0 }, armor: 4,
+        hold: 2.5,
+        money: [60, 240], potionChance: 0.3, stepSeconds: 0.5, windup: 0.5, attackCooldown: 1.8, weight: 1, level: 5,
+    },
+    // ---- Deeper NetHack monsters (floors 5 and below) ----
+    leprechaun: {
+        name: 'leprechaun', maxHp: 14, dodge: 7, attack: 4, damage: { sides: 2, bonus: 0 }, armor: 2, steals: 0.3,
+        money: [50, 200], potionChance: 0.1, stepSeconds: 0.22, windup: 0.18, attackCooldown: 0.8, weight: 1, level: 5,
+    },
+    giantSpider: {
+        name: 'giant spider', maxHp: 20, dodge: 5, attack: 5, damage: { count: 2, sides: 4, bonus: 0 }, armor: 4, poison: { sides: 6 },
+        money: [0, 40], potionChance: 0.1, stepSeconds: 0.24, windup: 0.3, attackCooldown: 1.0, weight: 2, level: 5,
+    },
+    scorpion: {
+        name: 'scorpion', maxHp: 16, dodge: 5, attack: 4, damage: { sides: 4, bonus: 1 }, armor: 5, poison: { sides: 6 },
+        money: [0, 30], potionChance: 0.08, stepSeconds: 0.24, windup: 0.25, attackCooldown: 0.9, weight: 2, level: 5,
+    },
+    vampireBat: {
+        name: 'vampire bat', maxHp: 14, dodge: 7, attack: 4, damage: { sides: 6, bonus: 0 }, armor: 1, poison: { sides: 3 },
+        money: [0, 20], potionChance: 0.05, stepSeconds: 0.18, windup: 0.18, attackCooldown: 0.8, weight: 2, level: 5, pack: [1, 2],
+    },
+    ogre: {
+        name: 'ogre', maxHp: 30, dodge: 2, attack: 5, damage: { count: 2, sides: 5, bonus: 2 }, armor: 5,
+        money: [40, 160], potionChance: 0.2, stepSeconds: 0.5, windup: 0.55, attackCooldown: 1.6, weight: 2, level: 5,
+    },
+    humanMummy: {
+        name: 'human mummy', maxHp: 26, dodge: 2, attack: 5, damage: { count: 2, sides: 4, bonus: 0 }, armor: 6, undead: true,
+        money: [30, 120], potionChance: 0.12, stepSeconds: 0.75, windup: 0.45, attackCooldown: 1.3, weight: 2, level: 6,
+    },
+    gargoyle: {
+        name: 'gargoyle', maxHp: 26, dodge: 4, attack: 5, damage: { count: 2, sides: 6, bonus: 0 }, armor: 11,
+        money: [20, 100], potionChance: 0.1, stepSeconds: 0.4, windup: 0.35, attackCooldown: 1.2, weight: 1, level: 6,
+    },
+    gelatinousCube: {
+        name: 'gelatinous cube', maxHp: 32, dodge: 0, attack: 4, damage: { count: 2, sides: 4, bonus: 0 }, armor: 2,
+        paralyze: 2, passive: { kind: 'paralyze', seconds: 2 },
+        money: [40, 200], potionChance: 0.25, stepSeconds: 0.9, windup: 0.6, attackCooldown: 1.6, weight: 1, level: 6,
+    },
+    leocrotta: {
+        name: 'leocrotta', maxHp: 28, dodge: 5, attack: 6, damage: { count: 3, sides: 6, bonus: 0 }, armor: 4,
+        money: [10, 60], potionChance: 0.1, stepSeconds: 0.16, windup: 0.28, attackCooldown: 1.1, weight: 1, level: 6,
+    },
+    ochreJelly: {
+        name: 'ochre jelly', maxHp: 24, dodge: 0, attack: 0, damage: { sides: 1, bonus: 0 }, armor: 0, inert: true,
+        passive: { kind: 'acid', sides: 12 },
+        money: [0, 30], potionChance: 0.1, stepSeconds: 9, windup: 1, attackCooldown: 9, weight: 2, level: 6,
+    },
+    warg: {
+        name: 'warg', maxHp: 30, dodge: 4, attack: 6, damage: { count: 2, sides: 6, bonus: 0 }, armor: 3,
+        money: [0, 40], potionChance: 0.08, stepSeconds: 0.22, windup: 0.3, attackCooldown: 1.0, weight: 2, level: 7, pack: [2, 3],
+    },
+    winterWolf: {
+        name: 'winter wolf', maxHp: 30, dodge: 4, attack: 6, damage: { count: 2, sides: 6, bonus: 0 }, armor: 3,
+        breath: { count: 2, sides: 6, range: 4, element: 'cold', cooldown: 5 },
+        money: [0, 50], potionChance: 0.1, stepSeconds: 0.24, windup: 0.3, attackCooldown: 1.0, weight: 1, level: 7,
+    },
+    hellHoundPup: {
+        name: 'hell hound pup', maxHp: 28, dodge: 4, attack: 6, damage: { count: 2, sides: 6, bonus: 0 }, armor: 3, fiend: true,
+        breath: { count: 2, sides: 6, range: 4, element: 'fire', cooldown: 5 },
+        money: [0, 60], potionChance: 0.1, stepSeconds: 0.22, windup: 0.28, attackCooldown: 1.0, weight: 1, level: 7, pack: [1, 2],
+    },
+    largeMimic: {
+        name: 'large mimic', maxHp: 40, dodge: 1, attack: 6, damage: { count: 3, sides: 4, bonus: 0 }, armor: 5, disguise: true,
+        hold: 3,
+        money: [150, 500], potionChance: 0.4, stepSeconds: 1.4, windup: 0.5, attackCooldown: 1.4, weight: 1, level: 8,
+    },
+    rockTroll: {
+        name: 'rock troll', maxHp: 42, dodge: 3, attack: 7, damage: { count: 3, sides: 6, bonus: 0 }, armor: 9, regen: 1,
+        money: [60, 240], potionChance: 0.25, stepSeconds: 0.45, windup: 0.5, attackCooldown: 1.4, weight: 1, level: 9,
+    },
+    vampire: {
+        name: 'vampire', maxHp: 40, dodge: 6, attack: 8, damage: { count: 2, sides: 6, bonus: 0 }, armor: 6, undead: true, drain: true, regen: 0.5,
+        money: [100, 400], potionChance: 0.3, stepSeconds: 0.3, windup: 0.3, attackCooldown: 1.1, weight: 1, level: 10,
+    },
+    lich: {
+        name: 'lich', maxHp: 44, dodge: 5, attack: 8, damage: { sides: 10, bonus: 0 }, armor: 6, undead: true, drain: true,
+        breath: { count: 3, sides: 6, range: 5, element: 'cold', cooldown: 4, spell: true },
+        money: [200, 700], potionChance: 0.4, stepSeconds: 0.5, windup: 0.4, attackCooldown: 1.3, weight: 1, level: 11,
+    },
+    hellHound: {
+        name: 'hell hound', maxHp: 48, dodge: 5, attack: 8, damage: { count: 3, sides: 6, bonus: 0 }, armor: 5, fiend: true,
+        breath: { count: 3, sides: 6, range: 5, element: 'fire', cooldown: 4 },
+        money: [0, 100], potionChance: 0.2, stepSeconds: 0.18, windup: 0.25, attackCooldown: 0.9, weight: 1, level: 12,
+    },
+    troll: { // boss only
+        name: 'troll', maxHp: 30, dodge: 2, attack: 2, damage: { sides: 8, bonus: 3 }, armor: 5,
+        money: [300, 900], potionChance: 1, stepSeconds: 0.55, windup: 0.7, attackCooldown: 2.2, weight: 0,
+    },
+};
+
+for (const [key, type] of Object.entries(MONSTER_TYPES)) type.key = key; // names can have spaces
+
+/** A monster type by key, or by name (saves made before types had keys). */
+export function monsterType(keyOrName) {
+    return MONSTER_TYPES[keyOrName] ?? Object.values(MONSTER_TYPES).find((t) => t.name === keyOrName);
+}
+
+const NEIGHBOURS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+
+/** A room-floor square that isn't filled with furniture (rooms can be shaped, so not every square in the box is floor). */
+export function isFloor(dungeon, i, j) {
+    return dungeon.grid[i]?.[j] === 1 && !dungeon.blocked?.has(`${i},${j}`); // 1 = ROOM
+}
+const randInt = (random, min, max) => min + Math.floor(random() * (max - min + 1));
+const cellKey = (i, j) => `${i},${j}`;
+
+/**
+ * The floors a monster type appears on: { min, max }. NetHack's monsters follow NetHack 3.6's
+ * generation window: a monster is made only if its level is at most (experience level + depth) / 2
+ * and at least depth / 6. DragonSpawn has no experience levels, and a NetHack hero's level keeps
+ * roughly in step with depth, so the cap is taken as the depth itself. So a level 5 wolf first
+ * appears on floor 5, and level 0 jackals stop appearing below floor 5.
+ */
+export function spawnDepths(type) {
+    if (type.level === undefined) return { min: type.minDepth ?? 1, max: Infinity };
+    return { min: Math.max(1, type.level), max: 6 * type.level + 5 };
+}
+
+function pickWeighted(random, depth = 1) {
+    const types = Object.values(MONSTER_TYPES).filter((t) => {
+        const { min, max } = spawnDepths(t);
+        return t.weight > 0 && depth >= min && depth <= max;
+    });
+    let roll = random() * types.reduce((sum, t) => sum + t.weight, 0);
+    for (const type of types) {
+        roll -= type.weight;
+        if (roll < 0) return type;
+    }
+    return types[types.length - 1];
+}
+
+/** Number of steps from `from` to every reachable square (BFS over legal moves). */
+export function distanceMap(dungeon, from) {
+    const dist = new Map([[cellKey(from.i, from.j), 0]]);
+    const queue = [from];
+    for (let q = 0; q < queue.length; q++) {
+        const { i, j } = queue[q];
+        const d = dist.get(cellKey(i, j));
+        for (const [di, dj] of NEIGHBOURS) {
+            const key = cellKey(i + di, j + dj);
+            if (!dist.has(key) && canMove(dungeon, i, j, di, dj)) {
+                dist.set(key, d + 1);
+                queue.push({ i: i + di, j: j + dj });
+            }
+        }
+    }
+    return dist;
+}
+
+/**
+ * Chooses the special places of a level: the boss room (farthest from the start by walking
+ * distance) with the stairs down in it, and a safe shop room with the merchant at its centre.
+ * Returns { startRoom, bossRoom, shopRoom, stairs: { i, j }, merchant: { i, j } | null }.
+ */
+export function planLevel(dungeon, startRoom, start, random = Math.random) {
+    const steps = distanceMap(dungeon, start);
+    const centre = (r) => ({ i: r.x + (r.width >> 1), j: r.y + (r.height >> 1) });
+    const distanceTo = (index) => {
+        const c = centre(dungeon.rooms[index]);
+        return steps.get(cellKey(c.i, c.j)) ?? 0;
+    };
+    const others = dungeon.rooms.map((_, index) => index).filter((index) => index !== startRoom);
+    const bossRoom = others.reduce((best, index) => (best === null || distanceTo(index) > distanceTo(best) ? index : best), null);
+    const shopChoices = others.filter((index) => index !== bossRoom);
+    // The market takes the biggest room left, so all its stalls fit (ties broken at random).
+    // Rectangular rooms come first: the market's stalls line straight walls.
+    const area = (index) => {
+        const r = dungeon.rooms[index];
+        return r.width * r.height + random() * 0.5 + ((r.shape ?? 'rect') === 'rect' ? 1000 : 0);
+    };
+    const shopRoom = shopChoices.length ? shopChoices.reduce((best, index) => (area(index) > area(best) ? index : best)) : null;
+
+    // Stairs go on an inner square of the boss room (away from the walls), not its centre.
+    const boss = dungeon.rooms[bossRoom];
+    // (Rooms can be shaped, so the choice is made from the squares that really are floor.)
+    const inner = [];
+    const anyFloor = [];
+    for (let i = boss.x; i < boss.x + boss.width; i++) {
+        for (let j = boss.y; j < boss.y + boss.height; j++) {
+            if (!isFloor(dungeon, i, j) || (i === centre(boss).i && j === centre(boss).j)) continue;
+            anyFloor.push({ i, j });
+            if (i > boss.x && i < boss.x + boss.width - 1 && j > boss.y && j < boss.y + boss.height - 1) inner.push({ i, j });
+        }
+    }
+    const choices = inner.length ? inner : anyFloor.length ? anyFloor : [centre(boss)];
+    const stairs = choices[Math.floor(random() * choices.length)];
+
+    return { startRoom, bossRoom, shopRoom, stairs, merchant: shopRoom === null ? null : centre(dungeon.rooms[shopRoom]) };
+}
+
+/** Deeper monsters are tougher, better armoured, more accurate, and carry more money. */
+export function scaleMonsterType(type, depth) {
+    // Stat blocks are written for the floor a monster first appears on; it grows from there.
+    const d = Math.max(0, depth - spawnDepths(type).min);
+    return {
+        ...type,
+        maxHp: Math.round(type.maxHp * (1 + 0.3 * d)),
+        attack: type.attack + Math.ceil(d * 0.75),
+        dodge: type.dodge + Math.floor(d / 2),
+        armor: type.armor + Math.floor(d / 2),
+        damage: { ...type.damage, bonus: type.damage.bonus + Math.floor(d / 2) },
+        money: type.money.map((v) => Math.round(v * (1 + 0.4 * d))),
+    };
+}
+
+/**
+ * Places monsters in every room except the start and shop rooms: 0-2 regular monsters per room
+ * (one more in big rooms) and a troll boss guarding the stairs. Stats scale with `depth`.
+ */
+export function spawnMonsters(dungeon, plan, start, depth = 1, random = Math.random) {
+    const monsters = [];
+    const taken = new Set([cellKey(start.i, start.j), cellKey(plan.stairs.i, plan.stairs.j)]);
+    if (plan.merchant) taken.add(cellKey(plan.merchant.i, plan.merchant.j));
+
+    const place = (room, baseType) => {
+        const type = scaleMonsterType(baseType, depth);
+        for (let attempt = 0; attempt < 20; attempt++) {
+            const i = randInt(random, room.x, room.x + room.width - 1);
+            const j = randInt(random, room.y, room.y + room.height - 1);
+            if (taken.has(cellKey(i, j)) || !isFloor(dungeon, i, j)) continue;
+            taken.add(cellKey(i, j));
+            monsters.push({ id: monsters.length, type, hp: type.maxHp, i, j, awake: false });
+            return;
+        }
+    };
+
+    dungeon.rooms.forEach((room, index) => {
+        if (index === plan.startRoom || index === plan.shopRoom) return;
+        const count = randInt(random, 0, 2) + (room.width * room.height > 60 ? 1 : 0);
+        for (let n = 0; n < count; n++) {
+            const type = pickWeighted(random, depth);
+            const [least, most] = type.pack ?? [1, 1];
+            const group = randInt(random, least, most);
+            for (let k = 0; k < group; k++) place(room, type);
+        }
+        if (index === plan.bossRoom) place(room, MONSTER_TYPES.troll);
+    });
+    return monsters;
+}
+
+/**
+ * Whether `to` can be seen from `from` within `radius` squares: a line between square centres
+ * that never passes through a wall (diagonal steps need an open path around one side).
+ */
+export function canSee(dungeon, from, to, radius) {
+    const dx = to.i - from.i;
+    const dy = to.j - from.j;
+    if (dx * dx + dy * dy > radius * radius) return false;
+
+    const steps = Math.max(Math.abs(dx), Math.abs(dy));
+    let { i, j } = from;
+    for (let s = 1; s <= steps; s++) {
+        const ni = from.i + Math.round((dx * s) / steps);
+        const nj = from.j + Math.round((dy * s) / steps);
+        const si = ni - i;
+        const sj = nj - j;
+        const open =
+            si !== 0 && sj !== 0
+                ? (canMove(dungeon, i, j, si, 0) && canMove(dungeon, i + si, j, 0, sj)) ||
+                  (canMove(dungeon, i, j, 0, sj) && canMove(dungeon, i, j + sj, si, 0))
+                : canMove(dungeon, i, j, si, sj);
+        if (!open) return false;
+        i = ni;
+        j = nj;
+    }
+    return true;
+}
+
+/**
+ * First step of a shortest legal path from `from` towards `to`, avoiding squares for which
+ * `isBlocked(i, j)` is true (the target itself is always allowed). Returns [di, dj] or null.
+ */
+export function stepTowards(dungeon, from, to, isBlocked, maxDistance = Infinity) {
+    const first = new Map([[cellKey(from.i, from.j), null]]);
+    const queue = [{ ...from, d: 0 }];
+    for (let q = 0; q < queue.length; q++) {
+        const { i, j, d } = queue[q];
+        if (d >= maxDistance) continue;
+        for (const [di, dj] of NEIGHBOURS) {
+            const ni = i + di;
+            const nj = j + dj;
+            const key = cellKey(ni, nj);
+            if (first.has(key) || !canMove(dungeon, i, j, di, dj)) continue;
+            const step = first.get(cellKey(i, j)) ?? [di, dj];
+            if (ni === to.i && nj === to.j) return step;
+            if (isBlocked(ni, nj)) continue;
+            first.set(key, step);
+            queue.push({ i: ni, j: nj, d: d + 1 });
+        }
+    }
+    return null;
+}
+
+/** Whether a and b are orthogonal neighbours with no wall between them. */
+export function canReach(dungeon, a, b) {
+    const di = b.i - a.i;
+    const dj = b.j - a.j;
+    return Math.abs(di) + Math.abs(dj) === 1 && canMove(dungeon, a.i, a.j, di, dj);
+}
+
+/**
+ * Decides what an idle monster does next: { kind: 'attack' } | { kind: 'move', di, dj } |
+ * { kind: 'wait' }. Asleep monsters wake when they see the player, then chase relentlessly.
+ * The game calls this whenever the monster has finished its previous move or attack.
+ */
+export function monsterDecision(dungeon, monster, player, isBlocked, sightRadius) {
+    if (!monster.awake && canSee(dungeon, monster, player, sightRadius)) monster.awake = true;
+    if (!monster.awake) return { kind: 'wait' };
+    if (canReach(dungeon, monster, player)) return { kind: 'attack' };
+    const step = stepTowards(dungeon, monster, player, isBlocked);
+    return step ? { kind: 'move', di: step[0], dj: step[1] } : { kind: 'wait' };
+}
+
+/**
+ * Places health potions in random rooms other than the start and shop rooms (about one per two
+ * rooms, at least two), never on the start, stairs or merchant squares. Returns [{ i, j }].
+ */
+export function placePotions(dungeon, plan, start, random = Math.random) {
+    const rooms = dungeon.rooms.filter((_, index) => index !== plan.startRoom && index !== plan.shopRoom);
+    const count = Math.max(2, Math.round(dungeon.rooms.length / 2));
+    const taken = new Set([cellKey(start.i, start.j), cellKey(plan.stairs.i, plan.stairs.j)]);
+    if (plan.merchant) taken.add(cellKey(plan.merchant.i, plan.merchant.j));
+    const potions = [];
+    for (let attempt = 0; attempt < count * 20 && potions.length < count && rooms.length; attempt++) {
+        const room = rooms[Math.floor(random() * rooms.length)];
+        const i = randInt(random, room.x, room.x + room.width - 1);
+        const j = randInt(random, room.y, room.y + room.height - 1);
+        if (taken.has(cellKey(i, j)) || !isFloor(dungeon, i, j)) continue;
+        taken.add(cellKey(i, j));
+        potions.push({ i, j });
+    }
+    return potions;
+}
+
+/** What a monster leaves behind when killed: { money (copper pieces), potion }. */
+export function rollLoot(type, random = Math.random) {
+    return { money: randInt(random, ...type.money), potion: random() < type.potionChance };
+}

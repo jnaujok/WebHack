@@ -1,0 +1,100 @@
+# WebHack
+
+A browser-based 3D dungeon crawler inspired by NetHack. Roll a hero, descend through procedurally
+generated dungeon levels, fight NetHack-style monsters in real time, collect loot and potions, and
+spend your gold in the market between delves. It is built with [three.js](https://threejs.org/)
+and served by a small Express server.
+
+## Features
+
+- **Three classes:** Warrior, Mage and Cleric, each with its own skills, look and gear.
+- **Procedural dungeons** built from modular 3D tiles, with doors, torches, traps and treasure.
+- **NetHack bestiary:** kobolds, jackals, hill orcs, floating eyes, gelatinous cubes, liches and
+  more, with stats drawn from NetHack (see [`NethackMonsters.md`](NethackMonsters.md)).
+- **Real-time combat and spells**, caltrops and traps, prayer, and stuns from heavy blows.
+- **Inventory and hotbar**, eight potion types, loot drops, and a market with five traders.
+- **Character sheet, achievements and save slots** that persist in the browser.
+
+## Requirements
+
+- [Node.js](https://nodejs.org/) 26 or later (the exact version is pinned in [`.nvmrc`](.nvmrc);
+  run `nvm use` if you use nvm).
+- A modern browser with WebGL.
+
+## Getting started
+
+```sh
+git clone https://github.com/jnaujok/WebHack.git
+cd WebHack
+npm install
+npm start
+```
+
+Then open <http://localhost:3000>.
+
+The repository includes about 324 MB of 3D model assets, so the first clone takes a while.
+
+## Controls
+
+| Key | Action |
+| --- | --- |
+| W A S D / arrow keys | Move |
+| Space | Attack the square you're facing |
+| E | Interact (take the stairs, trade, visit the Training Guild) |
+| Q | Drink a potion |
+| 1 – 0 | Use a hotbar slot |
+| I / Tab | Inventory |
+| C | Character sheet |
+| O | Open loot boxes |
+| F | Throw caltrops |
+| T | Set a trap |
+| P | Pray |
+| Z | Mystic bolt (Mage) |
+| X | Flame spurt (Mage) |
+| H | Lay on hands (Cleric) |
+| M | Mute or unmute sound |
+| Esc | Menu (save, load) |
+
+While creating a hero, press **R** to reroll and **Enter** to begin. After dying, press **R** to
+start again.
+
+## Running the tests
+
+```sh
+npm test               # run every test
+npm test -- combat loot  # run only the named tests
+```
+
+Each file in [`tests/`](tests) is a plain Node script; [`tests/run.mjs`](tests/run.mjs) runs them
+and reports which passed.
+
+## Project layout
+
+```
+server.js           Express server: serves public/, src/ and node_modules/ on port 3000
+public/             index.html, styles, textures and assets
+  assets/models/    Quaternius 3D model kits (see the README there)
+  assets/icons/     Item icons made for this game
+src/                Game code (ES modules loaded directly by the browser)
+  app.js            Main game loop, input and UI
+  dungeon.js        Level generation
+  combat.js         Combat rules
+  monsters.js       Monster definitions
+  inventory.js      Inventory and hotbar
+  models.js         Model loading and animation helpers
+  ...
+tests/              Node test scripts
+```
+
+## License
+
+The WebHack source code is licensed under the [Apache License 2.0](LICENSE).
+
+The 3D models in [`public/assets/models/`](public/assets/models) are by
+[Quaternius](https://quaternius.com) and keep their own licenses, which are in each kit's
+`LICENSE.txt`. Most kits are CC0 (public domain). The **Bestiary** and **Fantasy Races** kits are
+under the Quaternius Asset License, which allows use in games but not redistributing the assets
+on their own as assets. The Apache License does not apply to these files.
+
+NetHack is a separate game by the NetHack DevTeam. WebHack borrows its monsters and spirit but
+contains no NetHack code.

@@ -23,6 +23,7 @@ import { saveMethods } from './save-menu.js';
 import { pickupMethods } from './pickups.js';
 import { inventoryMethods } from './inventory-ui.js';
 import { hudMethods } from './hud.js';
+import { setupTouchControls } from './touch-controls.js';
 
 class FloorMap {
     constructor(container) {
@@ -210,6 +211,8 @@ class FloorMap {
         // Browsers only start audio after a user gesture.
         window.addEventListener('pointerdown', () => this.audio.unlock());
         this.updateSoundLabel();
+        // On phones and tablets: an on-screen movement pad and action buttons.
+        this.touch = setupTouchControls(this);
     }
 
     onKeyDown(e) {

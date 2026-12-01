@@ -259,7 +259,7 @@ export const fightingMethods = {
             this.achieve('died');
             this.showBanner(
                 'You have fallen',
-                `${hero.name} reached depth ${this.depth} · ${this.totalKills} kills · ${formatMoney(hero.money)} · Press R to roll a new character`
+                `${hero.name} reached depth ${this.depth} · ${this.totalKills} kills · ${formatMoney(hero.money)} · ${this.touch ? 'Tap here' : 'Press R'} to roll a new character`
             );
         } else {
             // Massive damage: more than half the remaining health needs a willpower check.

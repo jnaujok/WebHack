@@ -27,6 +27,7 @@ export const hudMethods = {
     // The on-screen log shows only the newest LOG_LINES messages, and each fades away after
     // LOG_SECONDS so it never covers the dungeon for long. this.messages keeps a longer history.
     log(text, kind = '') {
+        if (!this.messages.length) this.dom.log.replaceChildren(); // a fresh history (a new or loaded game)
         this.messages.push({ text, kind });
         if (this.messages.length > LOG_HISTORY) this.messages.shift();
         const line = document.createElement('div');

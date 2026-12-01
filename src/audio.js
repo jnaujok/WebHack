@@ -4,6 +4,24 @@
 const MUTE_KEY = 'dungeon-audio-muted';
 const SCALE = [146.83, 174.61, 196.0, 220.0, 261.63, 293.66, 349.23]; // D minor pentatonic-ish (D3..F4)
 
+// The loading-screen theme: a slow plucked arpeggio in D minor with a soft tune above it. Eight bars
+// of six eighth notes, looping. Notes are MIDI numbers.
+const LOADING_EIGHTH = 0.3; // seconds
+const LOADING_CHORDS = [
+    [50, 57, 62, 65], // Dm
+    [46, 53, 58, 62], // Bb
+    [53, 60, 65, 69], // F
+    [48, 55, 60, 64], // C
+    [43, 50, 55, 58], // Gm
+    [50, 57, 62, 65], // Dm
+    [46, 53, 58, 62], // Bb
+    [45, 52, 57, 61], // A
+];
+const LOADING_PATTERN = [0, 1, 2, 3, 2, 1]; // which chord note each eighth plays
+const LOADING_TUNE = [69, 74, 74, 72, 72, 69, 67, 72, 70, 67, 69, 65, 65, 70, 69, 73]; // two notes a bar
+export const LOADING_THEME = { eighth: LOADING_EIGHTH, chords: LOADING_CHORDS, pattern: LOADING_PATTERN, tune: LOADING_TUNE };
+const midiToFreq = (note) => 440 * 2 ** ((note - 69) / 12);
+
 function loadMuted() {
     try {
         return localStorage.getItem(MUTE_KEY) === '1';
@@ -34,6 +52,14 @@ export function createAudio() {
     let nextBellAt = 0;
     let nextBeatAt = 0;
     let beat = 0;
+    let loadingTheme = false; // playing the loading-screen theme instead of the dungeon bells
+    let loadingStep = 0;
+    let nextLoadingAt = 0;
+    let loadingGain;
+    let droneGain;
+    const DRONE_LEVEL = 0.35;
+    const DRONE_LEVEL_LOADING = 0.1; // quieter under the loading theme, so the tune carries
+    const LOADING_LEVEL = 1.8;
 
     // ---- graph ----
 
@@ -315,9 +341,9 @@ export function createAudio() {
         const droneFilter = ctx.createBiquadFilter();
         droneFilter.type = 'lowpass';
         droneFilter.frequency.value = 320;
-        const droneGain = ctx.createGain();
+        droneGain = ctx.createGain();
         droneGain.gain.setValueAtTime(0.0001, at);
-        droneGain.gain.exponentialRampToValueAtTime(0.35, at + 4);
+        droneGain.gain.exponentialRampToValueAtTime(loadingTheme ? DRONE_LEVEL_LOADING : DRONE_LEVEL, at + 4);
         droneFilter.connect(droneGain);
         droneGain.connect(musicBus);
         for (const [freq, detune] of [[73.42, -6], [73.42, 7], [110, 0], [55, 3]]) {
@@ -350,8 +376,17 @@ export function createAudio() {
         echo.connect(musicBus);
         musicBus.echo = echo;
 
+        loadingGain = ctx.createGain();
+        loadingGain.gain.value = loadingTheme ? LOADING_LEVEL : 0;
+        loadingGain.connect(musicBus);
+        const loadingEcho = ctx.createGain(); // a little of the bells' echo, so the arpeggio stays clear
+        loadingEcho.gain.value = 0.3;
+        loadingGain.connect(loadingEcho);
+        loadingEcho.connect(echo);
+
         nextBellAt = at + 2;
         nextBeatAt = at + 0.5;
+        nextLoadingAt = at + 0.2;
         setInterval(scheduleMusic, 100);
     }
 
@@ -371,6 +406,74 @@ export function createAudio() {
         osc.stop(at + 3.6);
     }
 
+    // A plucked, lute-like note for the loading theme's arpeggio.
+    function pluck(at, note, peak) {
+        const freq = midiToFreq(note);
+        const amp = ctx.createGain();
+        amp.gain.setValueAtTime(0.0001, at);
+        amp.gain.exponentialRampToValueAtTime(peak, at + 0.008);
+        amp.gain.exponentialRampToValueAtTime(0.0001, at + 1.6);
+        const tone = ctx.createBiquadFilter();
+        tone.type = 'lowpass';
+        tone.frequency.setValueAtTime(freq * 6, at);
+        tone.frequency.exponentialRampToValueAtTime(freq * 1.5, at + 0.6);
+        for (const [type, mult, level] of [['triangle', 1, 1], ['sawtooth', 2, 0.25]]) {
+            const osc = ctx.createOscillator();
+            osc.type = type;
+            osc.frequency.value = freq * mult;
+            const g = ctx.createGain();
+            g.gain.value = level;
+            osc.connect(g);
+            g.connect(tone);
+            osc.start(at);
+            osc.stop(at + 1.7);
+        }
+        tone.connect(amp);
+        amp.connect(loadingGain);
+    }
+
+    // A soft, slow-swelling voice for the tune above the arpeggio.
+    function hum(at, note, duration) {
+        const osc = ctx.createOscillator();
+        osc.type = 'sine';
+        osc.frequency.value = midiToFreq(note);
+        const lfo = ctx.createOscillator();
+        const depth = ctx.createGain();
+        lfo.frequency.value = 5;
+        depth.gain.value = 3;
+        lfo.connect(depth);
+        depth.connect(osc.frequency);
+        const amp = ctx.createGain();
+        amp.gain.setValueAtTime(0.0001, at);
+        amp.gain.exponentialRampToValueAtTime(0.14, at + duration * 0.35);
+        amp.gain.exponentialRampToValueAtTime(0.0001, at + duration * 1.1);
+        osc.connect(amp);
+        amp.connect(loadingGain);
+        osc.start(at);
+        lfo.start(at);
+        osc.stop(at + duration * 1.15);
+        lfo.stop(at + duration * 1.15);
+    }
+
+    function scheduleLoadingTheme(now) {
+        const steps = LOADING_CHORDS.length * LOADING_PATTERN.length;
+        // If the scheduler was held up (a background tab throttles timers) while the audio clock ran
+        // on, skip the notes whose time has passed instead of starting them all at once.
+        if (nextLoadingAt < now) {
+            const missed = Math.ceil((now - nextLoadingAt) / LOADING_EIGHTH);
+            loadingStep = (loadingStep + missed) % steps;
+            nextLoadingAt += missed * LOADING_EIGHTH;
+        }
+        while (nextLoadingAt < now + 0.3) {
+            const bar = Math.floor(loadingStep / LOADING_PATTERN.length) % LOADING_CHORDS.length;
+            const eighth = loadingStep % LOADING_PATTERN.length;
+            pluck(nextLoadingAt, LOADING_CHORDS[bar][LOADING_PATTERN[eighth]], eighth === 0 ? 0.32 : 0.22);
+            if (eighth % 3 === 0) hum(nextLoadingAt, LOADING_TUNE[bar * 2 + eighth / 3], LOADING_EIGHTH * 3);
+            loadingStep = (loadingStep + 1) % steps;
+            nextLoadingAt += LOADING_EIGHTH;
+        }
+    }
+
     function drum(at, accent) {
         const osc = ctx.createOscillator();
         osc.frequency.setValueAtTime(accent ? 95 : 70, at);
@@ -388,6 +491,10 @@ export function createAudio() {
     function scheduleMusic() {
         if (!ctx) return;
         const now = ctx.currentTime;
+        if (loadingTheme) {
+            scheduleLoadingTheme(now);
+            nextBellAt = Math.max(nextBellAt, now + 2); // the bells wait for the dungeon
+        }
         while (nextBellAt < now + 0.3) {
             bell(nextBellAt);
             nextBellAt += 1.5 + Math.random() * 4.5;
@@ -413,5 +520,22 @@ export function createAudio() {
             return muted;
         },
         isMuted: () => muted,
+        /** True plays the loading-screen theme (from the next unlock() if audio hasn't started yet); false fades it out. */
+        setLoadingTheme: (on) => {
+            if (on === loadingTheme) return;
+            loadingTheme = on;
+            if (!ctx) return;
+            const now = ctx.currentTime;
+            loadingGain.gain.cancelScheduledValues(now);
+            loadingGain.gain.setTargetAtTime(on ? LOADING_LEVEL : 0, now, on ? 0.05 : 1.2);
+            droneGain.gain.cancelScheduledValues(now);
+            droneGain.gain.setTargetAtTime(on ? DRONE_LEVEL_LOADING : DRONE_LEVEL, now, 1.5);
+            if (on) {
+                loadingStep = 0;
+                nextLoadingAt = now + 0.1;
+            }
+        },
+        /** Whether audio has started (it needs a tap or key press first). */
+        isStarted: () => !!ctx && ctx.state === 'running',
     };
 }

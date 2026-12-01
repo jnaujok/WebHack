@@ -12,11 +12,12 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OBJLoader } from 'three/addons/loaders/OBJLoader.js';
 import { MTLLoader } from 'three/addons/loaders/MTLLoader.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
+import { cappedTexturesPlugin } from './textures.js';
 
 export const MODEL_ROOT = '/assets/models/';
 export const ANIMATION_LIBRARY = 'animations/UAL1_Standard.glb';
 
-const gltfLoader = new GLTFLoader();
+const gltfLoader = new GLTFLoader().register(cappedTexturesPlugin);
 const pending = new Map(); // path -> Promise<{ scene, animations }>
 const loaded = new Map(); // path -> { scene, animations } once ready
 const retargeted = new Map(); // model path -> { clipName: AnimationClip }
@@ -51,9 +52,22 @@ async function loadObj(url, onProgress) {
 // the kits' metal and gold readable under torchlight.
 const MAX_METALNESS = 0.35;
 
+// Textures built from the same decoded image share one Source, so the GPU holds that image once.
+const sourceByImage = new WeakMap();
+function shareSource(texture) {
+    const image = texture.source?.data;
+    if (!image || typeof image !== 'object') return;
+    const source = sourceByImage.get(image);
+    if (!source) sourceByImage.set(image, texture.source);
+    else if (source !== texture.source) texture.source = source;
+}
+
 function markShared(scene) {
     scene.traverse((object) => {
         if (!object.isMesh) return;
+        for (const m of [object.material].flat()) {
+            for (const value of Object.values(m)) if (value?.isTexture) shareSource(value);
+        }
         object.geometry.userData.shared = true;
         for (const m of [object.material].flat()) {
             m.userData.shared = true;

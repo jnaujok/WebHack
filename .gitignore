@@ -28,10 +28,5 @@ coverage/
 # Claude Code local state (keep shared launch.json)
 .claude/settings.local.json
 
-# Third-party asset packs (large, licensed downloads; not redistributable)
+# Original asset pack downloads (the extracted models are checked in)
 *.zip
-
-# Extracted model files from those packs (keep the manifest and README)
-public/assets/models/*
-!public/assets/models/manifest.json
-!public/assets/models/README.md

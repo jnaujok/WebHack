@@ -1,0 +1,102 @@
+// Constants and small helpers shared by the game's modules (app.js and the FloorMap method groups).
+import * as THREE from 'three';
+
+export const SQUARE_SIZE = 2; // metres per grid square
+// Walls and floors come from the Modular Dungeon kit, at its own size: 2 x 2 m wall tiles (0.44 m
+// thick) stacked two high, as the kit's 4 m columns and arches are, and 2 x 2 m floor tiles, which
+// match the grid. A doorway is a full 2 m tile gap under a lintel tile, closed by a pair of doors.
+export const KIT = {
+    wall: 'modular-dungeon/Wall_Modular.obj',
+    floor: 'modular-dungeon/Floor_Modular.obj',
+    torch: 'modular-dungeon/Torch.obj', // 1.15 m wall torch
+};
+export const WALL_TILE = 2;
+export const WALL_COURSES = 2;
+export const WALL_HEIGHT = WALL_TILE * WALL_COURSES;
+export const WALL_THICKNESS = 0.44;
+export const FLOOR_THICKNESS = 0.26;
+export const DOOR_HEIGHT = WALL_TILE;
+export const DOOR_LEAF = 0.98; // each of the two door leaves
+export const TORCH_ROOM_CHANCE = 0.45;
+export const TORCH_HEIGHT = 2; // metres up the wall to the torch's bracket
+export const WARM_LAYER = 31; // the camera layer used to draw one model at a time while warming up
+export const WARM_BUDGET_MS = 3; // time per frame spent warming up models in the background
+export const TORCH_LIGHTS = 6; // pooled lights for the nearest wall torches (a fixed count: no shader recompiles)
+export const LIT_SIGHT = 20; // squares: what stands in a torch-lit room can be seen from this far, in a straight line
+// Ambient light: a cold glow in the dark, a warm fill inside a torch-lit room.
+export const AMBIENT_DARK = { sky: new THREE.Color(0x8090b0), ground: new THREE.Color(0x302820), intensity: 0.8 };
+export const AMBIENT_LIT = { sky: new THREE.Color(0xffc488), ground: new THREE.Color(0x5a3a20), intensity: 2.6 };
+export const STEP_SECONDS = 0.16; // time to walk from one square to the next
+export const MONSTER_SIGHT = 6; // squares: monsters notice your torch from further away than you see them
+export const SWORD_IMPACT_SECONDS = 0.18; // delay from pressing attack to the blade landing
+export const FADE_SECONDS = 0.45; // black-out while moving between levels
+export const STUN_SECONDS = 1.5; // reeling from a massive blow (failed willpower check)
+export const CALTROP_RANGE = 4; // squares a caltrop can be hurled
+export const CALTROP_COOLDOWN = 0.7;
+export const CALTROP_FLIGHT = 0.22; // seconds in the air
+export const SNARE_HOLD_SECONDS = 2.5;
+export const PRAYER_COOLDOWN = 12;
+export const SPELL_COOLDOWN = 0.9; // seconds between spells (a cast takes a turn segment)
+export const HEAL_COOLDOWN = 4;
+export const CASTING_WINDOW = 1; // damage taken this long before a spell goes off spoils it
+export const BOLT_FLIGHT = 0.28;
+export const ACHIEVEMENT_SECONDS = 4.5; // how long each announcement stays up (real time)
+export const SECOND_SAFE_ROOM_CHANCE = 0.5; // besides the merchant's room, which is always safe
+export const SEE_THROUGH_OPACITY = 0.2; // walls between the camera and the hero fade to this
+// Venom lingers: 1 damage every POISON_TICK seconds for POISON_SECONDS (armor doesn't help).
+export const POISON_SECONDS = 10;
+export const POISON_TICK = 2;
+export const TURN_UNDEAD_TARGET = 12; // d20 + divine bonus needed to turn the undead (GM's call in the book)
+// Real-time adaptation of resting: the book heals 1 health per day of rest; here health creeps
+// back slowly once nothing has hit you for a while.
+export const REGEN_DELAY = 8;
+export const REGEN_SECONDS = 4;
+export const DEATH_SOUNDS = {
+    goblin: 'goblinDie', skeleton: 'skeletonDie', slime: 'slimeDie', imp: 'impDie', troll: 'trollDie',
+    jackal: 'beastDie', sewerRat: 'ratDie', kobold: 'goblinDie', acidBlob: 'slimeDie', floatingEye: 'slimeDie',
+    giantAnt: 'bugDie', hillOrc: 'trollDie', yellowMold: 'slimeDie', gasSpore: 'slimeDie', soldierAnt: 'bugDie',
+    wolf: 'beastDie', giantBeetle: 'bugDie', ghoul: 'skeletonDie', owlbear: 'trollDie',
+    leprechaun: 'goblinDie', giantSpider: 'bugDie', scorpion: 'bugDie', vampireBat: 'ratDie', ogre: 'trollDie',
+    humanMummy: 'skeletonDie', gargoyle: 'hitBone', gelatinousCube: 'slimeDie', leocrotta: 'beastDie',
+    ochreJelly: 'slimeDie', warg: 'beastDie', winterWolf: 'beastDie', hellHoundPup: 'beastDie', largeMimic: 'trollDie',
+    rockTroll: 'trollDie', vampire: 'impDie', lich: 'skeletonDie', hellHound: 'beastDie',
+};
+export const HIT_SOUNDS = {
+    skeleton: 'hitBone', slime: 'hitSlime', acidBlob: 'hitSlime', floatingEye: 'hitSlime', yellowMold: 'hitSlime',
+    gasSpore: 'hitSlime', giantAnt: 'hitBone', soldierAnt: 'hitBone', giantBeetle: 'hitBone', ghoul: 'hitBone',
+    giantSpider: 'hitBone', scorpion: 'hitBone', humanMummy: 'hitBone', gargoyle: 'clank', gelatinousCube: 'hitSlime',
+    ochreJelly: 'hitSlime', largeMimic: 'clank', lich: 'hitBone',
+};
+// Explored squares within sight (the room you're in, and what your light reaches) are shown in
+// 3D; the rest of the explored map is drawn on parchment (parchment.js).
+export const CAMERA_OFFSET = new THREE.Vector3(0, 18, 7); // steep enough to see into 1-square corridors
+
+export const DIRECTIONS = {
+    ArrowUp: [0, -1], KeyW: [0, -1],
+    ArrowDown: [0, 1], KeyS: [0, 1],
+    ArrowLeft: [-1, 0], KeyA: [-1, 0],
+    ArrowRight: [1, 0], KeyD: [1, 0],
+};
+export const NEIGHBOURS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+export const signed = (n) => (n >= 0 ? `+${n}` : `${n}`);
+export const cellKey = (i, j) => `${i},${j}`;
+// A compass direction for a step of (di, dj) squares: north is up the map (-j).
+export function compass(di, dj) {
+    const names = ['east', 'south-east', 'south', 'south-west', 'west', 'north-west', 'north', 'north-east'];
+    return names[(Math.round(Math.atan2(dj, di) / (Math.PI / 4)) + 8) % 8];
+}
+
+// Whether a vector's coordinates are all real numbers (not NaN or infinite).
+export const isFinitePoint = (v) => Number.isFinite(v.x) && Number.isFinite(v.y) && Number.isFinite(v.z);
+
+// A small item icon (or an empty placeholder of the same size, so lists stay aligned).
+export function iconImage(src, className = 'icon') {
+    const img = document.createElement(src ? 'img' : 'span');
+    img.className = className;
+    if (src) {
+        img.src = src;
+        img.alt = '';
+        img.draggable = false;
+    }
+    return img;
+}

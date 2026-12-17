@@ -51,6 +51,7 @@ export const movementMethods = {
         }
 
         this.cell = { i: i + di, j: j + dj };
+        this.net?.sendNow({ t: 'move', i: this.cell.i, j: this.cell.j }); // the shared dungeon checks every step
         this.audio.play('step');
         // Wading through a pool is slower, and splashy.
         const wading = this.pools.has(cellKey(this.cell.i, this.cell.j));

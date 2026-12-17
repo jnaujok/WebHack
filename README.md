@@ -34,6 +34,17 @@ Then open <http://localhost:3000>.
 
 The repository includes about 324 MB of 3D model assets, so the first clone takes a while.
 
+## The shared dungeon (early test)
+
+Open <http://localhost:3000/?online> to play in the shared dungeon. Everyone who opens it on the
+same server lands in today's dungeon (or add `&seed=anything` to pick another one together). The
+server runs the monsters and settles every blow, other players show up as heroes, and they can
+attack you anywhere except the safe rooms (the market and the stairwell rooms). The world doesn't
+pause for the shop or the menus here.
+
+Still to come: loot shared between players (for now each player finds their own), a leprechaun's
+theft, prayer turning monsters, potions' armor against blows, the floor timer and the announcer.
+
 ## Playing on a phone
 
 On a touch screen the game shows an on-screen movement pad and action buttons.
@@ -110,6 +121,8 @@ src/                Game code (ES modules loaded directly by the browser)
   touch-controls.js On-screen controls for phones and tablets
   models.js         Model loading and animation helpers
   ...
+server/             The shared dungeon's server: one room per floor (WebSockets at /play)
+docs/               The shared dungeon's message protocol
 tests/              Node test scripts
 ```
 

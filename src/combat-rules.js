@@ -4,10 +4,21 @@
 // They roll the dice and mark skill uses on the hero; the caller applies damage, sounds and messages.
 import {
     SKILLS, weaponOf, weaponBonus, weaponSkillLevel, brawnDamageBonus, dodgeScore, rollToHit, rollDamage,
-    skillLevel, markUse, divineBonus, isUnholy,
+    skillLevel, markUse, divineBonus, isUnholy, armorRank,
 } from './character.js';
 import { itemBonus } from './loot.js';
 import { ROOM } from './dungeon.js';
+
+export const SWORD_IMPACT_SECONDS = 0.18; // delay from pressing attack to the blade landing
+
+/**
+ * Another hero as the target of a weapon blow (heroBlow takes a monster type): their dodge against
+ * the attacker's weapon, and their armor rank plus `extraArmor` (a stoneskin potion, say).
+ */
+export function heroAsTarget(defender, attacker, extraArmor = 0) {
+    const blade = !!weaponOf(attacker).blade;
+    return { name: defender.name, dodge: dodgeScore(defender, { blade }), armor: armorRank(defender) + extraArmor };
+}
 
 /**
  * A hero's weapon blow at a monster of `type`: d20 + attack bonus must beat its dodge (prayer's

@@ -101,6 +101,7 @@ export const levelMethods = {
             }
         }
         this.placeHero();
+        if (this.net && this.creating === false) this.joinFloor(); // the shared dungeon: this floor's room on the server
         this.updateHud();
         this.precompileLevel();
     },

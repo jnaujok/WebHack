@@ -37,6 +37,18 @@ function deliver(room, sockets, out) {
     }
 }
 
+/** A player's message to their floor, other than join and leave. Returns messages to send, or null. */
+function handle(room, id, message) {
+    switch (message?.t) {
+        case 'move': return room.move(id, Math.trunc(message.i), Math.trunc(message.j));
+        case 'attack': return room.attack(id, Math.trunc(message.di), Math.trunc(message.dj));
+        case 'damage': return room.damage(id, Math.trunc(message.id), message.amount, message.source);
+        case 'health': return room.health(id, message.health);
+        case 'sheet': return room.sheet(id, message.hero);
+        default: return null;
+    }
+}
+
 /** Attaches the multiplayer endpoint to an http server. Returns { wss, dungeon, stop() }. */
 export function attachMultiplayer(server, { path = '/play' } = {}) {
     const wss = new WebSocketServer({ server, path, maxPayload: MAX_MESSAGE_BYTES, perMessageDeflate: false });
@@ -86,8 +98,9 @@ export function attachMultiplayer(server, { path = '/play' } = {}) {
                 return;
             }
             if (!room) return;
-            if (message?.t === 'move') deliver(room, socketsOf(room), room.move(id, Math.trunc(message.i), Math.trunc(message.j)));
-            else if (message?.t === 'leave') leave();
+            if (message?.t === 'leave') return leave();
+            const out = handle(room, id, message);
+            if (out) deliver(room, socketsOf(room), out);
         });
         socket.on('close', leave);
     });

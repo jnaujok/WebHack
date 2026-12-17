@@ -63,8 +63,64 @@ jobs:
           if [[ "$GITHUB_REF" == refs/tags/v* ]]; then v="$GITHUB_REF_NAME"; else v="dev-$(git rev-parse --short=8 HEAD)"; fi
           echo "version=$v" >> "$GITHUB_OUTPUT"
           echo "name=WebHack-$v-${{ matrix.target }}" >> "$GITHUB_OUTPUT"
+      # Mac builds are signed with the Developer ID certificate in the APPLE_CERTIFICATE_P12 secret
+      # (the .p12 file, base64-encoded) and APPLE_CERTIFICATE_PASSWORD. Without them they are
+      # signed ad hoc, which runs but makes Gatekeeper warn on first launch.
+      - name: Set up Apple signing
+        if: startsWith(matrix.target, 'macos-')
+        env:
+          APPLE_CERTIFICATE_P12: ${{ secrets.APPLE_CERTIFICATE_P12 }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+        run: |
+          if [ -z "$APPLE_CERTIFICATE_P12" ]; then echo "No APPLE_CERTIFICATE_P12 secret, so the Mac build is signed ad hoc."; exit 0; fi
+          keychain="$RUNNER_TEMP/signing.keychain-db"
+          keychain_password=$(openssl rand -hex 16)
+          security create-keychain -p "$keychain_password" "$keychain"
+          security set-keychain-settings -lut 21600 "$keychain"
+          security unlock-keychain -p "$keychain_password" "$keychain"
+          printf '%s' "$APPLE_CERTIFICATE_P12" | base64 --decode > "$RUNNER_TEMP/certificate.p12"
+          security import "$RUNNER_TEMP/certificate.p12" -k "$keychain" -P "$APPLE_CERTIFICATE_PASSWORD" -T /usr/bin/codesign
+          rm -f "$RUNNER_TEMP/certificate.p12"
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$keychain_password" "$keychain" > /dev/null
+          security list-keychains -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
+          identity=$(security find-identity -v -p codesigning "$keychain" | grep -o '"Developer ID Application[^"]*"' | head -1 | tr -d '"')
+          if [ -z "$identity" ]; then echo "::error::APPLE_CERTIFICATE_P12 holds no Developer ID Application certificate."; exit 1; fi
+          echo "Signing as $identity"
+          echo "APPLE_SIGNING_IDENTITY=$identity" >> "$GITHUB_ENV"
       - name: Build
         run: node release/build.mjs --target ${{ matrix.target }} --version ${{ steps.version.outputs.version }} --archive
+      # Notarizing lets macOS open the signed download without a warning. It uses an App Store
+      # Connect API key (APPLE_API_KEY: the .p8 file's text, APPLE_API_KEY_ID, APPLE_API_ISSUER) or
+      # an Apple ID (APPLE_ID, APPLE_APP_PASSWORD: an app-specific password, APPLE_TEAM_ID).
+      - name: Notarize
+        if: startsWith(matrix.target, 'macos-') && env.APPLE_SIGNING_IDENTITY != ''
+        env:
+          APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          zip="dist/${{ steps.version.outputs.name }}.zip"
+          if [ -n "$APPLE_API_KEY" ]; then
+            printf '%s' "$APPLE_API_KEY" > "$RUNNER_TEMP/api-key.p8"
+            credentials=(--key "$RUNNER_TEMP/api-key.p8" --key-id "$APPLE_API_KEY_ID" --issuer "$APPLE_API_ISSUER")
+          elif [ -n "$APPLE_ID" ]; then
+            credentials=(--apple-id "$APPLE_ID" --password "$APPLE_APP_PASSWORD" --team-id "$APPLE_TEAM_ID")
+          else
+            echo "::warning::The Mac build is signed but not notarized (no APPLE_API_KEY or APPLE_ID secret), so macOS warns on first launch."
+            exit 0
+          fi
+          trap 'rm -f "$RUNNER_TEMP/api-key.p8"' EXIT
+          result=$(xcrun notarytool submit "$zip" "${credentials[@]}" --wait --output-format json)
+          echo "$result"
+          if ! echo "$result" | grep -q '"status":"Accepted"'; then
+            id=$(echo "$result" | sed -n 's/.*"id":"\([^"]*\)".*/\1/p')
+            [ -n "$id" ] && xcrun notarytool log "$id" "${credentials[@]}" || true
+            echo "::error::Apple didn't accept the Mac build for notarization."
+            exit 1
+          fi
       - name: Smoke test (start the game with no Node on the PATH and fetch its pages)
         if: matrix.smoke
         run: |
@@ -83,6 +139,9 @@ jobs:
           kill $pid 2>/dev/null || true
           [ "$RUNNER_OS" = Windows ] && taskkill //F //IM WebHack.exe > /dev/null 2>&1 || true
           exit $status
+      - name: Remove the signing keychain
+        if: always() && startsWith(matrix.target, 'macos-')
+        run: security delete-keychain "$RUNNER_TEMP/signing.keychain-db" 2>/dev/null || true
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ steps.version.outputs.name }}

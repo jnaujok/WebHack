@@ -166,6 +166,15 @@ application](https://nodejs.org/api/single-executable-applications.html) holding
 server, Express and ws) next to an `app` folder with the files the browser loads. To build one
 yourself, run `npm run release -- --target linux-x64 --archive` (targets: `windows-x64`,
 `macos-arm64`, `macos-x64`, `linux-x64`, `linux-arm64`); it lands in `dist/`. Build the macOS ones
-on a Mac, which is the only place they can be signed. To try the launcher without packaging, run
+on a Mac, which is the only place they can be signed.
+
+The Mac downloads are signed with a Developer ID certificate and notarized when the repository has
+these Actions secrets (without them they are signed ad hoc and macOS warns on first launch):
+
+- `APPLE_CERTIFICATE_P12`: the Developer ID Application certificate exported as a .p12, base64-encoded
+  (`base64 -i cert.p12 | gh secret set APPLE_CERTIFICATE_P12`), and `APPLE_CERTIFICATE_PASSWORD`.
+- For notarization, either an App Store Connect API key (`APPLE_API_KEY` holding the .p8 file's
+  text, `APPLE_API_KEY_ID`, `APPLE_API_ISSUER`) or an Apple ID (`APPLE_ID`, `APPLE_APP_PASSWORD`
+  for an app-specific password, `APPLE_TEAM_ID`). To try the launcher without packaging, run
 `node release/launcher.js`.
 

@@ -11,10 +11,9 @@ import {
     monsterType, scaleMonsterType, canReach, rollLoot,
 } from './combat.js';
 import { runMonsters, revealMonster, canBreatheAt } from './monster-ai.js';
+import { heroBlow, monsterBlow, breathDamage } from './combat-rules.js';
 import {
-    SKILLS, weaponOf, weaponBonus, weaponSkillLevel, brawnDamageBonus, dodgeScore, swingCooldown,
-    rollToHit, rollDamage, shockCheck, formatMoney, skillLevel, markUse, divineBonus, isUnholy,
-    firstAidRecovery,
+    SKILLS, swingCooldown, rollDamage, shockCheck, formatMoney, markUse, firstAidRecovery,
 } from './character.js';
 import { rollRemains } from './inventory.js';
 import {
@@ -70,30 +69,13 @@ export const fightingMethods = {
             if (!target || !canReach(this.dungeon, this.cell, target)) return;
             const { type } = target;
             target.awake = true;
-            const weapon = weaponOf(hero);
-            markUse(hero, weapon.skill); // a use of the skill: one check mark
-            if (weapon.blade) markUse(hero, 'bladecraft');
-
-            // Simplified combat: d20 + attack bonus must beat the target's dodge. Against the
-            // undead, the divine bonus of prayer is added.
-            const unholy = isUnholy(type);
-            const enchant = hero.enchant ?? 0;
-            const bonus = weaponBonus(hero) + enchant + itemBonus(hero, 'toHit') + (unholy ? divineBonus(hero) : 0);
-            const toHit = rollToHit(bonus, type.dodge);
-            if (!toHit.hit) {
+            const blow = heroBlow(hero, type);
+            if (!blow.hit) {
                 this.audio.play('whiff');
-                this.log(`You miss the ${type.name} (${toHit.roll}${signed(bonus)} vs dodge ${type.dodge}).`);
+                this.log(`You miss the ${type.name} (${blow.roll}${signed(blow.bonus)} vs dodge ${blow.dodge}).`);
                 return;
             }
-            const damage = rollDamage(
-                {
-                    sides: weapon.sides,
-                    bonus:
-                        weaponBonus(hero) + enchant + brawnDamageBonus(hero.scores.brawn) + itemBonus(hero, 'damage') + (unholy ? itemBonus(hero, 'unholyDamage') : 0),
-                    rerolls: weaponSkillLevel(hero), // open-ended damage
-                },
-                type.armor
-            );
+            const { damage } = blow;
             if (damage.openEnded) {
                 this.audio.play('critical');
                 this.achieve('critical');
@@ -190,23 +172,18 @@ export const fightingMethods = {
                 this.log(`The ${type.name}'s blow stops dead at the safe room's threshold.`);
                 return;
             }
-            const { hero } = this;
-            const dodge = dodgeScore(hero, type); // Bladecraft parries blades; prayer wards off the unholy
-            const toHit = rollToHit(type.attack, dodge);
-            if (!toHit.hit) {
-                markUse(hero, 'dodging'); // avoiding a blow is a use of Dodging
+            const blow = monsterBlow(type, this.hero, this.heroArmor());
+            if (blow.outcome === 'dodged') {
                 this.audio.play('dodge');
-                this.log(`You dodge the ${type.name} (${toHit.total} vs dodge ${dodge}).`);
+                this.log(`You dodge the ${type.name} (${blow.total} vs dodge ${blow.dodge}).`);
                 return;
             }
-            const armor = type.acid ? Math.floor(this.heroArmor() / 2) : this.heroArmor();
-            const damage = rollDamage(type.damage, armor);
-            if (damage.afterArmor === 0) {
+            if (blow.outcome === 'absorbed') {
                 this.audio.play('clank');
                 this.log(`Your armor turns the ${type.name}'s blow.`);
                 return;
             }
-            this.damagePlayer(damage, type, monster);
+            this.damagePlayer(blow.damage, type, monster);
             if (this.dead) return;
             if (type.poison) this.poisonHero(type);
             if (type.paralyze && !this.dead) this.paralyze(type.paralyze, `The ${type.name}'s claws numb you. You can't move!`);
@@ -411,18 +388,9 @@ export const fightingMethods = {
             this.addEffect(createFlameJet(from, to, 0.6, { cold: breath.element === 'cold' }));
             this.audio.play('flame');
             if (!canBreatheAt(this.dungeon, m, this.cell, this.time, true)) return this.log(`You dodge out of the ${breath.element === 'fire' ? 'flames' : 'frost'}!`, 'good');
-            const damage = rollDamage({ count: breath.count, sides: breath.sides }, 0);
-            // Elemental Control - Fire protects its mage against fire (the book's protection table).
-            const fire = skillLevel(this.hero, 'fireControl');
-            if (breath.element === 'fire' && fire) {
-                const ward = SKILLS.fireControl.protection[fire - 1];
-                damage.afterArmor = Math.max(0, damage.afterArmor - ward);
-                this.log(`Your control of fire turns aside ${ward} damage.`, 'good');
-            }
-            if (breath.element === 'fire' && this.buffed('fireWard')) {
-                damage.afterArmor = Math.floor(damage.afterArmor / 2);
-                this.log('Your fire resistance potion halves the burn.', 'good');
-            }
+            const { damage, ward, halved } = breathDamage(breath, this.hero, { fireWard: this.buffed('fireWard') });
+            if (ward) this.log(`Your control of fire turns aside ${ward} damage.`, 'good');
+            if (halved) this.log('Your fire resistance potion halves the burn.', 'good');
             this.achieve('breathed');
             const label = breath.spell ? `${type.name}'s frost bolt` : `${type.name}'s ${breath.element === 'fire' ? 'fiery' : 'freezing'} breath`;
             if (damage.afterArmor > 0) this.damagePlayer(damage, { name: label });

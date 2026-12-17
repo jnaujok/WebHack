@@ -1,0 +1,115 @@
+name: Release
+
+# Pushing a version tag (git tag v1.2.0 && git push origin v1.2.0) builds the downloadable game for
+# Windows, macOS and Linux and publishes them on a GitHub Release. Pull requests that touch the
+# packaging build and smoke-test the downloads without publishing anything.
+on:
+  push:
+    tags: ['v*']
+  pull_request:
+    paths:
+      - 'release/**'
+      - '.github/workflows/release.yml'
+      - 'server.js'
+      - 'package.json'
+      - 'package-lock.json'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
+jobs:
+  build:
+    name: Build ${{ matrix.target }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { target: windows-x64, os: windows-latest, smoke: true }
+          - { target: macos-arm64, os: macos-latest, smoke: true }
+          # Built on the Apple Silicon runner (so it can be signed) but can't run there.
+          - { target: macos-x64, os: macos-latest, smoke: false }
+          - { target: linux-x64, os: ubuntu-latest, smoke: true }
+          - { target: linux-arm64, os: ubuntu-24.04-arm, smoke: true }
+    defaults:
+      run:
+        shell: bash
+    steps:
+      # This repository uses SHA-256 object IDs, which actions/checkout does not support yet,
+      # so check out the commit by hand into a SHA-256 repository.
+      - name: Check out
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          git init --object-format=sha256 .
+          git remote add origin "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}"
+          auth=$(printf 'x-access-token:%s' "$TOKEN" | base64 -w0 2>/dev/null || printf 'x-access-token:%s' "$TOKEN" | base64)
+          git -c http.extraheader="AUTHORIZATION: basic ${auth}" fetch --depth=1 origin "${GITHUB_REF}"
+          git checkout --detach FETCH_HEAD
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Pick the version
+        id: version
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then v="$GITHUB_REF_NAME"; else v="dev-$(git rev-parse --short=8 HEAD)"; fi
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          echo "name=WebHack-$v-${{ matrix.target }}" >> "$GITHUB_OUTPUT"
+      - name: Build
+        run: node release/build.mjs --target ${{ matrix.target }} --version ${{ steps.version.outputs.version }} --archive
+      - name: Smoke test (start the game with no Node on the PATH and fetch its pages)
+        if: matrix.smoke
+        run: |
+          dir="dist/${{ steps.version.outputs.name }}"
+          exe="$dir/WebHack"; [ -f "$exe.exe" ] && exe="$exe.exe"
+          env PATH=/usr/bin:/bin "$exe" --no-browser --port 3456 > smoke.log 2>&1 &
+          pid=$!
+          for i in $(seq 1 60); do curl -sf -o /dev/null http://localhost:3456/ && break; sleep 1; done
+          cat smoke.log
+          status=0
+          for url in / /model-downloads.json /node_modules/three/build/three.module.js /src/app.js; do
+            code=$(curl -s -o /dev/null -w '%{http_code}' "http://localhost:3456$url")
+            echo "$url -> $code"
+            [ "$code" = 200 ] || status=1
+          done
+          kill $pid 2>/dev/null || true
+          [ "$RUNNER_OS" = Windows ] && taskkill //F //IM WebHack.exe > /dev/null 2>&1 || true
+          exit $status
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.version.outputs.name }}
+          path: dist/${{ steps.version.outputs.name }}.*
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: ${{ startsWith(github.ref, 'refs/tags/') && 30 || 3 }}
+
+  publish:
+    name: Publish the release
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: downloads
+          merge-multiple: true
+      - name: Create the GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ls -la downloads
+          gh release create "$GITHUB_REF_NAME" downloads/* \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "WebHack $GITHUB_REF_NAME" \
+            --generate-notes \
+            --notes "Download the file for your computer, unpack it, and double-click WebHack. Nothing else needs installing. The README.txt inside explains the first-run security prompts on Windows and macOS, and how to host the shared dungeon for friends."

@@ -15,13 +15,24 @@ and served by a small Express server.
 - **Inventory and hotbar**, eight potion types, loot drops, and a market with five traders.
 - **Character sheet, achievements and save slots** that persist in the browser.
 
-## Requirements
+## Download and play
+
+Grab the file for your computer from the [latest release](https://github.com/jnaujok/WebHack/releases/latest)
+(Windows, macOS on Apple Silicon or Intel, or Linux), unpack it, and double-click **WebHack**. It
+carries its own copy of Node.js, so there is nothing else to install. A small window shows the
+game's addresses and the game opens in your browser; close the window to stop it. Whoever runs it
+also hosts the shared dungeon for friends on the same network. The `README.txt` inside the download
+covers the first-run security prompts on Windows and macOS.
+
+## Running from source
+
+### Requirements
 
 - [Node.js](https://nodejs.org/) 26 or later (the exact version is pinned in [`.nvmrc`](.nvmrc);
   run `nvm use` if you use nvm).
 - A modern browser with WebGL.
 
-## Getting started
+### Getting started
 
 ```sh
 git clone https://github.com/jnaujok/WebHack.git
@@ -138,3 +149,23 @@ on their own as assets. The Apache License does not apply to these files.
 
 NetHack is a separate game by the NetHack DevTeam. WebHack borrows its monsters and spirit but
 contains no NetHack code.
+
+## Making a release
+
+Push a version tag and the [Release workflow](.github/workflows/release.yml) builds the downloads
+for Windows, macOS (Apple Silicon and Intel) and Linux (x64 and arm64) and publishes them on a
+GitHub Release:
+
+```sh
+git tag v1.0.0
+git push origin v1.0.0
+```
+
+Each download is a single executable (a Node.js [single executable
+application](https://nodejs.org/api/single-executable-applications.html) holding the launcher,
+server, Express and ws) next to an `app` folder with the files the browser loads. To build one
+yourself, run `npm run release -- --target linux-x64 --archive` (targets: `windows-x64`,
+`macos-arm64`, `macos-x64`, `linux-x64`, `linux-arm64`); it lands in `dist/`. Build the macOS ones
+on a Mac, which is the only place they can be signed. To try the launcher without packaging, run
+`node release/launcher.js`.
+

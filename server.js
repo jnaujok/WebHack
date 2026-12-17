@@ -3,9 +3,7 @@ import path from 'node:path';
 import { modelDownloads } from './asset-weights.js';
 import { attachMultiplayer } from './server/multiplayer.js';
 
-const __dirname = import.meta.dirname;
-const app = express();
-const port = 3000;
+const PORT = 3000;
 
 // Models and textures rarely change and are by far the biggest download (hundreds of MB), so the
 // browser may keep and reuse them for a week without asking again. After that it revalidates with
@@ -13,31 +11,54 @@ const port = 3000;
 // twice. Code (HTML, CSS, JS) keeps the default max-age=0 so updates show up on the next reload.
 const ASSET_MAX_AGE = '7d';
 
-// Download sizes for the loading screen's percentage, worked out once at startup.
-const MODEL_DOWNLOADS = modelDownloads(path.join(__dirname, 'public', 'assets', 'models'));
-app.get('/model-downloads.json', (req, res) => res.json(MODEL_DOWNLOADS));
-app.use('/assets', express.static(path.join(__dirname, 'public', 'assets'), { maxAge: ASSET_MAX_AGE }));
-app.use(express.static(path.join(__dirname, 'public'), {
-  setHeaders(res, filePath) {
-    if (/\.(jpe?g|png|webp|ktx2)$/i.test(filePath)) res.setHeader('Cache-Control', 'public, max-age=604800');
-  },
-}));
+/** The game's web app, serving the files under root (the repository, or the release's app folder). */
+export function createApp(root = import.meta.dirname) {
+  const app = express();
 
-// Serve app files from the src directory
-app.use('/src', express.static(path.join(__dirname, 'src')));
+  // Download sizes for the loading screen's percentage, worked out once at startup.
+  const MODEL_DOWNLOADS = modelDownloads(path.join(root, 'public', 'assets', 'models'));
+  app.get('/model-downloads.json', (req, res) => res.json(MODEL_DOWNLOADS));
+  app.use('/assets', express.static(path.join(root, 'public', 'assets'), { maxAge: ASSET_MAX_AGE }));
+  app.use(express.static(path.join(root, 'public'), {
+    setHeaders(res, filePath) {
+      if (/\.(jpe?g|png|webp|ktx2)$/i.test(filePath)) res.setHeader('Cache-Control', 'public, max-age=604800');
+    },
+  }));
 
-// Serve static files from node_modules
-app.use('/node_modules', express.static(path.join(__dirname, 'node_modules')));
+  // Serve app files from the src directory
+  app.use('/src', express.static(path.join(root, 'src')));
 
-// Route for the main page
-app.get('/', (req, res) => {
-  res.sendFile(path.join(__dirname, 'public', 'index.html'));
-});
+  // Serve static files from node_modules
+  app.use('/node_modules', express.static(path.join(root, 'node_modules')));
 
-const server = app.listen(port, () => {
-  console.log(`Server running at http://localhost:${port}`);
-});
+  // Route for the main page
+  app.get('/', (req, res) => {
+    res.sendFile(path.join(root, 'public', 'index.html'));
+  });
 
-// The shared dungeon: WebSocket rooms per floor at ws://localhost:3000/play (server/multiplayer.js).
-attachMultiplayer(server);
+  return app;
+}
 
+/**
+ * Starts the game server (web app plus the shared dungeon's WebSocket rooms) on port. Resolves with
+ * the listening http.Server, or rejects if the port can't be used (for example EADDRINUSE).
+ */
+export function startServer({ root, port = PORT } = {}) {
+  const app = createApp(root);
+  return new Promise((resolve, reject) => {
+    const server = app.listen(port);
+    server.once('error', reject);
+    server.once('listening', () => {
+      server.off('error', reject);
+      // The shared dungeon: WebSocket rooms per floor at ws://localhost:3000/play (server/multiplayer.js).
+      attachMultiplayer(server);
+      resolve(server);
+    });
+  });
+}
+
+// npm start. The packaged release starts the server through release/launcher.js instead.
+if (import.meta.main) {
+  const port = Number(process.env.PORT) || PORT;
+  startServer({ port }).then(() => console.log(`Server running at http://localhost:${port}`));
+}

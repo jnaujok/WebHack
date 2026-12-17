@@ -7,7 +7,7 @@ import {
 import { FATIGUE, armorRank, rollDamage, rollHeal, formatMoney } from './character.js';
 import { createPotionModel, createGoldModel } from './items.js';
 import { hotbarKeyOf, autoSlot } from './inventory.js';
-import { POISON_SECONDS, POISON_TICK } from './shared.js';
+import { isBuffed, giveBuff, poison, poisonTickDue, drinkAntidote } from './hero-state.js';
 
 export const pickupMethods = {
     // ---- Items: health potions and gold ----
@@ -45,7 +45,7 @@ export const pickupMethods = {
     },
 
     buffed(name) {
-        return this.time < (this.buffs[name] ?? 0);
+        return isBuffed(this.me, name, this.time);
     },
 
     // Armor rank right now: the hero's (armor, hardening, items) plus a stoneskin elixir.
@@ -62,15 +62,13 @@ export const pickupMethods = {
         this.audio.play('drink');
         let message;
         if (type === 'antidote') {
-            const cured = this.time < (this.poisonUntil ?? 0);
-            this.poisonUntil = 0;
-            this.buffs.antidote = this.time + potion.seconds;
+            const cured = drinkAntidote(this.me, potion.seconds, this.time);
             message = cured ? 'The antidote burns going down, and the poison is gone.' : 'You drink the antidote. Venom can\'t touch you for a minute.';
         } else if (type === 'tonic') {
             hero.fatigue = FATIGUE.rested;
             message = 'The tonic fizzes behind your eyes. You feel rested, alert and vaguely minty.';
         } else if (potion.seconds) {
-            this.buffs[type] = this.time + potion.seconds;
+            giveBuff(this.me, type, potion.seconds, this.time);
             message = `You drink the ${potion.name.toLowerCase()}. ${potion.text}`;
         } else {
             message = drinkPermanent(hero, type);
@@ -90,17 +88,14 @@ export const pickupMethods = {
         const venom = rollDamage(type.poison, 0);
         this.damagePlayer(venom, { name: `${type.name}'s venom` });
         if (this.dead) return;
-        if (this.time >= (this.poisonUntil ?? 0)) this.nextPoisonTick = this.time + POISON_TICK;
-        this.poisonUntil = this.time + POISON_SECONDS;
+        poison(this.me, this.time);
         const antidote = hotbarKeyOf(this.hero, 'potion:antidote');
         this.log(`You are poisoned! (An antidote${antidote ? `, key ${antidote},` : ''} cures it.)`, 'bad');
         this.achieve('poisoned');
     },
 
     updatePoison() {
-        if (this.dead || this.time >= (this.poisonUntil ?? 0)) return;
-        if (this.time < this.nextPoisonTick) return;
-        this.nextPoisonTick += POISON_TICK;
+        if (!poisonTickDue(this.me, this.time)) return;
         this.damagePlayer({ afterArmor: 1, absorbed: 0, total: 1 }, { name: 'poison in your veins' });
     },
 

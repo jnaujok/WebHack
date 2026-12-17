@@ -2,6 +2,7 @@
 // These are FloorMap methods (app.js adds them to the class), so `this` is the game.
 import { POTIONS } from './potions.js';
 import { SKILLS, FATIGUE, weaponOf, dodgeScore, formatMoney, skillLevel } from './character.js';
+import { isPoisoned } from './hero-state.js';
 
 /** How many messages the on-screen log shows, how long each stays, and how many are remembered. */
 export const LOG_LINES = 2;
@@ -64,7 +65,7 @@ export const hudMethods = {
         const stone = this.buffed('stoneskin') ? ' (stoneskin)' : '';
         this.dom.gear.textContent = `${[...trained, `Dodge ${dodgeScore(hero)}`, `Armor ${this.heroArmor()}${stone}`].join(' · ')}${enchant}${ready}`;
         const supplies = [`Draughts ${hero.potions} (Q)`]; // the rest of the pack is on the hot list and the inventory (I)
-        if (this.time < (this.poisonUntil ?? 0)) supplies.push('POISONED');
+        if (isPoisoned(this.me, this.time)) supplies.push('POISONED');
         for (const name of ['stoneskin', 'freeAction', 'fireWard', 'antidote']) {
             if (this.buffed(name)) supplies.push(`${POTIONS[name].name}: ${Math.ceil(this.buffs[name] - this.time)} s`);
         }

@@ -159,7 +159,7 @@ export const abilityMethods = {
         this.lastCastAt = this.time;
         this.warrior.cast();
         if (spell.devotion) return true;
-        const hurt = (this.recentHits ?? []).filter((h) => this.time - h.at <= CASTING_WINDOW).reduce((sum, h) => sum + h.amount, 0);
+        const hurt = this.recentHits.filter((h) => this.time - h.at <= CASTING_WINDOW).reduce((sum, h) => sum + h.amount, 0);
         const chance = spellChance(hero.casts[key] ?? 0, hurt);
         const roll = 1 + Math.floor(Math.random() * 100);
         if (roll > chance) {

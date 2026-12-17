@@ -4,6 +4,7 @@ import { lightRadius } from './character.js';
 import { SLOTS, readSave, writeSave, describeSave } from './save.js';
 import { SQUARE_SIZE } from './shared.js';
 import { newSeed } from './random.js';
+import { reviveHeroState } from './hero-state.js';
 
 export const saveMethods = {
     // ---- Saving and loading ----
@@ -34,13 +35,10 @@ export const saveMethods = {
         this.hero = this.normalizeHero(structuredClone(data.hero));
         this.setHeroModel();
         this.totalKills = data.totalKills;
-        this.dead = false;
+        reviveHeroState(this.me);
         this.creating = false;
         this.dom.creation.hidden = true;
         this.dom.banner.hidden = true;
-        this.stunnedUntil = 0;
-        this.attackReadyAt = 0;
-        this.lastHitAt = -Infinity;
         this.warrior.revive();
         this.warrior.setTorchRadius(lightRadius(this.hero) * SQUARE_SIZE);
         this.runSeed = data.seed ?? newSeed(); // saves from before seeds get one for the floors still to come

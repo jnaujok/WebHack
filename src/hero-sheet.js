@@ -14,6 +14,7 @@ import {
 import { itemIcon, potionIcon, boxIcon } from './icons.js';
 import { normalizeInventory, hotbarKeyOf } from './inventory.js';
 import { SQUARE_SIZE, signed, iconImage } from './shared.js';
+import { reviveHeroState } from './hero-state.js';
 
 export const heroSheetMethods = {
     // ---- The hero: persists from level to level ----
@@ -22,13 +23,9 @@ export const heroSheetMethods = {
         this.hero = this.newHero();
         this.setHeroModel();
         this.totalKills = 0;
-        this.attackReadyAt = 0;
-        this.lastHitAt = -Infinity;
-        this.stunnedUntil = 0;
-        this.regenTimer = 0;
-        this.dead = false;
+        reviveHeroState(this.me);
         this.facing = 0; // target heading in radians; 0 faces +z (towards the default camera)
-        this.facingDir = [0, 1]; // grid direction the warrior faces; Space attacks this square
+        this.facingDir = [0, 1];
     },
 
     // A freshly rolled DragonSpawn character, plus the game's own state (current health, draughts).

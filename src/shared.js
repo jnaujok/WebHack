@@ -41,9 +41,7 @@ export const CASTING_WINDOW = 1; // damage taken this long before a spell goes o
 export const BOLT_FLIGHT = 0.28;
 export const ACHIEVEMENT_SECONDS = 4.5; // how long each announcement stays up (real time)
 export const SEE_THROUGH_OPACITY = 0.2; // walls between the camera and the hero fade to this
-// Venom lingers: 1 damage every POISON_TICK seconds for POISON_SECONDS (armor doesn't help).
-export const POISON_SECONDS = 10;
-export const POISON_TICK = 2;
+export { POISON_SECONDS, POISON_TICK } from './hero-state.js'; // venom's timing lives with the hero's state
 export const TURN_UNDEAD_TARGET = 12; // d20 + divine bonus needed to turn the undead (GM's call in the book)
 // Real-time adaptation of resting: the book heals 1 health per day of rest; here health creeps
 // back slowly once nothing has hit you for a while.

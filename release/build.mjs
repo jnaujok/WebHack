@@ -134,7 +134,14 @@ async function main() {
   run(process.execPath, ['--build-sea', seaConfig]);
   fs.chmodSync(exe, 0o755);
   if (isMac) {
-    if (host === 'darwin') run('codesign', ['--sign', '-', '--force', exe]);
+    // With APPLE_SIGNING_IDENTITY (a Developer ID Application certificate in the keychain) the
+    // executable is signed for distribution, with the hardened runtime that notarization needs;
+    // without it, ad hoc, which Apple Silicon needs to run it at all.
+    const identity = process.env.APPLE_SIGNING_IDENTITY;
+    if (host === 'darwin' && identity) {
+      run('codesign', ['--sign', identity, '--force', '--timestamp', '--options', 'runtime',
+        '--entitlements', path.join(ROOT, 'release', 'entitlements.plist'), exe]);
+    } else if (host === 'darwin') run('codesign', ['--sign', '-', '--force', exe]);
     else console.warn('Warning: the macOS executable is unsigned (build on a Mac to sign it); Apple Silicon Macs will refuse to run it.');
   }
 

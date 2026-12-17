@@ -11,9 +11,9 @@ Windows: double-click WebHack.exe. If Windows SmartScreen says it protected your
   "More info", then "Run anyway". If Windows Firewall asks, allow access on private networks so
   friends on your network can join (you can still play alone if you don't).
 
-macOS: double-click WebHack. The first time, macOS will say it can't check the app for malicious
-  software. Open System Settings > Privacy & Security, scroll down, click "Open Anyway" next to
-  WebHack, and confirm. (Or, in Terminal: xattr -dr com.apple.quarantine on this folder.)
+macOS: double-click WebHack. If macOS says it can't check the app for malicious software (builds
+  made without the developer's Apple certificate), open System Settings > Privacy & Security,
+  scroll down, click "Open Anyway" next to WebHack, and confirm.
 
 Linux: run ./WebHack from a terminal, or double-click it in your file manager.
 

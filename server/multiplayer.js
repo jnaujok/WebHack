@@ -1,0 +1,112 @@
+// The shared dungeon's WebSocket endpoint, on the same port as the game (ws://host/play).
+// Each floor of each run is a room (floor-room.js), keyed by seed and depth, created when the first
+// player arrives and dropped when the last one leaves. Messages are small JSON objects with a `t`
+// (type) field; the protocol is listed in docs/multiplayer-protocol.md.
+import { WebSocketServer, WebSocket } from 'ws';
+import { FloorRoom, TICK_SECONDS } from './floor-room.js';
+
+export const MAX_MESSAGE_BYTES = 64 * 1024; // a character sheet is a few KB
+const MAX_DEPTH = 99;
+
+/** Keeps every room and runs their clocks. `now()` is injectable for tests. */
+export class Dungeon {
+    constructor() {
+        this.rooms = new Map(); // "seed:depth" -> FloorRoom
+    }
+
+    room(seed, depth) {
+        const key = `${seed}:${depth}`;
+        if (!this.rooms.has(key)) this.rooms.set(key, new FloorRoom(seed, depth));
+        return this.rooms.get(key);
+    }
+
+    drop(room) {
+        if (room.empty) this.rooms.delete(`${room.seed}:${room.depth}`);
+    }
+}
+
+/** Sends a room's messages: each is [recipient id | 'all' | { except: id }, message]. */
+function deliver(room, sockets, out) {
+    for (const [to, message] of out) {
+        const text = JSON.stringify(message);
+        for (const player of room.players.values()) {
+            const wanted = to === 'all' || to === player.id || (typeof to === 'object' && to.except !== player.id);
+            const socket = sockets.get(player.id);
+            if (wanted && socket?.readyState === WebSocket.OPEN) socket.send(text);
+        }
+    }
+}
+
+/** Attaches the multiplayer endpoint to an http server. Returns { wss, dungeon, stop() }. */
+export function attachMultiplayer(server, { path = '/play' } = {}) {
+    const wss = new WebSocketServer({ server, path, maxPayload: MAX_MESSAGE_BYTES, perMessageDeflate: false });
+    const dungeon = new Dungeon();
+    const sockets = new Map(); // room -> Map(player id -> socket)
+    const socketsOf = (room) => {
+        if (!sockets.has(room)) sockets.set(room, new Map());
+        return sockets.get(room);
+    };
+
+    wss.on('connection', (socket, request) => {
+        request.socket.setNoDelay(true); // small messages go out at once
+        let room = null;
+        let id = null;
+
+        const leave = () => {
+            if (!room) return;
+            const out = room.leave(id);
+            socketsOf(room).delete(id);
+            deliver(room, socketsOf(room), out);
+            dungeon.drop(room);
+            if (room.empty) sockets.delete(room);
+            room = null;
+            id = null;
+        };
+
+        socket.on('message', (data) => {
+            let message;
+            try {
+                message = JSON.parse(data);
+            } catch {
+                return;
+            }
+            if (message?.t === 'ping') return socket.send(JSON.stringify({ t: 'pong', at: message.at }));
+            if (message?.t === 'join') {
+                const seed = String(message.seed ?? '').slice(0, 64);
+                const depth = Math.trunc(Number(message.depth));
+                if (!seed || !(depth >= 1 && depth <= MAX_DEPTH) || typeof message.hero !== 'object' || !message.hero) {
+                    return socket.send(JSON.stringify({ t: 'error', error: 'join needs a seed, a depth from 1 to 99 and a hero' }));
+                }
+                leave(); // one floor at a time: taking the stairs is leaving one room and joining the next
+                room = dungeon.room(seed, depth);
+                const joined = room.join(message.name, message.hero);
+                id = joined.id;
+                socketsOf(room).set(id, socket);
+                deliver(room, socketsOf(room), joined.out);
+                return;
+            }
+            if (!room) return;
+            if (message?.t === 'move') deliver(room, socketsOf(room), room.move(id, Math.trunc(message.i), Math.trunc(message.j)));
+            else if (message?.t === 'leave') leave();
+        });
+        socket.on('close', leave);
+    });
+
+    let last = performance.now();
+    const clock = setInterval(() => {
+        const now = performance.now();
+        const dt = Math.min((now - last) / 1000, 0.25); // a stalled server doesn't fast-forward monsters
+        last = now;
+        for (const room of dungeon.rooms.values()) deliver(room, socketsOf(room), room.tick(dt));
+    }, TICK_SECONDS * 1000);
+
+    return {
+        wss,
+        dungeon,
+        stop() {
+            clearInterval(clock);
+            for (const client of wss.clients) client.terminate();
+            wss.close();
+        },
+    };
+}

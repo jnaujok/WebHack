@@ -1,6 +1,7 @@
 import express from 'express';
 import path from 'node:path';
 import { modelDownloads } from './asset-weights.js';
+import { attachMultiplayer } from './server/multiplayer.js';
 
 const __dirname = import.meta.dirname;
 const app = express();
@@ -33,7 +34,10 @@ app.get('/', (req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'index.html'));
 });
 
-app.listen(port, () => {
+const server = app.listen(port, () => {
   console.log(`Server running at http://localhost:${port}`);
 });
+
+// The shared dungeon: WebSocket rooms per floor at ws://localhost:3000/play (server/multiplayer.js).
+attachMultiplayer(server);
 

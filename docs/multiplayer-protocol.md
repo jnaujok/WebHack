@@ -15,6 +15,8 @@ The server runs the monsters for everyone (`src/monster-ai.js`) and settles thei
 | `attack` | `di`, `dj` | I swing at the square next to me in this direction. The server rolls the blow when it lands, 0.18 s later. |
 | `damage` | `id`, `amount`, `source` | My spell, trap, caltrop or burning square hurt monster `id`. The server trusts amounts up to 500 for now and decides the kill. |
 | `health` | `health` | My hero's health changed here (a potion, healing, a passive wound). 0 means I fell. |
+| `pickup` | | Pick up everything on my square. |
+| `search` | `body` (a body's id) or `prop` (a furniture index in the plan's decor) | Search it, if it is within reach. |
 | `sheet` | `hero` | My character sheet changed (gear, skills, coin). Sent at most once a second. |
 | `leave` | | Leave the floor. Closing the socket does the same. |
 | `ping` | `at` | Measure the delay. The server answers `pong` with the same `at`. |
@@ -23,7 +25,7 @@ The server runs the monsters for everyone (`src/monster-ai.js`) and settles thei
 
 | `t` | Fields | Meaning |
 | --- | --- | --- |
-| `welcome` | `id`, `seed`, `depth`, `start`, `players`, `monsters` | You are in. `id` is your player id on this floor. |
+| `welcome` | `id`, `seed`, `depth`, `start`, `players`, `monsters`, `items`, `remains`, `looted` | You are in. `id` is your player id on this floor. |
 | `joined` | `player` (`id`, `name`, `i`, `j`, `dead`, `calling`, `weapon`) | Someone arrived. |
 | `left` | `id` | Someone left. |
 | `moved` | `id`, `i`, `j` | Another player stepped. |
@@ -34,7 +36,13 @@ The server runs the monsters for everyone (`src/monster-ai.js`) and settles thei
 | `struck` | `by`, `monster` or `player`, `hit`, `damage`, `hp`, ... | A blow or reported damage landed. Blows on monsters go to everyone (with the monster's `hp`); misses and blows on players go only to the attacker. `safe` means the target stood in a safe room. |
 | `hurt` | `kind` (`blow`, `breath`, `blast`), `by` (monster) or `player` and `name`, `damage`, `absorbed`, `health`, `revived`? | Something landed on you. `health` is the server's count. |
 | `missed` | `id` (monster) or `player`, `why` (`reach`, `safe`, `dodged`, `absorbed`, `breath`) | An attack on you didn't land. |
-| `died` | `id`, `by` | A monster died. `by` is the player who killed it (null for a blast), and only they get its loot. |
+| `died` | `id`, `by` | A monster died. `by` is the player who killed it (null for a blast), and its body (or coin) is for whoever gets there first. |
+| `items` | `items`: `[{ id, kind, amount, i, j, potionType }]` | Things dropped on the floor (a gas spore's coin). |
+| `remains` | `id`, `i`, `j`, `name` | A body to search. What it holds stays on the server. |
+| `got` | `items` | You were first: these are yours. |
+| `gone` | `ids` | These items were picked up. |
+| `found` | `body` or `prop`, `name`, `find` | What your search turned up, or `find: null` if someone got there first. |
+| `searched` | `body` or `prop` | Someone else searched it. |
 | `fallen` | `id`, `by` | A player died. |
 | `error` | `error` | The last message was refused. |
 | `pong` | `at` | The answer to `ping`. |
@@ -47,4 +55,4 @@ Players can fight each other anywhere except the safe rooms (the market and the 
 
 ## Not yet
 
-Shared loot (each player finds their own for now), a leprechaun's theft, prayer turning monsters, potion buffs on the server, the floor timer and the announcer come in later steps. Those steps also depend on the open design questions in the scoping doc: death and floor persistence.
+A leprechaun's theft, prayer turning monsters, potion buffs on the server, the floor timer and the announcer come in later steps. Those steps also depend on the open design questions in the scoping doc: death and floor persistence.

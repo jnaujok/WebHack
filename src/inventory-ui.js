@@ -16,13 +16,14 @@ import { compass, iconImage } from './shared.js';
 export const inventoryMethods = {
     // ---- Searching: furniture and the bodies of the slain ----
 
-    addRemains(i, j, name, find) {
+    // `id` names a body in the shared dungeon, where the server keeps what it holds (find is null).
+    addRemains(i, j, name, find, id = null) {
         const { group } = createDecorProp(PIECES.bones);
         group.position.copy(this.cellToWorld(i, j)).add(new THREE.Vector3((Math.random() - 0.5) * 0.5, 0, (Math.random() - 0.5) * 0.5));
         group.rotation.y = Math.random() * Math.PI * 2;
         group.visible = false;
         this.levelGroup.add(group);
-        this.remains.push({ i, j, name, find, model: group });
+        this.remains.push({ id, i, j, name, find, model: group });
     },
 
     // Whether a thing on square (i, j) is within arm's reach: on the hero's square, or on a
@@ -48,7 +49,13 @@ export const inventoryMethods = {
     search() {
         const target = this.searchTarget();
         if (!target) return;
-        const { hero } = this;
+        if (this.net) {
+            // The shared dungeon: whoever's search reaches the server first gets it ('found').
+            this.net.sendNow(target.body ? { t: 'search', body: target.body.id } : { t: 'search', prop: target.index });
+            this.removeSearched(target.body ? { body: target.body.id } : { prop: target.index });
+            if (target.i !== this.cell.i || target.j !== this.cell.j) this.face(target.i - this.cell.i, target.j - this.cell.j);
+            return;
+        }
         let find;
         if (target.body) {
             find = target.body.find;
@@ -60,19 +67,38 @@ export const inventoryMethods = {
             this.searchables = this.searchables.filter((s) => s.index !== target.index);
         }
         if (target.i !== this.cell.i || target.j !== this.cell.j) this.face(target.i - this.cell.i, target.j - this.cell.j);
+        this.takeSearchFind(target.name, !!target.body, find);
+    },
+
+    // A body or a piece of furniture is gone from the list of things to search (shared dungeon).
+    removeSearched({ body, prop }) {
+        if (body !== undefined) {
+            const remains = this.remains.find((r) => r.id === body);
+            if (remains) this.levelGroup.remove(remains.model);
+            this.remains = this.remains.filter((r) => r !== remains);
+        }
+        if (prop !== undefined) {
+            if (!this.plan.looted.includes(prop)) this.plan.looted.push(prop);
+            this.searchables = this.searchables.filter((s) => s.index !== prop);
+        }
+    },
+
+    // What a search turned up goes in the pack, with a line in the log.
+    takeSearchFind(name, isBody, find) {
+        const { hero } = this;
         hero.lootStats.searched++;
-        const what = target.body ? `the ${target.name}'s body` : `the ${target.name}`;
+        const what = isBody ? `the ${name}'s body` : `the ${name}`;
         if (isEmptyFind(find)) {
             this.audio.play('step');
-            const line = NOTHING_LINES[Math.floor(Math.random() * NOTHING_LINES.length)].replaceAll('{name}', target.body ? `${target.name}'s body` : target.name);
+            const line = NOTHING_LINES[Math.floor(Math.random() * NOTHING_LINES.length)].replaceAll('{name}', isBody ? `${name}'s body` : name);
             this.log(`You search ${what}. ${line}`);
         } else {
             find = { ...find, money: Math.round(find.money * (1 + itemBonus(hero, 'goldPercent') / 100)) };
             const gained = takeFind(hero, find);
             const parts = gained.map(({ id, count }) => {
                 const key = hotbarKeyOf(hero, id);
-                const name = id === 'tool:rope' ? `rope for ${count} trap${count > 1 ? 's' : ''}` : `${count > 1 ? `${count} × ` : ''}${describe(id).name}`;
-                return key ? `${name} (key ${key})` : name;
+                const label = id === 'tool:rope' ? `rope for ${count} trap${count > 1 ? 's' : ''}` : `${count > 1 ? `${count} × ` : ''}${describe(id).name}`;
+                return key ? `${label} (key ${key})` : label;
             });
             if (find.money) parts.push(formatMoney(find.money));
             this.audio.play(find.money ? 'coin' : 'potion');

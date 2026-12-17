@@ -360,8 +360,10 @@ export const fightingMethods = {
         target.dead = true;
         target.model.die();
         this.audio.play((DEATH_SOUNDS[type.key] ?? 'goblinDie'));
-        const loot = rollLoot(type);
-        if (type.explodes) {
+        const loot = this.net ? null : rollLoot(type); // the shared dungeon's server drops the loot for everyone
+        if (!loot) {
+            // nothing here: 'items' or 'remains' follows from the server
+        } else if (type.explodes) {
             // Nothing left of it to search: its coin scatters on the floor.
             this.addItem('gold', target.i, target.j, loot.money + (target.stolen ?? 0));
             if (loot.potion) this.addItem('potion', target.i, target.j, 1, randomPotionType(this.depth));

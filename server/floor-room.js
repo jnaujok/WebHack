@@ -9,13 +9,14 @@
 // (src/combat-rules.js); browsers draw and report their own hero's moves.
 import { planFloor } from '../src/floor-plan.js';
 import { roomIndexGrid, canMove } from '../src/dungeon.js';
-import { canReach } from '../src/combat.js';
+import { canReach, rollLoot } from '../src/combat.js';
 import { runMonsters, canBreatheAt, revealMonster } from '../src/monster-ai.js';
 import { monsterBlow, breathDamage, heroBlow, heroAsTarget, SWORD_IMPACT_SECONDS } from '../src/combat-rules.js';
 import { createHeroState, isBuffed } from '../src/hero-state.js';
 import { armorRank, rollDamage, swingCooldown } from '../src/character.js';
 import { itemBonus, useRevive } from '../src/loot.js';
-import { POTIONS } from '../src/potions.js';
+import { POTIONS, randomPotionType } from '../src/potions.js';
+import { rollRemains, rollSearch, SEARCHABLE } from '../src/inventory.js';
 
 export const MONSTER_SIGHT = 6; // as in the browser (src/shared.js)
 export const TICK_SECONDS = 0.05; // the room's clock steps 20 times a second
@@ -39,6 +40,12 @@ export class FloorRoom {
         this.roomIndex = roomIndexGrid(this.dungeon);
         this.merchants = new Set((floor.plan.market?.merchants ?? []).map((m) => key(m.i, m.j)));
         this.monsters = floor.monsters.map((m) => ({ ...m, busyUntil: 0, attackReadyAt: 0, facing: 0, dead: false }));
+        // Loot is first come, first served: things on the floor, bodies to search, furniture searched.
+        this.items = new Map(floor.potions.map(({ i, j, potionType }, id) => [id, { id, kind: 'potion', amount: 1, i, j, potionType }]));
+        this.nextItemId = this.items.size;
+        this.remains = new Map(); // id -> { id, i, j, name, find }
+        this.nextRemainsId = 0;
+        this.looted = new Set(); // indexes into plan.decor.props
         this.players = new Map(); // id -> { id, name, hero (character sheet), state (hero-state.js) }
         this.time = 0;
         this.events = []; // scheduled: { at, run }
@@ -69,7 +76,10 @@ export class FloorRoom {
         const player = { id, name: String(name ?? 'Crawler').slice(0, NAME_LENGTH), hero, state: createHeroState(this.start) };
         this.players.set(id, player);
         const out = [
-            [id, { t: 'welcome', id, seed: this.seed, depth: this.depth, start: this.start, players: this.playerList(), monsters: this.monsterList() }],
+            [id, {
+                t: 'welcome', id, seed: this.seed, depth: this.depth, start: this.start, players: this.playerList(), monsters: this.monsterList(),
+                items: [...this.items.values()], remains: [...this.remains.values()].map(({ find, ...body }) => body), looted: [...this.looted],
+            }],
             [{ except: id }, { t: 'joined', player: this.describe(player) }],
         ];
         return { id, out };
@@ -246,7 +256,64 @@ export class FloorRoom {
         if (monster.dead) return;
         monster.dead = true;
         out.push(['all', { t: 'died', id: monster.id, by }]);
+        this.dropLoot(monster, out);
         if (monster.type.explodes) this.burst(monster, out);
+    }
+
+    // What a monster leaves: a body to search, or (a gas spore) its coin scattered on the floor.
+    dropLoot(monster, out) {
+        const loot = rollLoot(monster.type);
+        const { i, j } = monster;
+        if (monster.type.explodes) {
+            const dropped = [this.addItem({ kind: 'gold', amount: loot.money, i, j })];
+            if (loot.potion) dropped.push(this.addItem({ kind: 'potion', amount: 1, i, j, potionType: randomPotionType(this.depth) }));
+            return out.push(['all', { t: 'items', items: dropped }]);
+        }
+        const body = { id: this.nextRemainsId++, i, j, name: monster.type.name, find: rollRemains(loot, this.depth) };
+        this.remains.set(body.id, body);
+        out.push(['all', { t: 'remains', id: body.id, i, j, name: body.name }]);
+    }
+
+    addItem(item) {
+        const placed = { id: this.nextItemId++, ...item };
+        this.items.set(placed.id, placed);
+        return placed;
+    }
+
+    // ---- Loot ----
+
+    /** A player picks up everything on the square they stand on, if nobody beat them to it. */
+    pickup(id) {
+        const player = this.players.get(id);
+        if (!player || player.state.dead) return [];
+        const { i, j } = player.state.cell;
+        const taken = [...this.items.values()].filter((item) => item.i === i && item.j === j);
+        if (!taken.length) return [];
+        for (const item of taken) this.items.delete(item.id);
+        return [[id, { t: 'got', items: taken }], ['all', { t: 'gone', ids: taken.map((item) => item.id) }]];
+    }
+
+    /** A player searches a body (`body` id) or a piece of furniture (`prop`, its index) within reach. */
+    search(id, { body, prop }) {
+        const player = this.players.get(id);
+        if (!player || player.state.dead) return [];
+        const near = ({ i, j }) => {
+            const { cell } = player.state;
+            const di = i - cell.i;
+            const dj = j - cell.j;
+            return (di === 0 && dj === 0) || (Math.abs(di) + Math.abs(dj) === 1 && canMove({ ...this.dungeon, blocked: null }, cell.i, cell.j, di, dj));
+        };
+        if (body !== undefined) {
+            const remains = this.remains.get(Math.trunc(Number(body)));
+            if (!remains || !near(remains)) return [[id, { t: 'found', body, find: null }]];
+            this.remains.delete(remains.id);
+            return [[id, { t: 'found', body: remains.id, name: remains.name, find: remains.find }], [{ except: id }, { t: 'searched', body: remains.id }]];
+        }
+        const index = Math.trunc(Number(prop));
+        const placed = this.plan.decor.props[index];
+        if (!placed || !SEARCHABLE[placed.piece] || !near(placed) || this.looted.has(index)) return [[id, { t: 'found', prop: index, find: null }]];
+        this.looted.add(index);
+        return [[id, { t: 'found', prop: index, find: rollSearch(placed.piece, this.depth) }], [{ except: id }, { t: 'searched', prop: index }]];
     }
 
     // ---- What players report about themselves ----

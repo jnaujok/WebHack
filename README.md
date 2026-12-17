@@ -53,7 +53,10 @@ server runs the monsters and settles every blow, other players show up as heroes
 attack you anywhere except the safe rooms (the market and the stairwell rooms). The world doesn't
 pause for the shop or the menus here.
 
-Still to come: loot shared between players (for now each player finds their own), a leprechaun's
+Loot is first come, first served: potions on the floor, bodies and furniture go to whoever
+gets there first.
+
+Still to come: a leprechaun's
 theft, prayer turning monsters, potions' armor against blows, the floor timer and the announcer.
 
 ## Playing on a phone

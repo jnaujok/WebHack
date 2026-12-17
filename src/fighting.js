@@ -2,7 +2,6 @@
 // powers, wounds, deaths and loot.
 // These are FloorMap methods (app.js adds them to the class), so `this` is the game.
 import * as THREE from 'three';
-import { ROOM } from './dungeon.js';
 import { createMonsterModel } from './monsters.js';
 import { createFlameJet, createExplosion } from './effects.js';
 import { itemBonus, useRevive } from './loot.js';
@@ -11,14 +10,14 @@ import {
     monsterType, scaleMonsterType, canReach, rollLoot,
 } from './combat.js';
 import { runMonsters, revealMonster, canBreatheAt } from './monster-ai.js';
-import { heroBlow, monsterBlow, breathDamage } from './combat-rules.js';
+import { heroBlow, monsterBlow, breathDamage, passiveDefence, drainSkill, stealCoins, hideawaySquare } from './combat-rules.js';
 import {
     SKILLS, swingCooldown, rollDamage, shockCheck, formatMoney, markUse, firstAidRecovery,
 } from './character.js';
 import { rollRemains } from './inventory.js';
 import {
     MONSTER_SIGHT, SWORD_IMPACT_SECONDS, STUN_SECONDS, REGEN_DELAY, REGEN_SECONDS, DEATH_SOUNDS,
-    HIT_SOUNDS, signed, cellKey,
+    HIT_SOUNDS, signed,
 } from './shared.js';
 
 export const fightingMethods = {
@@ -95,22 +94,19 @@ export const fightingMethods = {
 
     // What happens to you for hitting certain monsters in melee (NetHack's passive defenses).
     touched(target) {
-        const { passive, name } = target.type;
-        if (!passive || this.dead) return;
-        const { hero } = this;
-        if (passive.kind === 'acid') {
-            // Acid eats through half your armor.
-            const damage = rollDamage({ sides: passive.sides }, Math.floor(this.heroArmor() / 2));
+        if (this.dead) return;
+        const { name } = target.type;
+        const effect = passiveDefence(target.type, this.heroArmor(), !target.dead);
+        if (effect?.kind === 'acid') {
             if (this.count('acidSplashes') === 5) this.achieve('acidBath');
-            if (damage.afterArmor === 0) return this.log(`The ${name} splashes you with acid, but your armor takes it.`);
-            this.damagePlayer(damage, { name: `${name}'s acid` });
-        } else if (passive.kind === 'paralyze' && !target.dead) {
-            this.paralyze(passive.seconds, `You meet the ${name}'s gaze... and cannot move!`);
+            if (effect.damage.afterArmor === 0) return this.log(`The ${name} splashes you with acid, but your armor takes it.`);
+            this.damagePlayer(effect.damage, { name: `${name}'s acid` });
+        } else if (effect?.kind === 'gaze') {
+            this.paralyze(effect.seconds, `You meet the ${name}'s gaze... and cannot move!`);
             this.achieve('frozenByEye');
-        } else if (passive.kind === 'spores') {
-            const damage = rollDamage({ sides: passive.sides }, 0);
-            this.damagePlayer(damage, { name: `cloud of ${name} spores` });
-            if (!this.dead) this.paralyze(passive.seconds, 'The spores make your head spin!');
+        } else if (effect?.kind === 'spores') {
+            this.damagePlayer(effect.damage, { name: `cloud of ${name} spores` });
+            if (!this.dead) this.paralyze(effect.seconds, 'The spores make your head spin!');
         }
     },
 
@@ -400,35 +396,25 @@ export const fightingMethods = {
     // DragonSpawn has no experience levels to drain, so a draining touch takes half the uses
     // (progress towards the next training) of the hero's most-practised skill.
     drainSkill(type) {
-        const entries = Object.entries(this.hero.skills).filter(([, state]) => state.checks > 0);
-        if (!entries.length) return;
-        const [key, state] = entries.sort((a, b) => b[1].checks - a[1].checks)[0];
-        const lost = Math.ceil(state.checks / 2);
-        state.checks -= lost;
-        this.log(`The ${type.name}'s touch drains you: ${lost} uses of ${SKILLS[key].short} are lost.`, 'bad');
+        const drained = drainSkill(this.hero);
+        if (!drained) return;
+        this.log(`The ${type.name}'s touch drains you: ${drained.lost} uses of ${SKILLS[drained.key].short} are lost.`, 'bad');
         this.achieve('drained');
     },
 
     // A leprechaun's hit takes a share of the hero's coin, and it vanishes elsewhere on the floor.
     stealCoin(m) {
-        const taken = Math.floor(this.hero.money * m.type.steals);
-        if (taken <= 0) return;
-        this.hero.money -= taken;
-        m.stolen = (m.stolen ?? 0) + taken;
+        const taken = stealCoins(this.hero, m);
+        if (!taken) return;
         this.audio.play('coin');
         this.log(`The ${m.type.name} snatches ${formatMoney(taken)} and vanishes with a cackle!`, 'bad');
         this.achieve('robbed');
-        const free = [];
-        this.dungeon.grid.forEach((col, i) => col.forEach((tile, j) => {
-            if (tile === ROOM && !this.dungeon.blocked.has(cellKey(i, j)) && !this.monsterAt(i, j) && !this.isSafe(i, j) && Math.abs(i - this.cell.i) + Math.abs(j - this.cell.j) > 8) free.push([i, j]);
-        }));
-        if (!free.length) return;
-        const [i, j] = free[Math.floor(Math.random() * free.length)];
-        m.i = i;
-        m.j = j;
+        const square = hideawaySquare(this.dungeon, this.cell, (i, j) => !this.monsterAt(i, j) && !this.isSafe(i, j));
+        if (!square) return;
+        [m.i, m.j] = square;
         m.move = null;
         m.awake = false;
-        m.model.group.position.copy(this.cellToWorld(i, j));
+        m.model.group.position.copy(this.cellToWorld(m.i, m.j));
         this.updateHud();
     },
 

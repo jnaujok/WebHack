@@ -1,7 +1,8 @@
 // The melee and breath rules (src/combat-rules.js) run without three.js, so the server can settle
 // fights: dice decide hits as the book says, armor and acid work, dodges train Dodging, and fire
 // protection applies. Each rule takes the hero it is about.
-import { heroBlow, monsterBlow, breathDamage } from '../src/combat-rules.js';
+import { heroBlow, monsterBlow, breathDamage, passiveDefence, drainSkill, stealCoins, hideawaySquare } from '../src/combat-rules.js';
+import { ROOM, EMPTY } from '../src/dungeon.js';
 import { rollCharacter, dodgeScore } from '../src/character.js';
 import { MONSTER_TYPES } from '../src/combat.js';
 import { seededRandom } from '../src/random.js';
@@ -74,6 +75,42 @@ const { goblin, troll } = MONSTER_TYPES;
     const warded = breathDamage(fire, mage, { fireWard: true }, dice(0.99));
     check(warded.ward === 2 && warded.damage.afterArmor === 8, `Fire Control, then the potion (${warded.damage.afterArmor})`);
     check(breathDamage(cold, mage, { fireWard: true }, dice(0.99)).damage.afterArmor === 18, 'cold is not warded');
+}
+
+{ // Passive defences: acid through half the armor, a gaze only from a living eye, spores.
+    const types = Object.values(MONSTER_TYPES);
+    const acidType = types.find((t) => t.passive?.kind === 'acid');
+    const eye = types.find((t) => t.passive?.kind === 'paralyze');
+    const spores = types.find((t) => t.passive?.kind === 'spores');
+    const acid = passiveDefence(acidType, 10, true, dice(0.99));
+    check(acid.kind === 'acid' && acid.damage.afterArmor === acidType.passive.sides - 5, 'acid eats half the armor');
+    check(passiveDefence(eye, 0, true).kind === 'gaze' && passiveDefence(eye, 0, false) === null, 'only a living eye paralyses');
+    const cloud = passiveDefence(spores, 50, true, dice(0.99));
+    check(cloud.kind === 'spores' && cloud.damage.afterArmor === spores.passive.sides && cloud.seconds === spores.passive.seconds, 'spores ignore armor');
+    check(passiveDefence(goblin, 0, true) === null, 'a goblin has none');
+}
+{ // Drain, theft and the thief's hideaway.
+    const hero = fighter();
+    const keys = Object.keys(hero.skills);
+    hero.skills[keys[0]].checks = 3;
+    if (keys[1]) hero.skills[keys[1]].checks = 9;
+    const drained = drainSkill(hero);
+    check(drained.key === (keys[1] ?? keys[0]) && drained.lost === (keys[1] ? 5 : 2), `drains the most-practised skill (${JSON.stringify(drained)})`);
+    for (const key of keys) hero.skills[key].checks = 0;
+    check(drainSkill(hero) === null, 'nothing to drain');
+    hero.money = 1000;
+    const thief = { type: { steals: 0.25 } };
+    check(stealCoins(hero, thief) === 250 && hero.money === 750 && thief.stolen === 250, 'steals a share');
+    hero.money = 1;
+    check(stealCoins(hero, thief) === 0 && thief.stolen === 250, 'nothing worth stealing');
+    const grid = Array.from({ length: 30 }, (_, i) => Array.from({ length: 30 }, (_, j) => (i > 0 && j > 0 && i < 29 && j < 29 ? ROOM : EMPTY)));
+    const dungeon = { grid, blocked: new Set(['25,25']) };
+    const random = seededRandom('hide');
+    for (let k = 0; k < 200; k++) {
+        const [i, j] = hideawaySquare(dungeon, { i: 2, j: 2 }, (a, b) => a !== 20, random);
+        check(grid[i][j] === ROOM && i + j - 4 > 8 && i !== 20 && `${i},${j}` !== '25,25', `hideaway ${i},${j} is far, free and open`);
+    }
+    check(hideawaySquare(dungeon, { i: 2, j: 2 }, () => false) === null, 'no hideaway when nothing is free');
 }
 
 console.log({ fails });

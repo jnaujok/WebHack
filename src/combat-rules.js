@@ -7,6 +7,7 @@ import {
     skillLevel, markUse, divineBonus, isUnholy,
 } from './character.js';
 import { itemBonus } from './loot.js';
+import { ROOM } from './dungeon.js';
 
 /**
  * A hero's weapon blow at a monster of `type`: d20 + attack bonus must beat its dodge (prayer's
@@ -57,4 +58,54 @@ export function breathDamage(breath, hero, { fireWard = false } = {}, random = M
     const halved = fire && fireWard;
     if (halved) damage.afterArmor = Math.floor(damage.afterArmor / 2);
     return { damage, ward, halved };
+}
+
+/**
+ * What hitting a monster of `type` in melee does back to `hero` (NetHack's passive defences), whose
+ * armor rank is `armor`: { kind: 'acid', damage } (acid eats through half the armor),
+ * { kind: 'gaze', seconds } (a floating eye's paralysing gaze, only while it lives),
+ * { kind: 'spores', damage, seconds }, or null. The caller applies damage and paralysis.
+ */
+export function passiveDefence(type, armor, alive, random = Math.random) {
+    const { passive } = type;
+    if (!passive) return null;
+    if (passive.kind === 'acid') return { kind: 'acid', damage: rollDamage({ sides: passive.sides }, Math.floor(armor / 2), random) };
+    if (passive.kind === 'paralyze') return alive ? { kind: 'gaze', seconds: passive.seconds } : null;
+    if (passive.kind === 'spores') return { kind: 'spores', damage: rollDamage({ sides: passive.sides }, 0, random), seconds: passive.seconds };
+    return null;
+}
+
+/**
+ * A draining touch. DragonSpawn has no experience levels to drain, so it takes half the uses
+ * (progress towards the next training) of the hero's most-practised skill.
+ * Returns { key, lost } or null when no skill has any uses yet.
+ */
+export function drainSkill(hero) {
+    const entries = Object.entries(hero.skills).filter(([, state]) => state.checks > 0);
+    if (!entries.length) return null;
+    const [key, state] = entries.sort((a, b) => b[1].checks - a[1].checks)[0];
+    const lost = Math.ceil(state.checks / 2);
+    state.checks -= lost;
+    return { key, lost };
+}
+
+/** A thief's hit takes its share of the hero's coin onto `monster.stolen`. Returns the amount taken. */
+export function stealCoins(hero, monster) {
+    const taken = Math.floor(hero.money * monster.type.steals);
+    if (taken <= 0) return 0;
+    hero.money -= taken;
+    monster.stolen = (monster.stolen ?? 0) + taken;
+    return taken;
+}
+
+/**
+ * Where a thief vanishes to: a random room square more than 8 steps from `from` (the robbed hero)
+ * that `isFree(i, j)` allows. Returns [i, j], or null if there is none.
+ */
+export function hideawaySquare(dungeon, from, isFree, random = Math.random) {
+    const free = [];
+    dungeon.grid.forEach((col, i) => col.forEach((tile, j) => {
+        if (tile === ROOM && !dungeon.blocked?.has(`${i},${j}`) && isFree(i, j) && Math.abs(i - from.i) + Math.abs(j - from.j) > 8) free.push([i, j]);
+    }));
+    return free.length ? free[Math.floor(random() * free.length)] : null;
 }

@@ -2,22 +2,23 @@
 // wall torches, warming up shaders and models, see-through walls, and what is drawn in view.
 // These are FloorMap methods (app.js adds them to the class), so `this` is the game.
 import * as THREE from 'three';
-import { generateDungeon, buildEdges, roomIndexGrid, edgeKey, ROOM, EMPTY } from './dungeon.js';
+import { buildEdges, roomIndexGrid, edgeKey, ROOM, EMPTY } from './dungeon.js';
 import { isLoaded, getMeshParts, getModel } from './models.js';
 import { createParchmentMap } from './parchment.js';
 import { itemBonus } from './loot.js';
-import { planLevel, canSee } from './combat.js';
+import { canSee } from './combat.js';
 import { lightRadius } from './character.js';
 import { createDecorProp, createPoolWater, createDrips } from './props.js';
 import { writeSave } from './save.js';
 import { SEARCHABLE } from './inventory.js';
-import { planMarket } from './market.js';
-import { planTerrain, computeHeights, cornerHeights, isSloped, lowestFloor, POOL_DEPTH } from './terrain.js';
-import { planDecor, THEMES, PIECES } from './decor.js';
+import { planFloor, completePlan } from './floor-plan.js';
+import { floorRandom, shuffled } from './random.js';
+import { computeHeights, cornerHeights, isSloped, lowestFloor, POOL_DEPTH } from './terrain.js';
+import { THEMES, PIECES } from './decor.js';
 import {
     SQUARE_SIZE, KIT, WALL_TILE, WALL_COURSES, WALL_HEIGHT, WALL_THICKNESS, FLOOR_THICKNESS,
-    DOOR_HEIGHT, DOOR_LEAF, TORCH_ROOM_CHANCE, TORCH_HEIGHT, WARM_LAYER, WARM_BUDGET_MS, LIT_SIGHT,
-    FADE_SECONDS, SECOND_SAFE_ROOM_CHANCE, SEE_THROUGH_OPACITY, CAMERA_OFFSET, cellKey, isFinitePoint,
+    DOOR_HEIGHT, DOOR_LEAF, TORCH_HEIGHT, WARM_LAYER, WARM_BUDGET_MS, LIT_SIGHT,
+    FADE_SECONDS, SEE_THROUGH_OPACITY, CAMERA_OFFSET, cellKey, isFinitePoint,
 } from './shared.js';
 
 export const levelMethods = {
@@ -53,44 +54,28 @@ export const levelMethods = {
         this.move = null;
         this.heldKeys = [];
 
+        let fresh = null; // a new floor's monsters and potions, placed once the level is built
         if (saved) {
             this.dungeon = { ...saved.dungeon, doorEdges: new Set(saved.dungeon.doorEdges) };
             this.cell = { ...saved.cell };
             this.plan = saved.plan;
+            // Saves from older versions may lack parts of the plan; those are filled in now,
+            // kept clear of anything already standing.
+            const keep = [...(saved.monsters ?? []), ...(saved.items ?? []), ...(saved.traps ?? [])].map(({ i, j }) => [i, j]);
+            completePlan(this.dungeon, this.plan, this.cell, (name) => this.floorRandom(name), keep);
         } else {
-            this.dungeon = generateDungeon();
-            const startRoom = this.dungeon.rooms[0];
-            this.cell = { i: startRoom.x + (startRoom.width >> 1), j: startRoom.y + (startRoom.height >> 1) };
-            this.plan = planLevel(this.dungeon, 0, this.cell);
+            // The whole floor follows from the run's seed and the depth (floor-plan.js).
+            fresh = planFloor(this.runSeed, depth);
+            ({ dungeon: this.dungeon, cell: this.cell, plan: this.plan } = fresh);
         }
         this.roomIndex = roomIndexGrid(this.dungeon);
         const half = (this.dungeon.gridSize * SQUARE_SIZE) / 2;
         this.toWorld = (v) => v * SQUARE_SIZE - half; // vertex units -> world coordinates
-
-        // Safe rooms: the merchant's, and sometimes one more (never the troll's).
-        if (!this.plan.safeRooms) {
-            const safe = this.plan.shopRoom !== null ? [this.plan.shopRoom] : [];
-            const others = this.dungeon.rooms.map((_, n) => n).filter((n) => n !== this.plan.bossRoom && n !== this.plan.startRoom && !safe.includes(n));
-            if (others.length && (Math.random() < SECOND_SAFE_ROOM_CHANCE || !safe.length)) safe.push(others[Math.floor(Math.random() * others.length)]);
-            this.plan.safeRooms = safe;
-        }
         this.levelStartTime = this.time;
         this.levelDamage = 0;
-        // The market (the shop room): five merchants' stalls and the Training Guild's doorway.
-        if (this.plan.shopRoom !== null && !this.plan.market) this.plan.market = planMarket(this.dungeon, this.plan.shopRoom);
-        // Height and dressing (older saves get them now, kept clear of anything already standing).
-        const keep = [[this.cell.i, this.cell.j]];
-        for (const m of this.plan.market?.merchants ?? []) keep.push([m.i, m.j]);
-        for (const [i, j] of this.plan.market?.guild?.cells ?? []) keep.push([i, j], [i - this.plan.market.guild.dir[0], j - this.plan.market.guild.dir[1]]);
-        for (const thing of [...(saved?.monsters ?? []), ...(saved?.items ?? []), ...(saved?.traps ?? [])]) keep.push([thing.i, thing.j]);
-        this.plan.terrain ??= planTerrain(this.dungeon, this.plan);
-        this.plan.decor ??= planDecor(this.dungeon, this.plan, keep);
         this.dungeon.blocked = new Set(this.plan.decor.blocked.map(([i, j]) => cellKey(i, j)));
         this.pools = new Set(this.plan.decor.pools.map(([i, j]) => cellKey(i, j)));
         this.heights = computeHeights(this.dungeon, this.plan.terrain, this.plan.decor.pools);
-        this.plan.litRooms ??= this.dungeon.rooms
-            .map((_, n) => n)
-            .filter((n) => n === this.plan.bossRoom || n === this.plan.shopRoom || Math.random() < TORCH_ROOM_CHANCE);
         this.createFloorPlan();
         this.createTorches();
         this.parchment = createParchmentMap({ dungeon: this.dungeon, plan: this.plan, squareSize: SQUARE_SIZE, renderer: this.renderer });
@@ -107,8 +92,8 @@ export const levelMethods = {
             for (const region of saved.revealed) this.reveal(region, { quiet: true });
             for (const key of saved.openDoors) this.openDoor(key);
         } else {
-            this.createMonsters();
-            this.createItems();
+            this.createMonsters(fresh.monsters);
+            for (const { i, j, potionType } of fresh.potions) this.addItem('potion', i, j, 1, potionType);
             const flask = itemBonus(this.hero, 'startPotions');
             if (flask && depth > 1) {
                 this.hero.potions += flask;
@@ -118,6 +103,11 @@ export const levelMethods = {
         this.placeHero();
         this.updateHud();
         this.precompileLevel();
+    },
+
+    // A random() stream for one cosmetic part (`name`) of the current floor, from the run's seed.
+    floorRandom(name) {
+        return floorRandom(this.runSeed, this.depth, name);
     },
 
     // Compiles every shader the level needs now, while it loads (about a tenth of a second).
@@ -614,14 +604,15 @@ export const levelMethods = {
         }
         this.dungeon.rooms.forEach((r, n) => {
             if (!THEMES[decor.themes[n]]?.drips) return;
+            const random = this.floorRandom(`drips-${n}`);
             const floor = [];
             for (let i = r.x; i < r.x + r.width; i++) {
                 for (let j = r.y; j < r.y + r.height; j++) if (this.roomIndex[i][j] === n && !this.dungeon.blocked.has(cellKey(i, j))) floor.push([i, j]);
             }
             const spots = [];
             for (let k = 0; k < Math.min(5, Math.ceil(floor.length / 8)); k++) {
-                const [i, j] = floor[Math.floor(Math.random() * floor.length)];
-                const at = this.cellToWorld(i, j).add(new THREE.Vector3((Math.random() - 0.5) * 1.4, 0, (Math.random() - 0.5) * 1.4));
+                const [i, j] = floor[Math.floor(random() * floor.length)];
+                const at = this.cellToWorld(i, j).add(new THREE.Vector3((random() - 0.5) * 1.4, 0, (random() - 0.5) * 1.4));
                 spots.push([at.x, this.pools.has(cellKey(i, j)) ? at.y + POOL_DEPTH - 0.05 : at.y, at.z]);
             }
             const ceiling = (this.plan.terrain?.levels[n] ?? 0) + WALL_HEIGHT - 0.1;
@@ -650,9 +641,10 @@ export const levelMethods = {
             if (!byRoom.has(room)) byRoom.set(room, []);
             byRoom.get(room).push(wall);
         }
+        const random = this.floorRandom('torches');
         for (const walls of byRoom.values()) {
             const chosen = [];
-            for (const wall of walls.sort(() => Math.random() - 0.5)) {
+            for (const wall of shuffled(walls, random)) {
                 if (chosen.length >= Math.max(2, Math.round(walls.length / 5))) break;
                 if (chosen.some((c) => Math.hypot(c.x - wall.x, c.z - wall.z) < 2.5)) continue;
                 chosen.push(wall);

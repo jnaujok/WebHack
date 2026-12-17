@@ -17,7 +17,6 @@ export const WALL_THICKNESS = 0.44;
 export const FLOOR_THICKNESS = 0.26;
 export const DOOR_HEIGHT = WALL_TILE;
 export const DOOR_LEAF = 0.98; // each of the two door leaves
-export const TORCH_ROOM_CHANCE = 0.45;
 export const TORCH_HEIGHT = 2; // metres up the wall to the torch's bracket
 export const WARM_LAYER = 31; // the camera layer used to draw one model at a time while warming up
 export const WARM_BUDGET_MS = 3; // time per frame spent warming up models in the background
@@ -41,7 +40,6 @@ export const HEAL_COOLDOWN = 4;
 export const CASTING_WINDOW = 1; // damage taken this long before a spell goes off spoils it
 export const BOLT_FLIGHT = 0.28;
 export const ACHIEVEMENT_SECONDS = 4.5; // how long each announcement stays up (real time)
-export const SECOND_SAFE_ROOM_CHANCE = 0.5; // besides the merchant's room, which is always safe
 export const SEE_THROUGH_OPACITY = 0.2; // walls between the camera and the hero fade to this
 // Venom lingers: 1 damage every POISON_TICK seconds for POISON_SECONDS (armor doesn't help).
 export const POISON_SECONDS = 10;

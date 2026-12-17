@@ -8,7 +8,7 @@ import { createFlameJet, createExplosion } from './effects.js';
 import { itemBonus, useRevive } from './loot.js';
 import { randomPotionType } from './potions.js';
 import {
-    monsterType, spawnMonsters, scaleMonsterType, monsterDecision, canSee, canReach, rollLoot,
+    monsterType, scaleMonsterType, monsterDecision, canSee, canReach, rollLoot,
 } from './combat.js';
 import {
     SKILLS, weaponOf, weaponBonus, weaponSkillLevel, brawnDamageBonus, dodgeScore, swingCooldown,
@@ -24,11 +24,10 @@ import {
 export const fightingMethods = {
     // ---- Monsters and combat (real time) ----
 
-    // New monsters for the level, or the saved survivors ({ type, i, j, hp, awake }) when loading.
-    createMonsters(saved = null) {
-        const list = saved
-            ? saved.map((m, id) => ({ ...m, id, type: scaleMonsterType(monsterType(m.type), this.depth) }))
-            : spawnMonsters(this.dungeon, this.plan, this.cell, this.depth).filter((m) => !this.isSafe(m.i, m.j));
+    // A new floor's monsters (floor-plan.js), or the saved survivors when loading: saves keep
+    // only the type's key ({ type: 'goblin', i, j, hp, awake }).
+    createMonsters(planned) {
+        const list = planned.map((m, id) => (typeof m.type === 'string' ? { ...m, id, type: scaleMonsterType(monsterType(m.type), this.depth) } : m));
         this.monsters = list.map((m) => {
             const model = createMonsterModel(m.type.key, m.type.stepSeconds);
             model.group.position.copy(this.cellToWorld(m.i, m.j));
@@ -259,7 +258,7 @@ export const fightingMethods = {
             this.achieve('died');
             this.showBanner(
                 'You have fallen',
-                `${hero.name} reached depth ${this.depth} · ${this.totalKills} kills · ${formatMoney(hero.money)} · ${this.touch ? 'Tap here' : 'Press R'} to roll a new character`
+                `${hero.name} reached depth ${this.depth} · ${this.totalKills} kills · ${formatMoney(hero.money)} · seed ${this.runSeed} · ${this.touch ? 'Tap here' : 'Press R'} to roll a new character`
             );
         } else {
             // Massive damage: more than half the remaining health needs a willpower check.

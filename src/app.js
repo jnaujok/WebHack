@@ -11,6 +11,7 @@ import { offerIndex } from './shop.js';
 import { hotbarSlotForKey, clearHotbar } from './inventory.js';
 import { PIECES } from './decor.js';
 import { createAudio } from './audio.js';
+import { newSeed, seedFromSearch } from './random.js';
 import { KIT, TORCH_LIGHTS, AMBIENT_DARK, STEP_SECONDS, DIRECTIONS, isFinitePoint } from './shared.js';
 import { heroSheetMethods } from './hero-sheet.js';
 import { levelMethods } from './level-builder.js';
@@ -75,6 +76,9 @@ class FloorMap {
         this.lastFrame = performance.now();
         this.time = 0; // game clock in seconds (stops while the shop is open)
         this.messages = [];
+
+        // Every floor of this run follows from its seed: ?seed=... replays a dungeon, ?daily is today's.
+        this.runSeed = seedFromSearch(location.search) ?? newSeed();
 
         this.init(container);
         this.createHero();

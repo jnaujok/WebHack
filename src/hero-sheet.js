@@ -170,6 +170,7 @@ export const heroSheetMethods = {
         if (skillLevel(this.hero, 'divineHealing')) tips.push('H heals');
         if (tips.length) this.log(`${tips.join(', ')}. Spells and prayers tire you; rest to recover.`);
         this.log('Press C for your character sheet, M to mute.');
+        this.log(`Dungeon seed: ${this.runSeed}. Add ?seed=${encodeURIComponent(this.runSeed)} to the address to play this dungeon again.`);
         this.achieve('welcome');
         this.updateHud();
     },

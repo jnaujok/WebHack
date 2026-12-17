@@ -2,9 +2,8 @@
 // These are FloorMap methods (app.js adds them to the class), so `this` is the game.
 import { itemBonus } from './loot.js';
 import {
-    POTIONS, potionCount, addPotion, removePotion, drinkPermanent, randomPotionType,
+    POTIONS, potionCount, addPotion, removePotion, drinkPermanent,
 } from './potions.js';
-import { placePotions } from './combat.js';
 import { FATIGUE, armorRank, rollDamage, rollHeal, formatMoney } from './character.js';
 import { createPotionModel, createGoldModel } from './items.js';
 import { hotbarKeyOf, autoSlot } from './inventory.js';
@@ -12,10 +11,6 @@ import { POISON_SECONDS, POISON_TICK } from './shared.js';
 
 export const pickupMethods = {
     // ---- Items: health potions and gold ----
-
-    createItems() {
-        for (const { i, j } of placePotions(this.dungeon, this.plan, this.cell)) this.addItem('potion', i, j, 1, randomPotionType(this.depth));
-    },
 
     addItem(kind, i, j, amount = 1, potionType = 'healing') {
         const model = kind === 'gold' ? createGoldModel(amount) : createPotionModel(potionType);

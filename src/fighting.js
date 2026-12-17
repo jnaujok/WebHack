@@ -2,14 +2,15 @@
 // powers, wounds, deaths and loot.
 // These are FloorMap methods (app.js adds them to the class), so `this` is the game.
 import * as THREE from 'three';
-import { canMove, ROOM } from './dungeon.js';
+import { ROOM } from './dungeon.js';
 import { createMonsterModel } from './monsters.js';
 import { createFlameJet, createExplosion } from './effects.js';
 import { itemBonus, useRevive } from './loot.js';
 import { randomPotionType } from './potions.js';
 import {
-    monsterType, spawnMonsters, scaleMonsterType, monsterDecision, canSee, canReach, rollLoot,
+    monsterType, scaleMonsterType, canReach, rollLoot,
 } from './combat.js';
+import { runMonsters, revealMonster, canBreatheAt } from './monster-ai.js';
 import {
     SKILLS, weaponOf, weaponBonus, weaponSkillLevel, brawnDamageBonus, dodgeScore, swingCooldown,
     rollToHit, rollDamage, shockCheck, formatMoney, skillLevel, markUse, divineBonus, isUnholy,
@@ -18,17 +19,16 @@ import {
 import { rollRemains } from './inventory.js';
 import {
     MONSTER_SIGHT, SWORD_IMPACT_SECONDS, STUN_SECONDS, REGEN_DELAY, REGEN_SECONDS, DEATH_SOUNDS,
-    HIT_SOUNDS, NEIGHBOURS, signed, cellKey,
+    HIT_SOUNDS, signed, cellKey,
 } from './shared.js';
 
 export const fightingMethods = {
     // ---- Monsters and combat (real time) ----
 
-    // New monsters for the level, or the saved survivors ({ type, i, j, hp, awake }) when loading.
-    createMonsters(saved = null) {
-        const list = saved
-            ? saved.map((m, id) => ({ ...m, id, type: scaleMonsterType(monsterType(m.type), this.depth) }))
-            : spawnMonsters(this.dungeon, this.plan, this.cell, this.depth).filter((m) => !this.isSafe(m.i, m.j));
+    // A new floor's monsters (floor-plan.js), or the saved survivors when loading: saves keep
+    // only the type's key ({ type: 'goblin', i, j, hp, awake }).
+    createMonsters(planned) {
+        const list = planned.map((m, id) => (typeof m.type === 'string' ? { ...m, id, type: scaleMonsterType(monsterType(m.type), this.depth) } : m));
         this.monsters = list.map((m) => {
             const model = createMonsterModel(m.type.key, m.type.stepSeconds);
             model.group.position.copy(this.cellToWorld(m.i, m.j));
@@ -165,18 +165,17 @@ export const fightingMethods = {
         }
     },
 
+    // A gas spore has begun to swell (monster-ai.js): it bursts on its own after its wind-up.
+    monsterSwell(monster) {
+        const { type } = monster;
+        this.log(`The ${type.name} swells alarmingly!`, 'bad');
+        monster.model.attack(type.windup);
+        this.schedule(type.windup, () => !monster.dead && this.damageMonster(monster, monster.hp, `The ${type.name} bursts.`, 'self'));
+    },
+
+    // A monster has begun a blow at the hero (monster-ai.js set its timers); it lands after the wind-up.
     monsterAttack(monster) {
         const { type } = monster;
-        if (type.explodes) {
-            // A gas spore swells, then bursts on its own.
-            monster.busyUntil = this.time + 10;
-            this.log(`The ${type.name} swells alarmingly!`, 'bad');
-            monster.model.attack(type.windup);
-            this.schedule(type.windup, () => !monster.dead && this.damageMonster(monster, monster.hp, `The ${type.name} bursts.`, 'self'));
-            return;
-        }
-        monster.attackReadyAt = this.time + type.attackCooldown;
-        monster.busyUntil = this.time + type.windup + 0.25;
         monster.model.attack(type.windup);
         if (type.name === 'troll') this.audio.play('windup');
 
@@ -259,7 +258,7 @@ export const fightingMethods = {
             this.achieve('died');
             this.showBanner(
                 'You have fallen',
-                `${hero.name} reached depth ${this.depth} · ${this.totalKills} kills · ${formatMoney(hero.money)} · ${this.touch ? 'Tap here' : 'Press R'} to roll a new character`
+                `${hero.name} reached depth ${this.depth} · ${this.totalKills} kills · ${formatMoney(hero.money)} · seed ${this.runSeed} · ${this.touch ? 'Tap here' : 'Press R'} to roll a new character`
             );
         } else {
             // Massive damage: more than half the remaining health needs a willpower check.
@@ -278,12 +277,15 @@ export const fightingMethods = {
         this.updateHud();
     },
 
+    // Monsters think in monster-ai.js (the same code will run them on the multiplayer server);
+    // here their decisions are drawn and heard, and their blows and breath are settled.
     updateMonsters(dt) {
-        const isBlocked = (i, j) =>
-            (i === this.cell.i && j === this.cell.j) || this.isMerchant(i, j) || !!this.monsterAt(i, j) || this.isSafe(i, j);
-        const heroSafe = this.isSafe(this.cell.i, this.cell.j);
-        let hunting = 0;
+        const sight = Math.max(1, MONSTER_SIGHT - itemBonus(this.hero, 'stealth'));
+        const heroes = [{ i: this.cell.i, j: this.cell.j, dead: this.dead, sight }];
+        const floor = { dungeon: this.dungeon, monsters: this.monsters, isSafe: (i, j) => this.isSafe(i, j), isMerchant: (i, j) => this.isMerchant(i, j) };
+        runMonsters(floor, heroes, this.time, dt, (event) => this.showMonsterEvent(event));
 
+        let hunting = 0;
         for (const m of this.monsters) {
             if (m.dead) {
                 m.model.group.visible = this.isVisible(m.i, m.j);
@@ -291,47 +293,10 @@ export const fightingMethods = {
                 if (m.model.isGone() && m.model.group.parent) this.levelGroup.remove(m.model.group);
                 continue;
             }
-
-            if (m.type.regen && m.hp < m.type.maxHp) m.hp = Math.min(m.type.maxHp, m.hp + m.type.regen * dt);
             if (m.move) {
                 m.move.t = Math.min(m.move.t + dt / m.type.stepSeconds, 1);
                 m.model.group.position.lerpVectors(m.move.from, m.move.to, m.move.t);
                 if (m.move.t === 1) m.move = null;
-            }
-
-            if (!this.dead && this.time >= m.busyUntil && this.time < (m.fleeUntil ?? 0)) {
-                this.fleeStep(m, isBlocked); // turned by prayer: run from the hero
-            } else if (!this.dead && this.time >= m.busyUntil && m.type.disguise && !m.revealed) {
-                // A mimic lies still as a "treasure chest" until the hero comes next to it.
-                if (Math.max(Math.abs(m.i - this.cell.i), Math.abs(m.j - this.cell.j)) <= 1) this.revealMimic(m);
-                else m.busyUntil = this.time + 0.3;
-            } else if (!this.dead && this.time >= m.busyUntil && m.type.inert) {
-                m.busyUntil = this.time + 1; // molds and blobs just sit there
-            } else if (!this.dead && this.time >= m.busyUntil && m.awake && !heroSafe && this.canBreathe(m)) {
-                this.monsterBreath(m);
-            } else if (!this.dead && this.time >= m.busyUntil) {
-                const wasAwake = m.awake;
-                const sight = Math.max(1, MONSTER_SIGHT - itemBonus(this.hero, 'stealth'));
-                const action = heroSafe ? { kind: 'wait' } : monsterDecision(this.dungeon, m, this.cell, isBlocked, sight);
-                if (!wasAwake && m.awake && m.type.name === 'troll') this.audio.play('trollRoar');
-                if (!wasAwake && m.awake && m.type.name === 'imp') this.audio.play('impCackle');
-                if (action.kind === 'attack' && m.type.noAttack) {
-                    m.busyUntil = this.time + 0.5; // a floating eye just stares
-                } else if (action.kind === 'attack') {
-                    m.facing = Math.atan2(this.cell.i - m.i, this.cell.j - m.j);
-                    if (this.time >= m.attackReadyAt) this.monsterAttack(m);
-                    else m.busyUntil = this.time + 0.1;
-                } else if (action.kind === 'move') {
-                    const { di, dj } = action;
-                    m.move = { from: m.model.group.position.clone(), to: this.cellToWorld(m.i + di, m.j + dj), t: 0 };
-                    m.i += di;
-                    m.j += dj;
-                    m.facing = Math.atan2(di, dj);
-                    m.busyUntil = this.time + m.type.stepSeconds;
-                    this.checkTrap(m);
-                } else {
-                    m.busyUntil = this.time + 0.25;
-                }
             }
             if (m.awake && Math.abs(m.i - this.cell.i) + Math.abs(m.j - this.cell.j) < 12) hunting++;
 
@@ -343,6 +308,26 @@ export const fightingMethods = {
         }
         // War drums fade in while monsters are hunting you.
         if (!this.dead) this.audio.setIntensity(hunting / 2);
+    },
+
+    // Draws, plays and settles one thing a monster decided to do (see monster-ai.js for the list).
+    showMonsterEvent({ type, monster: m }) {
+        if (type === 'step') {
+            // The AI has already moved it; the model slides from where it stands to the new square.
+            m.move = { from: m.model.group.position.clone(), to: this.cellToWorld(m.i, m.j), t: 0 };
+            this.checkTrap(m);
+        } else if (type === 'woke') {
+            if (m.type.name === 'troll') this.audio.play('trollRoar');
+            if (m.type.name === 'imp') this.audio.play('impCackle');
+        } else if (type === 'attack') {
+            this.monsterAttack(m);
+        } else if (type === 'swell') {
+            this.monsterSwell(m);
+        } else if (type === 'breath') {
+            this.monsterBreath(m);
+        } else if (type === 'reveal') {
+            this.showReveal(m);
+        }
     },
 
     regenerate(dt) {
@@ -364,28 +349,6 @@ export const fightingMethods = {
             markUse(hero, 'firstAid'); // binding wounds is a use of First Aid
             this.updateHud();
         }
-    },
-
-    // A turned monster steps to whichever neighbouring square is farthest from the hero.
-    fleeStep(monster, isBlocked) {
-        let best = null;
-        for (const [di, dj] of NEIGHBOURS) {
-            const i = monster.i + di;
-            const j = monster.j + dj;
-            if (!canMove(this.dungeon, monster.i, monster.j, di, dj) || isBlocked(i, j)) continue;
-            const distance = Math.abs(i - this.cell.i) + Math.abs(j - this.cell.j);
-            if (!best || distance > best.distance) best = { di, dj, distance };
-        }
-        if (!best || best.distance <= Math.abs(monster.i - this.cell.i) + Math.abs(monster.j - this.cell.j)) {
-            monster.busyUntil = this.time + 0.3; // cornered: cower
-            return;
-        }
-        monster.move = { from: monster.model.group.position.clone(), to: this.cellToWorld(monster.i + best.di, monster.j + best.dj), t: 0 };
-        monster.i += best.di;
-        monster.j += best.dj;
-        monster.facing = Math.atan2(best.di, best.dj);
-        monster.busyUntil = this.time + monster.type.stepSeconds;
-        this.checkTrap(monster);
     },
 
     // Shared by sword, caltrops and traps: wound a monster, and handle its death and loot.
@@ -425,31 +388,19 @@ export const fightingMethods = {
     },
 
     revealMimic(m) {
-        if (m.revealed) return;
-        m.revealed = true;
-        m.awake = true;
-        m.busyUntil = this.time + 0.4;
+        if (revealMonster(m, this.time)) this.showReveal(m);
+    },
+
+    showReveal(m) {
         m.model.setRevealed?.(true);
         this.audio.play('trollRoar');
         this.log(`The treasure chest grows teeth! It's a ${m.type.name}!`, 'bad');
         this.achieve('mimic');
     },
 
-    // Breath (and the lich's frost bolt) reaches down a straight row or column with a clear line.
-    canBreathe(m) {
-        const { breath } = m.type;
-        if (!breath || this.time < (m.breathReadyAt ?? 0)) return false;
-        const adjacent = Math.abs(m.i - this.cell.i) + Math.abs(m.j - this.cell.j) === 1;
-        const lined = m.i === this.cell.i || m.j === this.cell.j;
-        return !adjacent && lined && canSee(this.dungeon, m, this.cell, breath.range);
-    },
-
     monsterBreath(m) {
         const { type } = m;
         const { breath } = type;
-        m.breathReadyAt = this.time + breath.cooldown;
-        m.busyUntil = this.time + type.windup + 0.6;
-        m.facing = Math.atan2(this.cell.i - m.i, this.cell.j - m.j);
         m.model.attack(type.windup);
         const what = breath.spell ? 'begins a chilling incantation' : 'draws a deep breath';
         this.log(`The ${type.name} ${what}... get out of line!`, 'bad');
@@ -459,7 +410,7 @@ export const fightingMethods = {
             const to = this.player.position.clone().add(new THREE.Vector3(0, 1, 0));
             this.addEffect(createFlameJet(from, to, 0.6, { cold: breath.element === 'cold' }));
             this.audio.play('flame');
-            if (!this.canBreathe({ ...m, breathReadyAt: 0 })) return this.log(`You dodge out of the ${breath.element === 'fire' ? 'flames' : 'frost'}!`, 'good');
+            if (!canBreatheAt(this.dungeon, m, this.cell, this.time, true)) return this.log(`You dodge out of the ${breath.element === 'fire' ? 'flames' : 'frost'}!`, 'good');
             const damage = rollDamage({ count: breath.count, sides: breath.sides }, 0);
             // Elemental Control - Fire protects its mage against fire (the book's protection table).
             const fire = skillLevel(this.hero, 'fireControl');

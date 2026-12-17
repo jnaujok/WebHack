@@ -3,6 +3,7 @@
 import { lightRadius } from './character.js';
 import { SLOTS, readSave, writeSave, describeSave } from './save.js';
 import { SQUARE_SIZE } from './shared.js';
+import { newSeed } from './random.js';
 
 export const saveMethods = {
     // ---- Saving and loading ----
@@ -11,6 +12,7 @@ export const saveMethods = {
         const removedDoors = [...this.doorPanels].filter(([, leaves]) => leaves[0].removed).map(([key]) => key);
         return {
             depth: this.depth,
+            seed: this.runSeed,
             hero: structuredClone(this.hero),
             totalKills: this.totalKills,
             level: {
@@ -41,6 +43,7 @@ export const saveMethods = {
         this.lastHitAt = -Infinity;
         this.warrior.revive();
         this.warrior.setTorchRadius(lightRadius(this.hero) * SQUARE_SIZE);
+        this.runSeed = data.seed ?? newSeed(); // saves from before seeds get one for the floors still to come
         this.startLevel(data.depth, data.level);
         this.lastFrame = performance.now();
     },

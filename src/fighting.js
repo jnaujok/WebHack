@@ -27,23 +27,27 @@ export const fightingMethods = {
     // A new floor's monsters (floor-plan.js), or the saved survivors when loading: saves keep
     // only the type's key ({ type: 'goblin', i, j, hp, awake }).
     createMonsters(planned) {
-        const list = planned.map((m, id) => (typeof m.type === 'string' ? { ...m, id, type: scaleMonsterType(monsterType(m.type), this.depth) } : m));
-        this.monsters = list.map((m) => {
-            const model = createMonsterModel(m.type.key, m.type.stepSeconds);
-            model.group.position.copy(this.cellToWorld(m.i, m.j));
-            model.group.rotation.y = Math.random() * Math.PI * 2;
-            model.group.visible = false;
-            this.levelGroup.add(model.group);
-            return {
-                ...m,
-                model,
-                facing: model.group.rotation.y,
-                move: null,
-                busyUntil: this.time + Math.random(), // stagger first decisions
-                attackReadyAt: 0,
-                dead: false,
-            };
-        });
+        this.monsters = planned.map((m, n) => this.spawnMonster(m, n));
+    },
+
+    // One monster with its model. Saved ones (and the server's) name their type by its key; their
+    // id is the one floor-plan.js gave them, which the shared dungeon's server uses too.
+    spawnMonster(planned, n) {
+        const m = typeof planned.type === 'string' ? { ...planned, id: planned.id ?? n, type: scaleMonsterType(monsterType(planned.type), this.depth) } : planned;
+        const model = createMonsterModel(m.type.key, m.type.stepSeconds);
+        model.group.position.copy(this.cellToWorld(m.i, m.j));
+        model.group.rotation.y = Math.random() * Math.PI * 2;
+        model.group.visible = false;
+        this.levelGroup.add(model.group);
+        return {
+            ...m,
+            model,
+            facing: model.group.rotation.y,
+            move: null,
+            busyUntil: this.time + Math.random(), // stagger first decisions
+            attackReadyAt: 0,
+            dead: false,
+        };
     },
 
     monsterAt(i, j) {
@@ -60,6 +64,7 @@ export const fightingMethods = {
         this.attackReadyAt = this.time + swingCooldown(hero);
         this.warrior.attack();
         this.audio.play('swing');
+        if (this.net) return this.sendAttack(); // the shared dungeon's server rolls the blow
 
         // The blow lands a moment later, on whatever is in the faced square at that point.
         this.schedule(SWORD_IMPACT_SECONDS, () => {
@@ -125,6 +130,7 @@ export const fightingMethods = {
         const { explodes, name } = spore.type;
         this.audio.play('explosion');
         this.addEffect(createExplosion(spore.model.group.position.clone().add(new THREE.Vector3(0, 1, 0))));
+        if (this.net) return; // in the shared dungeon the server settles the blast
         this.pulse(this.dom.damageFlash);
         const near = (a) => Math.max(Math.abs(a.i - spore.i), Math.abs(a.j - spore.j)) <= 1;
         if (!this.dead && near(this.cell)) {
@@ -180,18 +186,23 @@ export const fightingMethods = {
                 return;
             }
             this.damagePlayer(blow.damage, type, monster);
-            if (this.dead) return;
-            if (type.poison) this.poisonHero(type);
-            if (type.paralyze && !this.dead) this.paralyze(type.paralyze, `The ${type.name}'s claws numb you. You can't move!`);
-            if (type.drain && !this.dead) this.drainSkill(type);
-            if (type.steals && !this.dead) this.stealCoin(monster);
-            if (type.hold && !this.dead && !hold(this.me, type.hold, this.time)) {
-                this.log(`The ${type.name} grabs for you, but you slip free.`, 'good');
-            } else if (type.hold && !this.dead) {
-                this.log(`The ${type.name} crushes you in a hug! You can't break free yet.`, 'bad');
-                this.achieve('bearHug');
-            }
+            if (!this.dead) this.blowEffects(monster);
         });
+    },
+
+    // What a monster's blow does besides the wound: venom, numbing claws, draining, theft, a hug.
+    blowEffects(monster) {
+        const { type } = monster;
+        if (type.poison) this.poisonHero(type);
+        if (type.paralyze && !this.dead) this.paralyze(type.paralyze, `The ${type.name}'s claws numb you. You can't move!`);
+        if (type.drain && !this.dead) this.drainSkill(type);
+        if (type.steals && !this.dead && !this.net) this.stealCoin(monster); // not yet in the shared dungeon
+        if (type.hold && !this.dead && !hold(this.me, type.hold, this.time)) {
+            this.log(`The ${type.name} grabs for you, but you slip free.`, 'good');
+        } else if (type.hold && !this.dead) {
+            this.log(`The ${type.name} crushes you in a hug! You can't break free yet.`, 'bad');
+            this.achieve('bearHug');
+        }
     },
 
     damagePlayer(damage, type, attacker = null) {
@@ -204,7 +215,7 @@ export const fightingMethods = {
             const saved = useRevive(hero);
             if (saved) {
                 hero.health = Math.ceil(hero.maxHealth / 2);
-                this.log(`The ${type.name} should have killed you, but your ${saved} crumbles to dust instead.`, 'good');
+                this.log(`${type.proper ? type.name : `The ${type.name}`} should have killed you, but your ${saved} crumbles to dust instead.`, 'good');
                 this.achieve('revived');
             }
         }
@@ -218,7 +229,7 @@ export const fightingMethods = {
         this.pulse(this.dom.damageFlash);
         const absorbed = damage.absorbed ? ` (armor stops ${damage.absorbed})` : '';
         const acid = type.acid ? ' Acid eats through your armor!' : '';
-        this.log(`The ${type.name} hits you for ${damage.afterArmor}${absorbed}.${acid}`, 'bad');
+        this.log(`${type.proper ? type.name : `The ${type.name}`} hits you for ${damage.afterArmor}${absorbed}.${acid}`, 'bad');
         if (hero.health === 0) {
             this.dead = true;
             this.move = null;
@@ -248,14 +259,21 @@ export const fightingMethods = {
         this.updateHud();
     },
 
-    // Monsters think in monster-ai.js (the same code will run them on the multiplayer server);
+    // Monsters think in monster-ai.js (here, or on the shared dungeon's server);
     // here their decisions are drawn and heard, and their blows and breath are settled.
     updateMonsters(dt) {
+        if (!this.net) this.thinkForMonsters(dt); // in the shared dungeon the server does their thinking
+        this.animateMonsters(dt);
+    },
+
+    thinkForMonsters(dt) {
         const sight = Math.max(1, MONSTER_SIGHT - itemBonus(this.hero, 'stealth'));
         const heroes = [{ i: this.cell.i, j: this.cell.j, dead: this.dead, sight }];
         const floor = { dungeon: this.dungeon, monsters: this.monsters, isSafe: (i, j) => this.isSafe(i, j), isMerchant: (i, j) => this.isMerchant(i, j) };
         runMonsters(floor, heroes, this.time, dt, (event) => this.showMonsterEvent(event));
+    },
 
+    animateMonsters(dt) {
         let hunting = 0;
         for (const m of this.monsters) {
             if (m.dead) {
@@ -324,6 +342,7 @@ export const fightingMethods = {
 
     // Shared by sword, caltrops and traps: wound a monster, and handle its death and loot.
     damageMonster(target, amount, message, source = 'weapon') {
+        if (this.net) return this.sendDamage(target, amount, message, source); // the server decides the kill
         const { type } = target;
         target.awake = true;
         if (amount <= 0) return this.log(message);
@@ -332,6 +351,12 @@ export const fightingMethods = {
         target.hp -= amount;
         target.model.hurt(Math.max(target.hp, 0) / type.maxHp);
         if (target.hp > 0) return this.log(message);
+        this.killMonster(target, message, source, amount >= hpBefore * 2);
+    },
+
+    // A monster dies by the hero's hand: its body, its loot, the tally and the achievements.
+    killMonster(target, message, source, overkill) {
+        const { type } = target;
         target.dead = true;
         target.model.die();
         this.audio.play((DEATH_SOUNDS[type.key] ?? 'goblinDie'));
@@ -347,8 +372,8 @@ export const fightingMethods = {
         if (target.stolen) this.log(`The ${type.name}'s body still has the ${formatMoney(target.stolen)} it stole from you. Search it (E)!`, 'gold');
         this.levelKills++;
         this.totalKills++;
-        this.log(`${message} The ${type.name} dies!`, 'good');
-        this.killAchievements(target, source, amount >= hpBefore * 2);
+        this.log(`${message} The ${type.name} dies!`.trim(), 'good');
+        this.killAchievements(target, source, overkill);
         if (type.explodes) this.explode(target);
         if (this.monsters.every((m) => m.dead)) {
             this.log(`Depth ${this.depth} cleared! Take the stairs down.`, 'good');

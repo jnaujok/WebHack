@@ -11,7 +11,8 @@ import { offerIndex } from './shop.js';
 import { hotbarSlotForKey, clearHotbar } from './inventory.js';
 import { PIECES } from './decor.js';
 import { createAudio } from './audio.js';
-import { newSeed, seedFromSearch } from './random.js';
+import { newSeed, seedFromSearch, dailySeed } from './random.js';
+import { wantsOnline } from './net.js';
 import { createHeroState, HERO_STATE_FIELDS } from './hero-state.js';
 import { KIT, TORCH_LIGHTS, AMBIENT_DARK, STEP_SECONDS, DIRECTIONS, isFinitePoint } from './shared.js';
 import { heroSheetMethods } from './hero-sheet.js';
@@ -25,6 +26,7 @@ import { saveMethods } from './save-menu.js';
 import { pickupMethods } from './pickups.js';
 import { inventoryMethods } from './inventory-ui.js';
 import { hudMethods } from './hud.js';
+import { onlineMethods } from './online.js';
 import { setupTouchControls, wantsTouchControls } from './touch-controls.js';
 import { canGoFullscreen, enterFullscreen, isFullscreen, isInstalledApp, wantsFullscreenOnEnter } from './fullscreen.js';
 
@@ -81,7 +83,9 @@ class FloorMap {
         this.messages = [];
 
         // Every floor of this run follows from its seed: ?seed=... replays a dungeon, ?daily is today's.
-        this.runSeed = seedFromSearch(location.search) ?? newSeed();
+        // ?online plays in the shared dungeon: today's unless a seed is given, so everyone meets.
+        this.runSeed = seedFromSearch(location.search) ?? (wantsOnline(location.search) ? dailySeed() : newSeed());
+        if (wantsOnline(location.search)) this.goOnline();
 
         this.init(container);
         this.createHero();
@@ -321,8 +325,11 @@ class FloorMap {
         const dt = Math.min((now - this.lastFrame) / 1000, 0.1);
         this.lastFrame = now;
 
-        // The world stands still while trading or moving between levels.
-        if (!this.shopOpen && !this.transitioning && !this.creating && !this.sheetOpen && !this.menuOpen && !this.boxesOpen && !this.inventoryOpen) {
+        // The world stands still while trading or moving between levels. Not in the shared dungeon:
+        // nobody can pause it for everyone, so only the stairs and making a character stop the clock.
+        const paused = this.transitioning || this.creating
+            || (!this.net && (this.shopOpen || this.sheetOpen || this.menuOpen || this.boxesOpen || this.inventoryOpen));
+        if (!paused) {
             this.time += dt;
             const due = this.events.filter((e) => e.at <= this.time);
             this.events = this.events.filter((e) => e.at > this.time);
@@ -345,6 +352,7 @@ class FloorMap {
             this.updateItems(dt);
             this.regenerate(dt);
         }
+        this.updateOnline(dt);
 
         // Turn towards the walking direction along the shortest way round.
         const turn = Math.atan2(Math.sin(this.facing - this.player.rotation.y), Math.cos(this.facing - this.player.rotation.y));
@@ -370,7 +378,7 @@ class FloorMap {
 
 // The rest of FloorMap's methods live in modules of their own, one per part of the game. They are
 // added to the class here, as ordinary (non-enumerable) methods, before the game starts.
-for (const methods of [heroSheetMethods, levelMethods, placeMethods, movementMethods, fightingMethods, abilityMethods, rewardMethods, saveMethods, pickupMethods, inventoryMethods, hudMethods]) {
+for (const methods of [heroSheetMethods, levelMethods, placeMethods, movementMethods, fightingMethods, abilityMethods, rewardMethods, saveMethods, pickupMethods, inventoryMethods, hudMethods, onlineMethods]) {
     for (const [name, descriptor] of Object.entries(Object.getOwnPropertyDescriptors(methods))) {
         if (Object.hasOwn(FloorMap.prototype, name)) throw new Error(`FloorMap.${name} is defined twice`);
         Object.defineProperty(FloorMap.prototype, name, { ...descriptor, enumerable: false });

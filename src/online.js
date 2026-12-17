@@ -1,0 +1,355 @@
+// The shared dungeon in the browser (?online): the server runs the monsters and settles blows, this
+// browser draws them, moves its own hero and reports its steps. Other players appear as heroes of
+// their own. Single player never calls any of this.
+// These are FloorMap methods (app.js adds them to the class), so `this` is the game.
+import * as THREE from 'three';
+import { createWarrior } from './player.js';
+import { createFlameJet } from './effects.js';
+import { Connection, playUrl } from './net.js';
+import { STEP_SECONDS, HIT_SOUNDS, DEATH_SOUNDS, signed } from './shared.js';
+
+const SHEET_CHECK_SECONDS = 1; // how often the character sheet is compared with the last one sent
+
+export const onlineMethods = {
+    // ---- The connection ----
+
+    goOnline() {
+        this.net = new Connection(playUrl(location), {
+            onMessage: (message) => this.onServerMessage(message),
+            onOpen: () => {
+                this.log('Connected to the shared dungeon.', 'good');
+                if (this.creating === false) this.joinFloor(); // not while still making a character
+            },
+            onClose: () => {
+                if (this.netReady) this.log('Lost the shared dungeon. Reconnecting...', 'bad');
+                this.netReady = false;
+            },
+        });
+        this.others = new Map(); // player id -> { id, name, warrior, cell, move, facing, dead }
+        this.netReady = false; // true once the server has welcomed us to the current floor
+    },
+
+    // Called when the adventure starts and on every new floor. The server builds the same floor
+    // from the seed and depth, then tells us where its monsters are now.
+    joinFloor() {
+        if (!this.net) return;
+        this.netReady = false;
+        this.clearOthers();
+        this.lastSentHealth = this.hero.health;
+        this.lastSentSheet = JSON.stringify(this.hero);
+        this.net.sendNow({ t: 'join', seed: this.runSeed, depth: this.depth, name: this.hero.name, hero: this.hero });
+    },
+
+    // Every frame: other heroes walk, and changes to our own hero go to the server.
+    updateOnline(dt) {
+        if (!this.net) return;
+        for (const other of this.others.values()) {
+            if (other.move) {
+                other.move.t = Math.min(other.move.t + dt / STEP_SECONDS, 1);
+                other.warrior.group.position.lerpVectors(other.move.from, other.move.to, other.move.t);
+                if (other.move.t === 1) other.move = null;
+            }
+            const group = other.warrior.group;
+            const turn = Math.atan2(Math.sin(other.facing - group.rotation.y), Math.cos(other.facing - group.rotation.y));
+            group.rotation.y += turn * Math.min(1, dt * 14);
+            group.visible = this.heroSees(other.cell);
+            other.warrior.update(dt, other.move !== null);
+        }
+        if (!this.netReady || this.dead) return;
+        if (this.hero.health !== this.lastSentHealth) {
+            this.lastSentHealth = this.hero.health;
+            this.net.sendNow({ t: 'health', health: this.hero.health });
+        }
+        this.sheetTimer = (this.sheetTimer ?? 0) + dt;
+        if (this.sheetTimer >= SHEET_CHECK_SECONDS) {
+            this.sheetTimer = 0;
+            const sheet = JSON.stringify(this.hero);
+            if (sheet !== this.lastSentSheet) {
+                this.lastSentSheet = sheet;
+                this.net.sendNow({ t: 'sheet', hero: this.hero });
+            }
+        }
+    },
+
+    onServerMessage(message) {
+        if (message.t === 'welcome') return this.onWelcome(message);
+        if (message.t === 'error') return console.warn('Shared dungeon:', message.error);
+        if (!this.netReady || message.t === 'pong') return; // still on the stairs, or an old floor's news
+        const handler = SERVER_MESSAGES[message.t];
+        if (handler) handler.call(this, message);
+    },
+
+    onWelcome({ id, depth, seed, players, monsters }) {
+        if (depth !== this.depth || seed !== this.runSeed) return; // an answer for a floor we've left
+        this.netId = id;
+        this.netReady = true;
+        // The floor may have been going for a while: take the server's monsters as they are now.
+        for (const state of monsters) {
+            let m = this.monsterById(state.id);
+            if (!m && state.dead) continue;
+            if (!m) {
+                // Alive on the server but not here: this floor came from a save made before it died.
+                m = this.spawnMonster({ ...state, revealed: false }, this.monsters.length);
+                this.monsters.push(m);
+            }
+            if (state.dead) {
+                if (!m.dead) {
+                    m.dead = true;
+                    this.levelGroup.remove(m.model.group);
+                }
+                continue;
+            }
+            Object.assign(m, { i: state.i, j: state.j, hp: state.hp, awake: state.awake, move: null });
+            m.model.group.position.copy(this.cellToWorld(m.i, m.j));
+            if (m.hp < m.type.maxHp) m.model.hurt(m.hp / m.type.maxHp);
+        }
+        for (const player of players) if (player.id !== id) this.addOther(player);
+        const count = this.others.size;
+        this.log(count ? `${count} other crawler${count > 1 ? 's are' : ' is'} on this floor. They can fight you outside the safe rooms.` : 'You have this floor to yourself, for now.');
+        this.updateHud();
+    },
+
+    monsterById(id) {
+        return this.monsters.find((m) => m.id === id);
+    },
+
+    // ---- Other players ----
+
+    addOther({ id, name, i, j, dead, calling, weapon }) {
+        if (this.others.has(id)) return;
+        const warrior = createWarrior({ torchRadius: 1, calling, weapon });
+        // Only our own torch casts light: more lights would recompile every shader in the scene.
+        const lights = [];
+        warrior.group.traverse((object) => object.isLight && lights.push(object));
+        for (const light of lights) light.removeFromParent();
+        warrior.group.position.copy(this.cellToWorld(i, j));
+        this.scene.add(warrior.group);
+        if (dead) warrior.die();
+        this.others.set(id, { id, name, warrior, cell: { i, j }, move: null, facing: 0, dead });
+    },
+
+    removeOther(id) {
+        const other = this.others.get(id);
+        if (!other) return;
+        this.scene.remove(other.warrior.group);
+        this.others.delete(id);
+    },
+
+    clearOthers() {
+        for (const id of [...(this.others?.keys() ?? [])]) this.removeOther(id);
+    },
+
+    // ---- Our own actions, sent to the server ----
+
+    // The swing is drawn and heard here at once; the server rolls the blow and answers with 'struck'.
+    sendAttack() {
+        const [di, dj] = this.facingDir;
+        this.net.sendNow({ t: 'attack', di, dj });
+    },
+
+    // Damage this browser settled (spells, traps, caltrops, burning squares, thorns): the server
+    // applies it and decides the kill, which comes back as 'died'.
+    sendDamage(target, amount, message, source) {
+        target.awake = true;
+        if (amount <= 0) return this.log(message);
+        if (target.type.disguise && !target.revealed) this.revealMimic(target);
+        this.pendingKills ??= new Map();
+        this.pendingKills.set(target.id, { message, source, overkill: amount >= target.hp * 2 });
+        this.net.sendNow({ t: 'damage', id: target.id, amount, source });
+        this.log(message);
+    },
+
+    // Which way a monster turns to face the player it is going for.
+    facingTowards(m, targetId) {
+        const cell = targetId === this.netId ? this.cell : this.others.get(targetId)?.cell;
+        return cell ? Math.atan2(cell.i - m.i, cell.j - m.j) : m.facing;
+    },
+
+    showPvpBlow({ player, hit, safe, damage, roll, bonus, dodge, openEnded }) {
+        const name = this.others.get(player)?.name ?? 'them';
+        if (safe) return this.log(`Not in a safe room. ${name} is untouchable here.`);
+        if (!hit) {
+            this.audio.play('whiff');
+            return this.log(`You miss ${name} (${roll}${signed(bonus)} vs dodge ${dodge}).`);
+        }
+        if (damage === 0) {
+            this.audio.play('clank');
+            return this.log(`Your blow glances off ${name}'s armor.`);
+        }
+        this.audio.play('hitFlesh');
+        this.log(`You hit ${name} for ${damage}.${openEnded ? ' A tremendous blow!' : ''}`);
+    },
+};
+
+// What the server tells us, by message type (docs/multiplayer-protocol.md).
+const SERVER_MESSAGES = {
+    joined({ player }) {
+        this.addOther(player);
+        this.log(`${player.name} arrives on this floor.`);
+    },
+
+    left({ id }) {
+        const other = this.others.get(id);
+        if (other) this.log(`${other.name} leaves this floor.`);
+        this.removeOther(id);
+    },
+
+    moved({ id, i, j }) {
+        const other = this.others.get(id);
+        if (!other) return;
+        other.facing = Math.atan2(i - other.cell.i, j - other.cell.j);
+        other.cell = { i, j };
+        other.move = { from: other.warrior.group.position.clone(), to: this.cellToWorld(i, j), t: 0 };
+    },
+
+    swing({ id, di, dj }) {
+        const other = this.others.get(id);
+        if (!other) return;
+        other.facing = Math.atan2(di, dj);
+        other.warrior.attack();
+        if (other.warrior.group.visible) this.audio.play('swing');
+    },
+
+    // The server refused a step: back to where it has us.
+    correct({ i, j }) {
+        this.cell = { i, j };
+        this.move = null;
+        this.player.position.copy(this.cellToWorld(i, j));
+        this.refreshView();
+    },
+
+    steps({ m: steps }) {
+        for (const [id, i, j] of steps) {
+            const m = this.monsterById(id);
+            if (!m || m.dead) continue;
+            if (i !== m.i || j !== m.j) m.facing = Math.atan2(i - m.i, j - m.j);
+            m.i = i;
+            m.j = j;
+            m.move = { from: m.model.group.position.clone(), to: this.cellToWorld(i, j), t: 0 };
+            this.checkTrap(m);
+        }
+    },
+
+    monster({ ev, id, target }) {
+        const m = this.monsterById(id);
+        if (!m || m.dead) return;
+        const { type } = m;
+        if (ev === 'woke') {
+            m.awake = true;
+            if (type.name === 'troll') this.audio.play('trollRoar');
+            if (type.name === 'imp') this.audio.play('impCackle');
+        } else if (ev === 'attack') {
+            m.awake = true;
+            m.facing = this.facingTowards(m, target);
+            m.model.attack(type.windup);
+            if (type.name === 'troll' && target === this.netId) this.audio.play('windup');
+        } else if (ev === 'breath') {
+            m.facing = this.facingTowards(m, target);
+            m.model.attack(type.windup);
+            if (target === this.netId) this.log(`The ${type.name} ${type.breath.spell ? 'begins a chilling incantation' : 'draws a deep breath'}... get out of line!`, 'bad');
+            this.schedule(type.windup, () => {
+                if (m.dead) return;
+                const victim = target === this.netId ? this.player : this.others.get(target)?.warrior.group;
+                if (!victim) return;
+                const from = m.model.group.position.clone().add(new THREE.Vector3(0, 1.1, 0));
+                this.addEffect(createFlameJet(from, victim.position.clone().add(new THREE.Vector3(0, 1, 0)), 0.6, { cold: type.breath.element === 'cold' }));
+                if (m.model.group.visible) this.audio.play('flame');
+            });
+        } else if (ev === 'swell') {
+            m.model.attack(type.windup);
+            if (m.model.group.visible) this.log(`The ${type.name} swells alarmingly!`, 'bad');
+        } else if (ev === 'reveal') {
+            m.revealed = true;
+            this.showReveal(m);
+        }
+    },
+
+    // A monster's blow, breath or blast, or another player's blow, landed on us. The server keeps
+    // the count; ours is brought into line with it before the wound is shown.
+    hurt({ by, player, name, kind, damage, absorbed, health, revived }) {
+        const m = by !== undefined ? this.monsterById(by) : null;
+        const attacker = m ? m.type : { name: name ?? 'A stranger', proper: true }; // a player's name takes no 'The'
+        let label = attacker;
+        if (m && kind === 'breath') label = { name: m.type.breath.spell ? `${m.type.name}'s frost bolt` : `${m.type.name}'s ${m.type.breath.element === 'fire' ? 'fiery' : 'freezing'} breath` };
+        if (m && kind === 'blast') label = { name: `${m.type.name}'s blast` };
+        if (!revived) this.hero.health = Math.min(this.hero.maxHealth, health + damage);
+        this.damagePlayer({ afterArmor: damage, absorbed }, label, m);
+        if (!revived) this.hero.health = health;
+        this.lastSentHealth = this.hero.health;
+        if (m && kind === 'blow' && !this.dead) this.blowEffects(m);
+        this.updateHud();
+    },
+
+    missed({ id, player, why }) {
+        const m = id !== undefined ? this.monsterById(id) : null;
+        const name = m ? `the ${m.type.name}` : this.others.get(player)?.name ?? 'someone';
+        if (why === 'reach') this.log(`You step out of ${name}'s reach.`);
+        else if (why === 'safe') this.log(`${capitalise(name)}'s blow stops dead at the safe room's threshold.`);
+        else if (why === 'breath') this.log(`You dodge out of the ${m?.type.breath?.element === 'cold' ? 'frost' : 'flames'}!`, 'good');
+        else if (why === 'absorbed') {
+            this.audio.play('clank');
+            this.log(`Your armor turns ${name}'s blow.`);
+        } else {
+            this.audio.play('dodge');
+            this.log(`You dodge ${name}.`);
+        }
+    },
+
+    // A blow landed (ours, or anyone's), or reported damage was applied.
+    struck(message) {
+        const { by, monster, player, hit, damage, hp } = message;
+        const mine = by === this.netId;
+        if (player !== undefined) return mine && this.showPvpBlow(message);
+        const m = this.monsterById(monster);
+        if (!m || m.dead) return;
+        m.awake = true;
+        if (hp !== undefined) {
+            m.hp = hp;
+            m.model.hurt(Math.max(hp, 0) / m.type.maxHp);
+        }
+        if (!mine || message.source) return; // reported damage was logged when it was sent
+        const { type } = m;
+        if (!hit) {
+            this.audio.play('whiff');
+            return this.log(`You miss the ${type.name} (${message.roll}${signed(message.bonus)} vs dodge ${message.dodge}).`);
+        }
+        if (message.openEnded) {
+            this.audio.play('critical');
+            this.achieve('critical');
+        }
+        if (damage === 0) {
+            this.audio.play('clank');
+            this.log(`Your blow glances off the ${type.name}'s hide (${message.total} vs armor ${message.armor}).`);
+        } else {
+            this.audio.play(HIT_SOUNDS[type.key] ?? 'hitFlesh');
+            this.log(`You hit the ${type.name} for ${damage}.${message.openEnded ? ' A tremendous blow!' : ''}`);
+        }
+        this.touched(m);
+    },
+
+    died({ id, by }) {
+        const m = this.monsterById(id);
+        if (!m || m.dead) return;
+        if (by === this.netId) {
+            const pending = this.pendingKills?.get(id);
+            this.pendingKills?.delete(id);
+            return this.killMonster(m, pending?.message ?? '', pending?.source ?? 'weapon', pending?.overkill ?? false);
+        }
+        m.dead = true;
+        m.model.die();
+        if (m.model.group.visible) this.audio.play(DEATH_SOUNDS[m.type.key] ?? 'goblinDie');
+        if (m.type.explodes) this.explode(m);
+        this.updateHud();
+    },
+
+    fallen({ id, by }) {
+        if (id === this.netId) return; // our own death is shown when the wound arrives
+        const other = this.others.get(id);
+        if (!other) return;
+        other.dead = true;
+        other.warrior.die();
+        this.log(`${other.name} has fallen to ${by}.`, 'bad');
+    },
+};
+
+const capitalise = (text) => text.charAt(0).toUpperCase() + text.slice(1);

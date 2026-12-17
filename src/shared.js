@@ -27,7 +27,7 @@ export const AMBIENT_DARK = { sky: new THREE.Color(0x8090b0), ground: new THREE.
 export const AMBIENT_LIT = { sky: new THREE.Color(0xffc488), ground: new THREE.Color(0x5a3a20), intensity: 2.6 };
 export const STEP_SECONDS = 0.16; // time to walk from one square to the next
 export const MONSTER_SIGHT = 6; // squares: monsters notice your torch from further away than you see them
-export const SWORD_IMPACT_SECONDS = 0.18; // delay from pressing attack to the blade landing
+export { SWORD_IMPACT_SECONDS } from './combat-rules.js';
 export const FADE_SECONDS = 0.45; // black-out while moving between levels
 export const STUN_SECONDS = 1.5; // reeling from a massive blow (failed willpower check)
 export const CALTROP_RANGE = 4; // squares a caltrop can be hurled

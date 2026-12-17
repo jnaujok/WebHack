@@ -12,6 +12,10 @@ The server runs the monsters for everyone (`src/monster-ai.js`) and settles thei
 | --- | --- | --- |
 | `join` | `seed`, `depth` (1-99), `name`, `hero` (the character sheet) | Enter a floor. Joining another floor leaves the current one, which is how stairs work. |
 | `move` | `i`, `j` | My hero stepped to this square. |
+| `attack` | `di`, `dj` | I swing at the square next to me in this direction. The server rolls the blow when it lands, 0.18 s later. |
+| `damage` | `id`, `amount`, `source` | My spell, trap, caltrop or burning square hurt monster `id`. The server trusts amounts up to 500 for now and decides the kill. |
+| `health` | `health` | My hero's health changed here (a potion, healing, a passive wound). 0 means I fell. |
+| `sheet` | `hero` | My character sheet changed (gear, skills, coin). Sent at most once a second. |
 | `leave` | | Leave the floor. Closing the socket does the same. |
 | `ping` | `at` | Measure the delay. The server answers `pong` with the same `at`. |
 
@@ -20,19 +24,27 @@ The server runs the monsters for everyone (`src/monster-ai.js`) and settles thei
 | `t` | Fields | Meaning |
 | --- | --- | --- |
 | `welcome` | `id`, `seed`, `depth`, `start`, `players`, `monsters` | You are in. `id` is your player id on this floor. |
-| `joined` | `player` (`id`, `name`, `i`, `j`, `dead`) | Someone arrived. |
+| `joined` | `player` (`id`, `name`, `i`, `j`, `dead`, `calling`, `weapon`) | Someone arrived. |
 | `left` | `id` | Someone left. |
 | `moved` | `id`, `i`, `j` | Another player stepped. |
 | `correct` | `i`, `j` | Your step was refused, so go back to this square. |
 | `steps` | `m`: `[[monster id, i, j], ...]` | Monsters that moved this tick, batched 20 times a second. |
 | `monster` | `ev` (`woke`, `attack`, `breath`, `swell`, `reveal`), `id`, `target`? | A monster began something. Draw the wind-up. |
-| `hurt` | `by`, `damage`, `absorbed`, `health` | A monster's blow or breath landed on you. |
-| `missed` | `id`, `why` (`reach`, `dodged`, `absorbed`, `breath`) | A monster's attack on you didn't land. |
-| `died` | `id` | A monster died. |
+| `swing` | `id`, `di`, `dj` | Another player swung. Draw it. |
+| `struck` | `by`, `monster` or `player`, `hit`, `damage`, `hp`, ... | A blow or reported damage landed. Blows on monsters go to everyone (with the monster's `hp`); misses and blows on players go only to the attacker. `safe` means the target stood in a safe room. |
+| `hurt` | `kind` (`blow`, `breath`, `blast`), `by` (monster) or `player` and `name`, `damage`, `absorbed`, `health`, `revived`? | Something landed on you. `health` is the server's count. |
+| `missed` | `id` (monster) or `player`, `why` (`reach`, `safe`, `dodged`, `absorbed`, `breath`) | An attack on you didn't land. |
+| `died` | `id`, `by` | A monster died. `by` is the player who killed it (null for a blast), and only they get its loot. |
 | `fallen` | `id`, `by` | A player died. |
 | `error` | `error` | The last message was refused. |
 | `pong` | `at` | The answer to `ping`. |
 
+Players can fight each other anywhere except the safe rooms (the market and the stairwell rooms).
+
+## The browser
+
+`?online` in the address turns it on (src/net.js and src/online.js); the run's seed is today's unless `?seed=` is given. The browser joins its floor when the adventure starts and again on every new floor. It stops running the monsters itself and follows `steps`, `monster`, `struck` and `died` instead. It keeps its own hero's health and sends changes, and the server's count wins whenever a wound arrives.
+
 ## Not yet
 
-Players' attacks on monsters, loot, potions, PvP, the floor timer and the announcer come in later steps of phase 3. Those steps also depend on the open design questions in the scoping doc: PvP rules, death and floor persistence.
+Shared loot (each player finds their own for now), a leprechaun's theft, prayer turning monsters, potion buffs on the server, the floor timer and the announcer come in later steps. Those steps also depend on the open design questions in the scoping doc: death and floor persistence.

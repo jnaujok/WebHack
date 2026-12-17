@@ -3,15 +3,15 @@
 import * as THREE from 'three';
 import { canMove } from './dungeon.js';
 import { createMysticBolt, createFlameJet, createHealGlow, createFizzle } from './effects.js';
-import { itemBonus } from './loot.js';
+import { SKILLS, SPELLS, FATIGUE, mysticBolts, flameSpurt, skillLevel, markUse, isUnholy, trapFor } from './character.js';
 import {
-    SKILLS, SPELLS, FATIGUE, spellChance, mysticBolts, flameSpurt, rollHealing, rollToHit, rollDamage,
-    skillLevel, markUse, divineBonus, isUnholy, trapFor,
-} from './character.js';
+    firstInLine, caltropHit, trapLimit, springTrap, spellFatigue, tooTiredFor, castSpell, boltDamage, burnDamage,
+    prayForHealing, prayToTurn, TURN_UNDEAD_TARGET,
+} from './ability-rules.js';
 import { createTrapModel, createCaltropModel } from './props.js';
 import {
     CALTROP_RANGE, CALTROP_COOLDOWN, CALTROP_FLIGHT, SNARE_HOLD_SECONDS, PRAYER_COOLDOWN,
-    SPELL_COOLDOWN, HEAL_COOLDOWN, CASTING_WINDOW, BOLT_FLIGHT, TURN_UNDEAD_TARGET, HIT_SOUNDS, signed,
+    SPELL_COOLDOWN, HEAL_COOLDOWN, CASTING_WINDOW, BOLT_FLIGHT, HIT_SOUNDS, signed,
 } from './shared.js';
 
 export const abilityMethods = {
@@ -19,16 +19,8 @@ export const abilityMethods = {
 
     // The first monster along the facing direction within range, if the hero can see it.
     targetInLine(range) {
-        const [di, dj] = this.facingDir;
-        let { i, j } = this.cell;
-        for (let step = 0; step < range; step++) {
-            const monster = this.monsterAt(i + di, j + dj);
-            if (monster) return this.heroSees(monster) ? monster : null;
-            if (!canMove(this.dungeon, i, j, di, dj)) return null;
-            i += di;
-            j += dj;
-        }
-        return null;
+        const monster = firstInLine(this.dungeon, this.cell, this.facingDir, range, (i, j) => this.monsterAt(i, j));
+        return monster && this.heroSees(monster) ? monster : null;
     },
 
     throwCaltrop() {
@@ -52,13 +44,11 @@ export const abilityMethods = {
 
         this.schedule(CALTROP_FLIGHT, () => {
             if (target.dead) return;
-            const level = skillLevel(hero, 'caltrops');
-            const bonus = level > 0 ? SKILLS.caltrops.attack[level - 1] : 0;
             const { type } = target;
             target.awake = true;
-            const toHit = rollToHit(bonus, type.dodge);
-            if (!toHit.hit) return this.log(`Your caltrop misses the ${type.name}.`);
-            const damage = rollDamage({ sides: 2, bonus }, type.armor);
+            const throwResult = caltropHit(hero, type);
+            if (!throwResult.hit) return this.log(`Your caltrop misses the ${type.name}.`);
+            const { damage } = throwResult;
             this.audio.play('caltropHit');
             if (damage.afterArmor === 0) return this.log(`The caltrop bounces off the ${type.name}.`);
             this.damageMonster(target, damage.afterArmor, `Your caltrop strikes the ${type.name} for ${damage.afterArmor}.`, 'caltrop');
@@ -89,7 +79,7 @@ export const abilityMethods = {
         if (this.traps.some((t) => t.i === i && t.j === j) || (stairs.i === i && stairs.j === j)) {
             return this.log("You can't set a trap here.");
         }
-        const limit = Math.max(1, Math.ceil(skillLevel(hero, 'trapLaying') / 2));
+        const limit = trapLimit(hero);
         if (this.traps.length >= limit) return this.log(`You can only keep ${limit} trap${limit > 1 ? 's' : ''} set at your skill level.`);
         hero.snares--;
         this.addTrap(i, j);
@@ -112,15 +102,13 @@ export const abilityMethods = {
         const trapIndex = this.traps.findIndex((t) => t.i === monster.i && t.j === monster.j);
         if (trapIndex < 0) return;
         const [placed] = this.traps.splice(trapIndex, 1);
-        const trap = trapFor(this.hero) ?? SKILLS.trapLaying.traps[0];
         this.schedule(monster.type.stepSeconds * 0.6, () => {
             this.levelGroup.remove(placed.model.group);
             if (monster.dead) return;
-            markUse(this.hero, 'trapLaying');
+            const { trap, damage, holds } = springTrap(this.hero);
             this.audio.play('snap');
-            if (trap.holds) monster.busyUntil = this.time + SNARE_HOLD_SECONDS;
-            const damage = rollDamage({ sides: trap.sides, count: trap.count }, 0);
-            const held = trap.holds ? ' and holds it fast' : '';
+            if (holds) monster.busyUntil = this.time + SNARE_HOLD_SECONDS;
+            const held = holds ? ' and holds it fast' : '';
             this.damageMonster(monster, damage.afterArmor, `Your ${trap.name} springs on the ${monster.type.name} for ${damage.afterArmor}${held}!`, 'trap');
         });
     },
@@ -141,7 +129,7 @@ export const abilityMethods = {
             return null;
         }
         if (this.time < (readyAt ?? 0)) return null;
-        if (hero.fatigue + this.spellFatigue(spell) > FATIGUE.exhausted) {
+        if (tooTiredFor(hero, spell)) {
             this.achieve('exhausted');
             this.audio.play('denied');
             this.log('You are too exhausted. Rest a moment to recover.', 'bad');
@@ -155,14 +143,11 @@ export const abilityMethods = {
     castSucceeds(key) {
         const { hero } = this;
         const spell = SPELLS[key];
-        hero.fatigue += this.spellFatigue(spell);
+        const hurt = this.recentHits.filter((h) => this.time - h.at <= CASTING_WINDOW).reduce((sum, h) => sum + h.amount, 0);
+        const { success, roll, chance } = castSpell(hero, key, spell, hurt);
         this.lastCastAt = this.time;
         this.warrior.cast();
-        if (spell.devotion) return true;
-        const hurt = this.recentHits.filter((h) => this.time - h.at <= CASTING_WINDOW).reduce((sum, h) => sum + h.amount, 0);
-        const chance = spellChance(hero.casts[key] ?? 0, hurt);
-        const roll = 1 + Math.floor(Math.random() * 100);
-        if (roll > chance) {
+        if (!success) {
             if (this.count('fizzles') === 3) this.achieve('fizzles3');
             this.audio.play('fizzle');
             this.addEffect(createFizzle(this.player.position.clone().add(new THREE.Vector3(0, 1.4, 0))));
@@ -170,13 +155,11 @@ export const abilityMethods = {
             this.updateHud();
             return false;
         }
-        hero.casts[key] = (hero.casts[key] ?? 0) + 1;
-        markUse(hero, spell.skill);
         return true;
     },
 
     spellFatigue(spell) {
-        return Math.max(1, spell.fatigue - itemBonus(this.hero, 'fatigueDiscount'));
+        return spellFatigue(this.hero, spell);
     },
 
     addEffect(effect) {
@@ -209,7 +192,7 @@ export const abilityMethods = {
         this.schedule(BOLT_FLIGHT, () => {
             if (target.dead) return;
             const { type } = target;
-            const damage = rollDamage({ sides: 4, count }, type.armor);
+            const damage = boltDamage(count, type);
             this.audio.play('boltHit');
             if (damage.afterArmor === 0) return this.damageMonster(target, 0, `Your ${count} bolts splash off the ${type.name}'s armor (${damage.total} vs ${type.armor}).`);
             this.audio.play((HIT_SOUNDS[type.key] ?? 'hitFlesh'));
@@ -245,7 +228,7 @@ export const abilityMethods = {
             const target = this.monsterAt(flame.i, flame.j);
             if (!target) continue;
             const { type } = target;
-            const damage = rollDamage({ sides: flame.fire.sides, bonus: flame.fire.bonus }, type.armor);
+            const damage = burnDamage(flame.fire, type);
             this.audio.play('burn');
             this.damageMonster(target, damage.afterArmor, damage.afterArmor ? `The flames burn the ${type.name} for ${damage.afterArmor}.` : `The ${type.name}'s armor shrugs off the flames.`, 'flame');
         }
@@ -260,8 +243,7 @@ export const abilityMethods = {
         if (!spell) return;
         this.healReadyAt = this.time + HEAL_COOLDOWN;
         this.castSucceeds('layOnHands');
-        markUse(hero, 'divineHealing');
-        const healed = Math.min(rollHealing(hero), hero.maxHealth - hero.health);
+        const healed = prayForHealing(hero);
         hero.health += healed;
         this.audio.play('heal');
         this.pulse(this.dom.healFlash);
@@ -294,19 +276,13 @@ export const abilityMethods = {
         if (level === 0) return this.log('You know no prayers. The Training Guild can teach Devotion: Prayer.');
         if (this.time < (this.prayReadyAt ?? 0)) return this.log('You have prayed too recently.');
         this.prayReadyAt = this.time + PRAYER_COOLDOWN;
-        markUse(hero, 'prayer');
         this.audio.play('pray');
-        const bonus = divineBonus(hero);
-        const roll = 1 + Math.floor(Math.random() * 20);
         const undead = this.monsters.filter((m) => !m.dead && isUnholy(m.type) && this.heroSees(m));
-        if (roll + bonus < TURN_UNDEAD_TARGET) {
+        const { answered, roll, bonus } = prayToTurn(hero, undead, this.time);
+        if (!answered) {
             return this.log(`Your prayer goes unanswered (${roll}${signed(bonus)} vs ${TURN_UNDEAD_TARGET}).`);
         }
         if (!undead.length) return this.log('Your prayer is heard, and you feel at peace. Nothing unholy is near.', 'good');
-        for (const m of undead) {
-            m.fleeUntil = this.time + 3 + level;
-            m.awake = true;
-        }
         const fled = undead.length === 1 ? `The ${undead[0].type.name} flees` : `${undead.length} unholy foes flee`;
         this.log(`Divine radiance! ${fled} from you (${roll}${signed(bonus)}).`, 'good');
         this.achieve('turned');

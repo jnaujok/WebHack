@@ -10,6 +10,7 @@ import {
     monsterType, scaleMonsterType, canReach, rollLoot,
 } from './combat.js';
 import { runMonsters, revealMonster, canBreatheAt } from './monster-ai.js';
+import { paralyse, hold, recordHit } from './hero-state.js';
 import { heroBlow, monsterBlow, breathDamage, passiveDefence, drainSkill, stealCoins, hideawaySquare } from './combat-rules.js';
 import {
     SKILLS, swingCooldown, rollDamage, shockCheck, formatMoney, markUse, firstAidRecovery,
@@ -112,8 +113,7 @@ export const fightingMethods = {
 
     // Frozen in place: no moving, attacking or casting (unlike a stun from a heavy blow, earplugs don't help).
     paralyze(seconds, message) {
-        if (this.buffed('freeAction')) return this.log('Your potion of free action keeps you moving!', 'good');
-        this.stunnedUntil = Math.max(this.stunnedUntil, this.time + seconds);
+        if (!paralyse(this.me, seconds, this.time)) return this.log('Your potion of free action keeps you moving!', 'good');
         this.move = null;
         this.heldKeys = [];
         this.audio.play('stun');
@@ -185,10 +185,9 @@ export const fightingMethods = {
             if (type.paralyze && !this.dead) this.paralyze(type.paralyze, `The ${type.name}'s claws numb you. You can't move!`);
             if (type.drain && !this.dead) this.drainSkill(type);
             if (type.steals && !this.dead) this.stealCoin(monster);
-            if (type.hold && !this.dead && this.buffed('freeAction')) {
+            if (type.hold && !this.dead && !hold(this.me, type.hold, this.time)) {
                 this.log(`The ${type.name} grabs for you, but you slip free.`, 'good');
             } else if (type.hold && !this.dead) {
-                this.heldUntil = this.time + type.hold;
                 this.log(`The ${type.name} crushes you in a hug! You can't break free yet.`, 'bad');
                 this.achieve('bearHug');
             }
@@ -213,8 +212,7 @@ export const fightingMethods = {
         if (thorns && attacker && !attacker.dead) {
             this.schedule(0.05, () => !attacker.dead && this.damageMonster(attacker, thorns, `Petty retribution: your toe ring stings the ${type.name} for ${thorns}.`, 'thorns'));
         }
-        this.lastHitAt = this.time;
-        (this.recentHits ??= []).push({ at: this.time, amount: damage.afterArmor }); // spoils spells being cast
+        recordHit(this.me, damage.afterArmor, this.time); // resets healing; spoils spells being cast
         this.warrior.hurt();
         this.audio.play('playerHurt');
         this.pulse(this.dom.damageFlash);

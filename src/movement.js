@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { canMove, edgeKey, ROOM } from './dungeon.js';
 import { STALLS } from './market.js';
 import { STEP_SECONDS, NEIGHBOURS, cellKey } from './shared.js';
+import { isHeld } from './hero-state.js';
 
 export const movementMethods = {
     // ---- Movement and fog of war ----
@@ -36,7 +37,7 @@ export const movementMethods = {
             if (this.count('wallBumps') === 20) this.achieve('wallBumps');
             return;
         }
-        if (this.time < (this.heldUntil ?? 0)) return; // pinned by an owlbear's hug
+        if (isHeld(this.me, this.time)) return; // pinned by an owlbear's hug
 
         // Walking through a door opens it for good.
         if (this.openDoor(edgeKey(i, j, i + di, j + dj))) {

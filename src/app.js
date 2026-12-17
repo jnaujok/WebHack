@@ -12,6 +12,7 @@ import { hotbarSlotForKey, clearHotbar } from './inventory.js';
 import { PIECES } from './decor.js';
 import { createAudio } from './audio.js';
 import { newSeed, seedFromSearch } from './random.js';
+import { createHeroState, HERO_STATE_FIELDS } from './hero-state.js';
 import { KIT, TORCH_LIGHTS, AMBIENT_DARK, STEP_SECONDS, DIRECTIONS, isFinitePoint } from './shared.js';
 import { heroSheetMethods } from './hero-sheet.js';
 import { levelMethods } from './level-builder.js';
@@ -66,7 +67,9 @@ class FloorMap {
         };
         this.inventoryTab = 'potions';
         this.announcements = []; // achievements waiting to be shown
-        this.buffs = {}; // timed potion effects: name -> game time it wears off
+        // The hero's place and timers (hero-state.js). Older code reads them as this.cell,
+        // this.dead, this.buffs and so on: those names are views onto this object (see below).
+        this.me = createHeroState();
         this.audio = audio ?? createAudio(); // the loading screen may have started it already
         this.scene = new THREE.Scene();
         this.camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
@@ -372,6 +375,19 @@ for (const methods of [heroSheetMethods, levelMethods, placeMethods, movementMet
         if (Object.hasOwn(FloorMap.prototype, name)) throw new Error(`FloorMap.${name} is defined twice`);
         Object.defineProperty(FloorMap.prototype, name, { ...descriptor, enumerable: false });
     }
+}
+// this.cell, this.dead, this.buffs... read and write the hero's state object (this.me), so the
+// rules in hero-state.js and the multiplayer server work on the same data.
+for (const name of HERO_STATE_FIELDS) {
+    if (Object.hasOwn(FloorMap.prototype, name)) throw new Error(`FloorMap.${name} is defined twice`);
+    Object.defineProperty(FloorMap.prototype, name, {
+        get() {
+            return this.me[name];
+        },
+        set(value) {
+            this.me[name] = value;
+        },
+    });
 }
 
 // The title screen. The models load behind it straight away; "Enter the Dungeon" starts the game once

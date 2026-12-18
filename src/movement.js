@@ -26,6 +26,10 @@ export const movementMethods = {
 
         // Walking into a monster attacks it; walking into the merchant opens the shop.
         if (this.monsterAt(i + di, j + dj)) return this.playerAttack();
+        // In the shared dungeon, walking into another crawler is an "oof", and pushing on is a fight.
+        const crawler = this.net ? this.otherAt(i + di, j + dj) : null;
+        if (crawler) return this.bumpInto(crawler);
+        if (this.time < (this.oofUntil ?? 0)) return; // still winded from the last bump
         const merchant = this.merchantAt(i + di, j + dj);
         if (merchant) {
             if (canMove(this.dungeon, i, j, di, dj)) this.openShop(merchant);

@@ -32,11 +32,20 @@ function gameRoot() {
   return path.join(path.dirname(fs.realpathSync(process.execPath)), 'app');
 }
 
+/**
+ * Where the server keeps its own files (the shared dungeon's leaderboard): a data folder beside the
+ * WebHack program, so replacing the app folder with a new version keeps it.
+ */
+function dataDir(root) {
+  if (process.env.WEBHACK_DATA) return process.env.WEBHACK_DATA;
+  return isSea() ? path.join(path.dirname(root), 'data') : path.join(root, 'data');
+}
+
 /** Listens on the first free port from firstPort on, so a second copy (or another program) on 3000 is fine. */
 async function listen(root) {
   for (let port = firstPort; port < firstPort + PORT_ATTEMPTS; port++) {
     try {
-      return { server: await startServer({ root, port }), port };
+      return { server: await startServer({ root, port, dataDir: dataDir(root) }), port };
     } catch (err) {
       if (err.code !== 'EADDRINUSE' && err.code !== 'EACCES') throw err;
     }
@@ -88,6 +97,7 @@ async function main() {
     console.log('\nFriends on the same network can join your shared dungeon at:');
     for (const address of lan) console.log(`  http://${address}:${port}/?online`);
   }
+  console.log(`\nThe leaderboard is saved in ${dataDir(root)}`);
   console.log('\nKeep this window open while you play. Close it (or press Ctrl+C) to stop the game.');
   if (wantBrowser) openBrowser(url);
 

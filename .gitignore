@@ -30,3 +30,6 @@ coverage/
 
 # Original asset pack downloads (the extracted models are checked in)
 *.zip
+
+# The server's own files (the shared dungeon's leaderboard)
+data/

@@ -1,4 +1,7 @@
 // The shared dungeon's leaderboard (server/leaderboard.js) and the rooms that feed it.
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { Leaderboard, MAX_RUNS } from '../server/leaderboard.js';
 import { Dungeon } from '../server/multiplayer.js';
 import { rollCharacter } from '../src/character.js';
@@ -49,6 +52,29 @@ const rows = dungeon.leaderboard('feed', 'token-bo');
 check(rows[0].name === 'Ana' && rows[0].depth === 2 && rows[0].kills === 1 && rows[0].crawlers === 1, `kills and betrayals count (${JSON.stringify(rows[0])})`);
 check(rows[1].you && !rows[0].you && rows.every((r) => !('token' in r)), 'your own row is marked, and no tokens are sent');
 check(rows[1].fallen === 'Ana', 'who killed you is on the board');
+
+// Saved on the host's disk: written after changes, read back on the next start.
+const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'webhack-board-'));
+const file = path.join(folder, 'data', 'leaderboard.json');
+const quiet = { warn: () => {} };
+const saved = new Leaderboard({ file, log: quiet });
+saved.arrive('daily', 't1', { name: 'Ana', calling: 'warrior', depth: 3 });
+saved.kill('daily', 't1');
+check(!fs.existsSync(file), 'changes are gathered before writing');
+saved.flush();
+check(fs.existsSync(file) && !fs.existsSync(`${file}.tmp`), 'flush writes the file (in its own folder)');
+const reloaded = new Leaderboard({ file, log: quiet });
+check(JSON.stringify(reloaded.top('daily')) === JSON.stringify(saved.top('daily')), 'a restarted server has the same board');
+reloaded.arrive('daily', 't2', { name: 'Bo', calling: 'mage', depth: 3 });
+check(reloaded.top('daily').map((r) => r.name).join() === 'Ana,Bo', 'and the same order for ties after a restart');
+await new Promise((resolve) => setTimeout(resolve, 2200));
+check(new Leaderboard({ file, log: quiet }).top('daily').length === 2, 'a change is saved on its own a moment later');
+fs.writeFileSync(file, '{ not json');
+const warnings = [];
+const fresh = new Leaderboard({ file, log: { warn: (text) => warnings.push(text) } });
+check(fresh.top('daily').length === 0 && fs.existsSync(`${file}.bad`) && warnings.length === 1, 'a damaged file is set aside with a warning, not a crash');
+check(new Leaderboard().file === null, 'without a file the board stays in memory');
+fs.rmSync(folder, { recursive: true, force: true });
 
 console.log({ fails });
 if (fails) process.exitCode = 1;

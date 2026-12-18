@@ -42,8 +42,11 @@ export function createApp(root = import.meta.dirname) {
 /**
  * Starts the game server (web app plus the shared dungeon's WebSocket rooms) on port. Resolves with
  * the listening http.Server, or rejects if the port can't be used (for example EADDRINUSE).
+ * The server's own files (the shared dungeon's leaderboard) go in dataDir: WEBHACK_DATA if set,
+ * otherwise data/ under the game's root.
  */
-export function startServer({ root, port = PORT } = {}) {
+export function startServer({ root, port = PORT, dataDir } = {}) {
+  const data = process.env.WEBHACK_DATA || dataDir || path.join(root ?? import.meta.dirname, 'data');
   const app = createApp(root);
   return new Promise((resolve, reject) => {
     const server = app.listen(port);
@@ -51,7 +54,7 @@ export function startServer({ root, port = PORT } = {}) {
     server.once('listening', () => {
       server.off('error', reject);
       // The shared dungeon: WebSocket rooms per floor at ws://localhost:3000/play (server/multiplayer.js).
-      attachMultiplayer(server);
+      attachMultiplayer(server, { leaderboardFile: path.join(data, 'leaderboard.json') });
       resolve(server);
     });
   });
@@ -61,4 +64,6 @@ export function startServer({ root, port = PORT } = {}) {
 if (import.meta.main) {
   const port = Number(process.env.PORT) || PORT;
   startServer({ port }).then(() => console.log(`Server running at http://localhost:${port}`));
+  // Ctrl+C ends through process.exit, so the leaderboard's last changes are written first.
+  for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => process.exit(0));
 }

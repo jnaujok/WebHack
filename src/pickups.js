@@ -77,6 +77,7 @@ export const pickupMethods = {
             message = 'The tonic fizzes behind your eyes. You feel rested, alert and vaguely minty.';
         } else if (potion.seconds) {
             giveBuff(this.me, type, potion.seconds, this.time);
+            this.net?.sendNow({ t: 'buff', name: type, seconds: potion.seconds }); // the server's blows heed it too
             message = `You drink the ${potion.name.toLowerCase()}. ${potion.text}`;
         } else {
             message = drinkPermanent(hero, type);

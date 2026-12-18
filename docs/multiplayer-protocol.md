@@ -17,6 +17,8 @@ The server runs the monsters for everyone (`src/monster-ai.js`) and settles thei
 | `health` | `health` | My hero's health changed here (a potion, healing, a passive wound). 0 means I fell. |
 | `pickup` | | Pick up everything on my square. |
 | `search` | `body` (a body's id) or `prop` (a furniture index in the plan's decor) | Search it, if it is within reach. |
+| `buff` | `name`, `seconds` | I drank a potion with a lasting effect (stoneskin, fire resistance...). Capped at the potion's own length. |
+| `turn` | `ids`, `seconds` | My prayer turned these unholy monsters near me: they flee (at most 13 s). |
 | `sheet` | `hero` | My character sheet changed (gear, skills, coin). Sent at most once a second. |
 | `leave` | | Leave the floor. Closing the socket does the same. |
 | `where` | `seed` | Which floors of this run have living players? Allowed before joining. |
@@ -38,6 +40,8 @@ The server runs the monsters for everyone (`src/monster-ai.js`) and settles thei
 | `hurt` | `kind` (`blow`, `breath`, `blast`), `by` (monster) or `player` and `name`, `damage`, `absorbed`, `health`, `revived`? | Something landed on you. `health` is the server's count. |
 | `missed` | `id` (monster) or `player`, `why` (`reach`, `safe`, `dodged`, `absorbed`, `breath`) | An attack on you didn't land. |
 | `died` | `id`, `by` | A monster died. `by` is the player who killed it (null for a blast), and its body (or coin) is for whoever gets there first. |
+| `robbed` | `id`, `amount` | A leprechaun took this much of your coin. Its body has it back. |
+| `blink` | `id`, `i`, `j` | A monster vanished to another square (a thief making off). |
 | `items` | `items`: `[{ id, kind, amount, i, j, potionType }]` | Things dropped on the floor (a gas spore's coin). |
 | `remains` | `id`, `i`, `j`, `name` | A body to search. What it holds stays on the server. |
 | `got` | `items` | You were first: these are yours. |
@@ -57,7 +61,7 @@ Players can fight each other anywhere except the safe rooms (the market and the 
 
 ## Not yet
 
-A leprechaun's theft, prayer turning monsters, and potion buffs on the server come in later steps.
+Still to come: the browser settles spell, trap and caltrop damage itself, and the server trusts it (up to 500 a report). Making the server roll those too is the last step towards full server authority.
 
 ## Floors and death
 

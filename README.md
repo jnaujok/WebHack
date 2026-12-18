@@ -56,6 +56,9 @@ pause for the shop or the menus here.
 Loot is first come, first served: potions on the floor, bodies and furniture go to whoever
 gets there first.
 
+Each floor collapses 15 minutes after it opens, taking anyone still on it. If you fall, you
+watch the others (the arrow keys switch who) until the floor collapses, then roll a new hero.
+
 The System AI announces arrivals, kills, deaths and the first one down the stairs, and hands out
 prizes for them.
 
@@ -63,8 +66,7 @@ A new character starts on the deepest floor where other crawlers are still alive
 `&depth=N` to pick one), fast-forwarded through the floors they skipped: trained skills, better
 armor and light, coin, draughts and loot boxes.
 
-Still to come: a leprechaun's
-theft, prayer turning monsters, and potions' armor against blows.
+Leprechauns, prayers and potions work here as they do alone: the server knows about them too.
 
 ## Playing on a phone
 

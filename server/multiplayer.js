@@ -57,6 +57,8 @@ function handle(room, id, message) {
         case 'health': return room.health(id, message.health);
         case 'sheet': return room.sheet(id, message.hero);
         case 'pickup': return room.pickup(id);
+        case 'buff': return room.buff(id, String(message.name), message.seconds);
+        case 'turn': return room.turn(id, message.ids, message.seconds);
         case 'search': return room.search(id, message);
         default: return null;
     }

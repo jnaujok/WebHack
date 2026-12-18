@@ -283,6 +283,7 @@ export const abilityMethods = {
             return this.log(`Your prayer goes unanswered (${roll}${signed(bonus)} vs ${TURN_UNDEAD_TARGET}).`);
         }
         if (!undead.length) return this.log('Your prayer is heard, and you feel at peace. Nothing unholy is near.', 'good');
+        this.net?.sendNow({ t: 'turn', ids: undead.map((m) => m.id), seconds: 3 + level }); // the server runs them
         const fled = undead.length === 1 ? `The ${undead[0].type.name} flees` : `${undead.length} unholy foes flee`;
         this.log(`Divine radiance! ${fled} from you (${roll}${signed(bonus)}).`, 'good');
         this.achieve('turned');

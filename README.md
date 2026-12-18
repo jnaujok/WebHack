@@ -57,7 +57,7 @@ Loot is first come, first served: potions on the floor, bodies and furniture go 
 gets there first.
 
 Still to come: a leprechaun's
-theft, prayer turning monsters, potions' armor against blows, the floor timer and the announcer.
+theft, prayer turning monsters, potions' armor against blows, and the announcer.
 
 ## Playing on a phone
 

@@ -192,5 +192,17 @@ check(to(loot.search(l2, { prop: propIndex }), l2).some((m) => m.find === null) 
 check(to(loot.search(l1, { prop: propIndex }), l1).some((m) => m.t === 'found' && m.find), 'furniture in reach can be searched');
 check(loot.search(l1, { prop: propIndex }).some(([, m]) => m.find === null), 'but only once');
 
+// ---- The floor timer ----
+const doomed = new FloorRoom('timer-test', 1, { floorSeconds: 65 });
+const d1 = doomed.join('Ana', hero('ana')).id;
+check(doomed.join('Bo', hero('bo')).out.find(([, m]) => m.t === 'welcome')[1].collapseIn === 65, 'newcomers hear how long the floor lasts');
+const timerOut = [];
+for (let t = 0; t < 70; t += 0.05) timerOut.push(...doomed.tick(0.05));
+const warnings = timerOut.filter(([, m]) => m.t === 'timer').map(([, m]) => m.left);
+check(JSON.stringify(warnings) === JSON.stringify([60, 30, 10]), `warnings as the end nears (${warnings})`);
+check(timerOut.some(([, m]) => m.t === 'collapsed') && doomed.collapsed, 'the floor collapses');
+check(timerOut.filter(([, m]) => m.t === 'fallen' && m.by === 'the collapsing floor').length === 2 && doomed.players.get(d1).state.dead, 'everyone still on it falls');
+check(doomed.tick(0.05).length === 0, 'a collapsed floor is quiet');
+
 console.log({ fails, ...seen, targets: seen.targets.size });
 if (fails) process.exitCode = 1;

@@ -3,7 +3,7 @@
 // away when they leave.
 import { createServer } from 'node:http';
 import { WebSocket } from 'ws';
-import { attachMultiplayer } from '../server/multiplayer.js';
+import { attachMultiplayer, Dungeon } from '../server/multiplayer.js';
 import { rollCharacter } from '../src/character.js';
 import { seededRandom } from '../src/random.js';
 import { canMove } from '../src/dungeon.js';
@@ -111,6 +111,17 @@ try {
     mp.stop();
     server.close();
 }
+
+// A collapsed floor is replaced for the next arrival; its watchers keep the old one until they go.
+const dungeon = new Dungeon({ floorSeconds: 1 });
+const old = dungeon.room('collapse', 1);
+old.join('Ana', {});
+old.collapsed = true;
+const fresh = dungeon.room('collapse', 1);
+check(fresh !== old && !fresh.collapsed, 'the next arrival gets a new floor');
+old.leave(1);
+dungeon.drop(old);
+check(dungeon.room('collapse', 1) === fresh, 'the old floor emptying leaves the new one alone');
 
 console.log({ fails });
 if (fails) process.exitCode = 1;

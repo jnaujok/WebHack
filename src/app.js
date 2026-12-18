@@ -284,7 +284,8 @@ class FloorMap {
             return;
         }
         if (this.transitioning) return;
-        if (e.code === 'KeyR' && this.dead) location.reload();
+        if (e.code === 'KeyR' && this.dead && this.mayRollAgain()) location.reload();
+        if (this.dead && this.net && DIRECTIONS[e.code]) return this.watchNext(DIRECTIONS[e.code][0] + DIRECTIONS[e.code][1]);
         if (e.code === 'KeyC') return this.toggleSheet(true);
         if (e.code === 'KeyI' || e.code === 'Tab') {
             e.preventDefault();
@@ -362,8 +363,9 @@ class FloorMap {
 
         // Keep the orbit centred on the player while preserving the user's chosen angle/zoom. An
         // invalid position (NaN) is never followed: it would poison the camera for good.
-        if (isFinitePoint(this.player.position)) {
-            const shift = this.player.position.clone().sub(this.controls.target);
+        const followed = this.watching?.warrior.group ?? this.player; // a fallen hero watches another
+        if (isFinitePoint(followed.position)) {
+            const shift = followed.position.clone().sub(this.controls.target);
             this.controls.target.add(shift);
             this.camera.position.add(shift);
         }

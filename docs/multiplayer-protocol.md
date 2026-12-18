@@ -55,4 +55,8 @@ Players can fight each other anywhere except the safe rooms (the market and the 
 
 ## Not yet
 
-A leprechaun's theft, prayer turning monsters, potion buffs on the server, the floor timer and the announcer come in later steps. Those steps also depend on the open design questions in the scoping doc: death and floor persistence.
+A leprechaun's theft, prayer turning monsters, potion buffs on the server and the announcer come in later steps.
+
+## Floors and death
+
+Each floor collapses 15 minutes after its room opens. A player who falls stays on the floor as a spectator: the view follows another living player (the arrow keys pick who) until the floor collapses, or until nobody is left to watch, and then they may roll a new hero.

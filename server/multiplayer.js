@@ -10,18 +10,20 @@ const MAX_DEPTH = 99;
 
 /** Keeps every room and runs their clocks. `now()` is injectable for tests. */
 export class Dungeon {
-    constructor() {
+    constructor(roomOptions = {}) {
+        this.roomOptions = roomOptions;
         this.rooms = new Map(); // "seed:depth" -> FloorRoom
     }
 
     room(seed, depth) {
         const key = `${seed}:${depth}`;
-        if (!this.rooms.has(key)) this.rooms.set(key, new FloorRoom(seed, depth));
+        if (!this.rooms.get(key) || this.rooms.get(key).collapsed) this.rooms.set(key, new FloorRoom(seed, depth, this.roomOptions));
         return this.rooms.get(key);
     }
 
     drop(room) {
-        if (room.empty) this.rooms.delete(`${room.seed}:${room.depth}`);
+        const key = `${room.seed}:${room.depth}`;
+        if (room.empty && this.rooms.get(key) === room) this.rooms.delete(key);
     }
 }
 
@@ -51,10 +53,13 @@ function handle(room, id, message) {
     }
 }
 
-/** Attaches the multiplayer endpoint to an http server. Returns { wss, dungeon, stop() }. */
-export function attachMultiplayer(server, { path = '/play' } = {}) {
+/**
+ * Attaches the multiplayer endpoint to an http server. `floorSeconds` shortens the floors' timers
+ * (for tests). Returns { wss, dungeon, stop() }.
+ */
+export function attachMultiplayer(server, { path = '/play', floorSeconds } = {}) {
     const wss = new WebSocketServer({ server, path, maxPayload: MAX_MESSAGE_BYTES, perMessageDeflate: false });
-    const dungeon = new Dungeon();
+    const dungeon = new Dungeon(floorSeconds ? { floorSeconds } : {});
     const sockets = new Map(); // room -> Map(player id -> socket)
     const socketsOf = (room) => {
         if (!sockets.has(room)) sockets.set(room, new Map());

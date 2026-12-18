@@ -21,6 +21,15 @@ export class Dungeon {
         return this.rooms.get(key);
     }
 
+    /** The floors of a run with living players on them: [{ depth, players }], deepest first. */
+    floorsOf(seed) {
+        return [...this.rooms.values()]
+            .filter((room) => room.seed === seed && !room.collapsed)
+            .map((room) => ({ depth: room.depth, players: [...room.players.values()].filter((p) => !p.state.dead).length }))
+            .filter((floor) => floor.players > 0)
+            .sort((a, b) => b.depth - a.depth);
+    }
+
     drop(room) {
         const key = `${room.seed}:${room.depth}`;
         if (room.empty && this.rooms.get(key) === room) this.rooms.delete(key);
@@ -90,6 +99,7 @@ export function attachMultiplayer(server, { path = '/play', floorSeconds } = {})
                 return;
             }
             if (message?.t === 'ping') return socket.send(JSON.stringify({ t: 'pong', at: message.at }));
+            if (message?.t === 'where') return socket.send(JSON.stringify({ t: 'floors', floors: dungeon.floorsOf(String(message.seed ?? '')) }));
             if (message?.t === 'join') {
                 const seed = String(message.seed ?? '').slice(0, 64);
                 const depth = Math.trunc(Number(message.depth));

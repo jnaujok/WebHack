@@ -169,7 +169,7 @@ export const heroSheetMethods = {
         this.log('Press C for your character sheet, M to mute.');
         this.log(`Dungeon seed: ${this.runSeed}. Add ?seed=${encodeURIComponent(this.runSeed)} to the address to play this dungeon again.`);
         this.achieve('welcome');
-        if (this.net) this.joinFloor();
+        if (this.net) this.enterSharedDungeon();
         this.updateHud();
     },
 

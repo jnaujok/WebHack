@@ -4,6 +4,7 @@
 // (type) field; the protocol is listed in docs/multiplayer-protocol.md.
 import { WebSocketServer, WebSocket } from 'ws';
 import { FloorRoom, TICK_SECONDS } from './floor-room.js';
+import { Leaderboard } from './leaderboard.js';
 
 export const MAX_MESSAGE_BYTES = 64 * 1024; // a character sheet is a few KB
 const MAX_DEPTH = 99;
@@ -11,8 +12,14 @@ const MAX_DEPTH = 99;
 /** Keeps every room and runs their clocks. `now()` is injectable for tests. */
 export class Dungeon {
     constructor(roomOptions = {}) {
-        this.roomOptions = roomOptions;
+        this.scores = new Leaderboard();
+        this.roomOptions = { ...roomOptions, scores: this.scores };
         this.rooms = new Map(); // "seed:depth" -> FloorRoom
+    }
+
+    /** A run's leaderboard for one crawler: their own row is marked `you`, and nobody's token is sent. */
+    leaderboard(seed, token) {
+        return this.scores.top(seed).map(({ token: theirs, ...row }) => ({ ...row, you: theirs === token || undefined }));
     }
 
     room(seed, depth) {
@@ -74,6 +81,7 @@ export function attachMultiplayer(server, { path = '/play', floorSeconds } = {})
     const wss = new WebSocketServer({ server, path, maxPayload: MAX_MESSAGE_BYTES, perMessageDeflate: false });
     const dungeon = new Dungeon(floorSeconds ? { floorSeconds } : {});
     const sockets = new Map(); // room -> Map(player id -> socket)
+    let connections = 0;
     const socketsOf = (room) => {
         if (!sockets.has(room)) sockets.set(room, new Map());
         return sockets.get(room);
@@ -83,6 +91,7 @@ export function attachMultiplayer(server, { path = '/play', floorSeconds } = {})
         request.socket.setNoDelay(true); // small messages go out at once
         let room = null;
         let id = null;
+        let token = `connection:${++connections}`; // the crawler, for the leaderboard (the browser may name its own)
 
         const leave = () => {
             if (!room) return;
@@ -104,6 +113,10 @@ export function attachMultiplayer(server, { path = '/play', floorSeconds } = {})
             }
             if (message?.t === 'ping') return socket.send(JSON.stringify({ t: 'pong', at: message.at }));
             if (message?.t === 'where') return socket.send(JSON.stringify({ t: 'floors', floors: dungeon.floorsOf(String(message.seed ?? '')) }));
+            if (message?.t === 'scores') {
+                const seed = String(message.seed ?? '').slice(0, 64);
+                return socket.send(JSON.stringify({ t: 'scores', seed, rows: dungeon.leaderboard(seed, token) }));
+            }
             if (message?.t === 'join') {
                 const seed = String(message.seed ?? '').slice(0, 64);
                 const depth = Math.trunc(Number(message.depth));
@@ -114,7 +127,8 @@ export function attachMultiplayer(server, { path = '/play', floorSeconds } = {})
                 if (room && room.seed === seed && depth === room.depth + 1) deliver(room, socketsOf(room), room.descend(id));
                 leave(); // one floor at a time: taking the stairs is leaving one room and joining the next
                 room = dungeon.room(seed, depth);
-                const joined = room.join(message.name, message.hero);
+                if (typeof message.token === 'string' && message.token.length >= 8) token = message.token.slice(0, 64);
+                const joined = room.join(message.name, message.hero, token);
                 id = joined.id;
                 socketsOf(room).set(id, socket);
                 deliver(room, socketsOf(room), joined.out);

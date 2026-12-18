@@ -1682,3 +1682,20 @@ body.touch.touch-paused #inventory {
         max-height: calc(100dvh - 96px - var(--safe-y));
     }
 }
+
+/* The shared dungeon's leaderboard, on the character sheet */
+.leaderboard {
+    margin: 10px 0 14px;
+}
+
+.leaderboard h4 {
+    margin: 0 0 6px;
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: #a89f90;
+}
+
+.leaderboard tr.you td {
+    color: #ffd66b;
+}

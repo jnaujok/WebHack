@@ -7,7 +7,7 @@ import { createWarrior } from './player.js';
 import { createFlameJet } from './effects.js';
 import { Connection, playUrl, wantedDepth } from './net.js';
 import { catchUp } from './catch-up.js';
-import { SKILLS, SPELLS, formatMoney, lightRadius, markUse, flameSpurt } from './character.js';
+import { SKILLS, SPELLS, CALLINGS, formatMoney, lightRadius, markUse, flameSpurt } from './character.js';
 import { spellFatigue } from './ability-rules.js';
 import { SEARCHABLE } from './inventory.js';
 import { ACHIEVEMENTS } from './achievements.js';
@@ -44,7 +44,9 @@ export const onlineMethods = {
         this.clearOthers();
         this.lastSentHealth = this.hero.health;
         this.lastSentSheet = JSON.stringify(this.hero);
-        this.net.sendNow({ t: 'join', seed: this.runSeed, depth: this.depth, name: this.hero.name, hero: this.hero });
+        // The leaderboard knows this hero by a token kept on the sheet (and so in saves).
+        this.hero.crawlerToken ??= Array.from({ length: 4 }, () => Math.random().toString(36).slice(2, 8)).join('');
+        this.net.sendNow({ t: 'join', seed: this.runSeed, depth: this.depth, name: this.hero.name, hero: this.hero, token: this.hero.crawlerToken });
     },
 
     // A new character starts where the action is: the deepest floor with living players (or
@@ -189,6 +191,7 @@ export const onlineMethods = {
 
     startSpectating(summary) {
         this.deathSummary = summary;
+        this.askScores(true); // where this hero placed
         this.watchNext(1);
         this.showSpectatorBanner();
     },
@@ -260,6 +263,44 @@ export const onlineMethods = {
     // ---- Our own actions, sent to the server ----
 
     // The swing is drawn and heard here at once; the server rolls the blow and answers with 'struck'.
+    // The run's leaderboard, from the server: shown on the character sheet (C).
+    askScores(tellRank = false) {
+        if (!this.net) return;
+        this.tellRank ||= tellRank;
+        this.net.sendNow({ t: 'scores', seed: this.runSeed });
+    },
+
+    leaderboardSection(rows) {
+        const el = (tag, className, text) => {
+            const node = document.createElement(tag);
+            if (className) node.className = className;
+            if (text !== undefined) node.textContent = text;
+            return node;
+        };
+        const section = el('div', 'leaderboard');
+        section.append(el('h4', '', `Leaderboard · dungeon ${this.runSeed}`));
+        if (!rows.length) {
+            section.append(el('p', 'sheet-note', 'Nobody has scored yet.'));
+            return section;
+        }
+        const table = el('table', 'sheet-skills');
+        const head = el('tr');
+        for (const label of ['#', 'Crawler', 'Floor', 'Monsters', 'Crawlers killed', '']) head.append(el('th', '', label));
+        table.append(head);
+        for (const row of rows) {
+            const tr = el('tr', row.you ? 'you' : '');
+            const calling = CALLINGS[row.calling]?.name ?? '';
+            tr.append(
+                el('td', '', String(row.rank)), el('td', '', `${row.name}${calling ? ` (${calling})` : ''}${row.you ? ' · you' : ''}`),
+                el('td', '', String(row.depth)), el('td', '', String(row.kills)), el('td', '', String(row.crawlers)),
+                el('td', 'sheet-note', row.fallen ? `fell to ${row.fallen}` : 'alive'),
+            );
+            table.append(tr);
+        }
+        section.append(table);
+        return section;
+    },
+
     sendAttack() {
         const [di, dj] = this.facingDir;
         this.net.sendNow({ t: 'attack', di, dj });
@@ -316,6 +357,21 @@ export const onlineMethods = {
 
 // What the server tells us, by message type (docs/multiplayer-protocol.md).
 const SERVER_MESSAGES = {
+    // The run's leaderboard (answer to 'scores').
+    scores({ seed, rows }) {
+        if (seed !== this.runSeed || !Array.isArray(rows)) return;
+        if (this.sheetOpen) {
+            this.dom.sheetBody.querySelector('.leaderboard')?.remove();
+            const header = this.dom.sheetBody.querySelector('.sheet-header'); // the board goes near the top
+            if (header) header.after(this.leaderboardSection(rows));
+            else this.dom.sheetBody.append(this.leaderboardSection(rows));
+        }
+        const mine = rows.find((row) => row.you);
+        if (this.tellRank && mine) this.log(`Leaderboard: you place #${mine.rank} in this dungeon (floor ${mine.depth}, ${mine.kills} kills). C shows the board.`, 'announce');
+        else if (this.tellRank) this.log(`Leaderboard: you did not make this dungeon's top ${rows.length}. C shows the board.`, 'announce');
+        this.tellRank = false;
+    },
+
     // The floors of this run with living players, deepest first (answer to 'where').
     floors({ floors }) {
         this.liveFloors = Array.isArray(floors) ? floors : [];

@@ -178,6 +178,7 @@ export const heroSheetMethods = {
         if (open) {
             this.heldKeys = [];
             this.dom.sheetBody.replaceChildren(this.characterSheet({ showBase: false }));
+            this.askScores?.(); // the shared dungeon adds its leaderboard when the server answers
         } else {
             this.lastFrame = performance.now();
         }

@@ -10,7 +10,7 @@ The server runs the monsters for everyone (`src/monster-ai.js`) and settles thei
 
 | `t` | Fields | Meaning |
 | --- | --- | --- |
-| `join` | `seed`, `depth` (1-99), `name`, `hero` (the character sheet) | Enter a floor. Joining another floor leaves the current one, which is how stairs work. Joining the next depth down counts as taking the stairs. |
+| `join` | `seed`, `depth` (1-99), `name`, `hero` (the character sheet), `token`? | Enter a floor. Joining another floor leaves the current one, which is how stairs work. Joining the next depth down counts as taking the stairs. `token` (8-64 characters, kept with the hero) keeps one leaderboard row per hero across floors and reconnections. |
 | `move` | `i`, `j` | My hero stepped to this square. |
 | `attack` | `di`, `dj` | I swing at the square next to me in this direction. The server rolls the blow when it lands, 0.18 s later. |
 | `cast` | `spell` (`mysticBolt` with `target`, a monster id; or `flameSpurt` with `di`, `dj`) | Cast a spell. The server checks the skill, cooldown and fatigue, rolls the cast and the damage, and answers `cast`. |
@@ -24,6 +24,7 @@ The server runs the monsters for everyone (`src/monster-ai.js`) and settles thei
 | `sheet` | `hero` | My character sheet changed (gear, skills, coin). Checked once a second, and sent before every `cast`, `caltrop`, `trap` and `pray`. |
 | `leave` | | Leave the floor. Closing the socket does the same. |
 | `where` | `seed` | Which floors of this run have living players? Allowed before joining. |
+| `scores` | `seed` | The run's leaderboard. Allowed before joining. |
 | `ping` | `at` | Measure the delay. The server answers `pong` with the same `at`. |
 
 ## Server to browser
@@ -59,6 +60,7 @@ The server runs the monsters for everyone (`src/monster-ai.js`) and settles thei
 | `fallen` | `id`, `by` | A player died. |
 | `error` | `error` | The last message was refused. |
 | `floors` | `floors`: `[{ depth, players }]`, deepest first | The answer to `where`. A new character starts on the deepest one, caught up by src/catch-up.js. |
+| `scores` | `seed`, `rows`: `[{ rank, name, calling, depth, kills, crawlers, fallen, you? }]` | The run's top 10: deepest floor first, then monsters killed, then who got there first. `you` marks your own row. |
 | `pong` | `at` | The answer to `ping`. |
 
 Players can fight each other anywhere except the safe rooms (the market and the stairwell rooms).

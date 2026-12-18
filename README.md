@@ -56,8 +56,11 @@ pause for the shop or the menus here.
 Loot is first come, first served: potions on the floor, bodies and furniture go to whoever
 gets there first.
 
+The System AI announces arrivals, kills, deaths and the first one down the stairs, and hands out
+prizes for them.
+
 Still to come: a leprechaun's
-theft, prayer turning monsters, potions' armor against blows, and the announcer.
+theft, prayer turning monsters, and potions' armor against blows.
 
 ## Playing on a phone
 

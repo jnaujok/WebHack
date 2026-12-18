@@ -125,6 +125,12 @@ body {
     color: #f0c850;
 }
 
+/* The shared dungeon's announcer. */
+#log .announce {
+    color: #8fd3ff;
+    font-style: italic;
+}
+
 #potions {
     color: #ff9a8a;
 }

@@ -398,6 +398,27 @@ export const ACHIEVEMENTS = {
         text: 'You visited the merchant and bought nothing. He has added you to a list.',
         reward: null,
     },
+    // ---- The shared dungeon (?online): awarded by the server ----
+    openingAct: {
+        title: 'Opening Act',
+        text: 'First kill on a shared floor. Everyone else watched you do it. Some of them took notes.',
+        reward: { type: 'weapon', tier: 1 },
+    },
+    earlyExit: {
+        title: 'Early Exit',
+        text: 'First down the stairs while the others were still busy. Not running away. Advancing rearwards.',
+        reward: { type: 'adventurer', tier: 1 },
+    },
+    betrayal: {
+        title: 'Et Tu?',
+        text: 'You killed another crawler. The dungeon was going to do it anyway. You just got there first.',
+        reward: { type: 'trinket', tier: 2 },
+    },
+    lastStanding: {
+        title: 'Last One Standing',
+        text: 'Everyone else on the floor is dead. Was it skill? Was it luck? Was it you? Do not answer that.',
+        reward: { type: 'sympathy', tier: 2 },
+    },
     safeRoom: {
         title: 'Safe Space',
         text: 'You found a safe room. Monsters can\'t follow you in. Neither, sadly, can dignity.',

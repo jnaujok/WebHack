@@ -204,5 +204,27 @@ check(timerOut.some(([, m]) => m.t === 'collapsed') && doomed.collapsed, 'the fl
 check(timerOut.filter(([, m]) => m.t === 'fallen' && m.by === 'the collapsing floor').length === 2 && doomed.players.get(d1).state.dead, 'everyone still on it falls');
 check(doomed.tick(0.05).length === 0, 'a collapsed floor is quiet');
 
+// ---- The announcer and the server's prizes ----
+const show = new FloorRoom('announce-test', 4);
+for (const m of show.monsters) m.busyUntil = 1e9;
+const s1 = show.join('Ana', hero('ana'));
+check(s1.out.some(([to, m]) => to === 'all' && m.t === 'announce' && m.text.includes('Ana') && m.text.includes('4')), 'arrivals are announced');
+const s2 = show.join('Bo', hero('bo')).id;
+const s3 = show.join('Cy', hero('cy')).id;
+const kills = [];
+show.woundMonster(show.monsters[0], 1e6, s1.id, 'weapon', kills);
+check(kills.some(([, m]) => m.t === 'announce' && m.text.includes('Ana')) && to(kills, s1.id).some((m) => m.t === 'award' && m.id === 'openingAct'), 'first blood is announced and awarded');
+const secondKill = [];
+show.woundMonster(show.monsters[1], 1e6, s2, 'weapon', secondKill);
+check(!secondKill.some(([, m]) => m.t === 'award' || m.t === 'announce'), 'only the first kill counts');
+const murder = [];
+show.hurt(show.players.get(s2), { afterArmor: 1e6 }, { player: show.players.get(s1.id), kind: 'blow' }, murder);
+check(to(murder, s1.id).some((m) => m.t === 'award' && m.id === 'betrayal') && murder.some(([, m]) => m.t === 'announce' && m.text.includes('Bo')), 'killing a player is announced and awarded');
+const last = show.health(s3, 0);
+check(to(last, s1.id).some((m) => m.t === 'award' && m.id === 'lastStanding'), 'the last one standing gets a prize');
+const down = show.descend(s1.id);
+check(to(down, s1.id).some((m) => m.t === 'award' && m.id === 'earlyExit') && to(down, s1.id).some((m) => m.t === 'prize' && m.box.tier === 1), 'first down the stairs wins a prize');
+check(show.descend(s1.id).length === 0, 'once per floor');
+
 console.log({ fails, ...seen, targets: seen.targets.size });
 if (fails) process.exitCode = 1;

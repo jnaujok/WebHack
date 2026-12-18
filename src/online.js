@@ -7,7 +7,8 @@ import { createWarrior } from './player.js';
 import { createFlameJet } from './effects.js';
 import { Connection, playUrl, wantedDepth } from './net.js';
 import { catchUp } from './catch-up.js';
-import { SKILLS, formatMoney, lightRadius } from './character.js';
+import { SKILLS, SPELLS, formatMoney, lightRadius, markUse, flameSpurt } from './character.js';
+import { spellFatigue } from './ability-rules.js';
 import { SEARCHABLE } from './inventory.js';
 import { ACHIEVEMENTS } from './achievements.js';
 import { BOX_TYPES, boxName } from './loot.js';
@@ -97,14 +98,23 @@ export const onlineMethods = {
         }
         if (this.dead) return;
         this.sheetTimer = (this.sheetTimer ?? 0) + dt;
-        if (this.sheetTimer >= SHEET_CHECK_SECONDS) {
-            this.sheetTimer = 0;
-            const sheet = JSON.stringify(this.hero);
-            if (sheet !== this.lastSentSheet) {
-                this.lastSentSheet = sheet;
-                this.net.sendNow({ t: 'sheet', hero: this.hero });
-            }
-        }
+        if (this.sheetTimer >= SHEET_CHECK_SECONDS) this.sendSheet();
+    },
+
+    // The character sheet goes to the server when it changes (checked every second, and before
+    // every skill or spell, so a rope bought a moment ago can be set as a trap).
+    sendSheet() {
+        this.sheetTimer = 0;
+        const sheet = JSON.stringify(this.hero);
+        if (sheet === this.lastSentSheet) return;
+        this.lastSentSheet = sheet;
+        this.net.sendNow({ t: 'sheet', hero: this.hero });
+    },
+
+    // A skill or spell for the server to roll ('cast', 'caltrop', 'trap', 'pray').
+    sendAbility(message) {
+        if (this.netReady) this.sendSheet();
+        this.net.sendNow(message);
     },
 
     onServerMessage(message) {
@@ -255,16 +265,31 @@ export const onlineMethods = {
         this.net.sendNow({ t: 'attack', di, dj });
     },
 
-    // Damage this browser settled (spells, traps, caltrops, burning squares, thorns): the server
-    // applies it and decides the kill, which comes back as 'died'.
-    sendDamage(target, amount, message, source) {
-        target.awake = true;
-        if (amount <= 0) return this.log(message);
-        if (target.type.disguise && !target.revealed) this.revealMimic(target);
-        this.pendingKills ??= new Map();
-        this.pendingKills.set(target.id, { message, source, overkill: amount >= target.hp * 2 });
-        this.net.sendNow({ t: 'damage', id: target.id, amount, source });
-        this.log(message);
+    // Our spell, caltrop, trap or toe ring hit a monster (the server's roll). A kill follows as
+    // 'died', which tells the tale with this message.
+    showAbilityHit(m, { source, hit, damage, total, armor, count, trap, holds }, hpBefore) {
+        const { name } = m.type;
+        let message;
+        if (source === 'bolt') {
+            this.audio.play('boltHit');
+            message = damage ? `${count} mystic bolts strike the ${name} for ${damage}.` : `Your ${count} bolts splash off the ${name}'s armor (${total} vs ${armor}).`;
+        } else if (source === 'flame') {
+            this.audio.play('burn');
+            message = damage ? `The flames burn the ${name} for ${damage}.` : `The ${name}'s armor shrugs off the flames.`;
+        } else if (source === 'caltrop') {
+            if (hit) this.audio.play('caltropHit');
+            message = !hit ? `Your caltrop misses the ${name}.` : damage ? `Your caltrop strikes the ${name} for ${damage}.` : `The caltrop bounces off the ${name}.`;
+        } else if (source === 'trap') {
+            this.audio.play('snap');
+            message = `Your ${trap ?? 'trap'} springs on the ${name} for ${damage}${holds ? ' and holds it fast' : ''}!`;
+        } else if (source === 'thorns') {
+            message = `Petty retribution: your toe ring stings the ${name} for ${damage}.`;
+        } else return;
+        if (damage > 0 && source !== 'flame' && source !== 'thorns') this.audio.play(HIT_SOUNDS[m.type.key] ?? 'hitFlesh');
+        if (damage > 0 && damage >= hpBefore) {
+            this.pendingKills ??= new Map();
+            this.pendingKills.set(m.id, { message, source, overkill: damage >= hpBefore * 2 });
+        } else this.log(message);
     },
 
     // Which way a monster turns to face the player it is going for.
@@ -387,6 +412,9 @@ const SERVER_MESSAGES = {
         let label = attacker;
         if (m && kind === 'breath') label = { name: m.type.breath.spell ? `${m.type.name}'s frost bolt` : `${m.type.name}'s ${m.type.breath.element === 'fire' ? 'fiery' : 'freezing'} breath` };
         if (m && kind === 'blast') label = { name: `${m.type.name}'s blast` };
+        if (m && kind === 'acid') label = { name: `${m.type.name}'s acid` };
+        if (m && kind === 'spores') label = { name: `cloud of ${m.type.name} spores` };
+        if (kind === 'acid' && this.count('acidSplashes') === 5) this.achieve('acidBath');
         if (!revived) this.hero.health = Math.min(this.hero.maxHealth, health + damage);
         this.damagePlayer({ afterArmor: damage, absorbed }, label, m);
         if (!revived) this.hero.health = health;
@@ -415,14 +443,20 @@ const SERVER_MESSAGES = {
         const { by, monster, player, hit, damage, hp } = message;
         const mine = by === this.netId;
         if (player !== undefined) return mine && this.showPvpBlow(message);
+        if (mine && message.refused) {
+            this.hero.caltrops = (this.hero.caltrops ?? 0) + 1; // the server didn't take it: have it back
+            return this.updateHud();
+        }
         const m = this.monsterById(monster);
         if (!m || m.dead) return;
         m.awake = true;
+        const hpBefore = m.hp;
         if (hp !== undefined) {
             m.hp = hp;
             m.model.hurt(Math.max(hp, 0) / m.type.maxHp);
         }
-        if (!mine || message.source) return; // reported damage was logged when it was sent
+        if (!mine) return;
+        if (message.source) return this.showAbilityHit(m, message, hpBefore);
         const { type } = m;
         if (!hit) {
             this.audio.play('whiff');
@@ -439,7 +473,73 @@ const SERVER_MESSAGES = {
             this.audio.play(HIT_SOUNDS[type.key] ?? 'hitFlesh');
             this.log(`You hit the ${type.name} for ${damage}.${message.openEnded ? ' A tremendous blow!' : ''}`);
         }
-        this.touched(m);
+    },
+
+    // The server's answer to our 'cast': fatigue is spent either way, and a success is drawn
+    // (the damage follows as 'struck').
+    cast({ spell: key, success, roll, chance, refused, count, target, di, dj }) {
+        const spell = SPELLS[key];
+        if (!spell) return;
+        const { hero } = this;
+        if (refused) {
+            const why = { tired: 'You are too exhausted.', target: 'Your target slipped out of sight.', cooldown: 'Too soon to cast again.', room: 'There is no room for the flame there.' }[refused];
+            return why && this.log(`${spell.name} fails. ${why}`, 'bad');
+        }
+        hero.fatigue += spellFatigue(hero, spell);
+        if (!success) return this.fizzle(spell, roll, chance, 0);
+        hero.casts[key] = (hero.casts[key] ?? 0) + 1;
+        markUse(hero, spell.skill);
+        if (key === 'mysticBolt') {
+            const m = this.monsterById(target);
+            this.audio.play('castBolt');
+            if (m) this.drawBolts(this.player.position.clone().add(new THREE.Vector3(0, 1.35, 0)), m, count);
+        } else {
+            this.drawFlame(this.player.position, this.cell.i + di, this.cell.j + dj, flameSpurt(hero).seconds);
+        }
+        this.updateHud();
+    },
+
+    // Another player's spells, for show.
+    bolt({ by, target, count }) {
+        const caster = this.others.get(by);
+        const m = this.monsterById(target);
+        if (!caster || !m || !caster.warrior.group.visible) return;
+        this.drawBolts(caster.warrior.group.position.clone().add(new THREE.Vector3(0, 1.35, 0)), m, Math.min(count, 20));
+    },
+
+    flame({ by, i, j, seconds }) {
+        const caster = this.others.get(by);
+        if (!caster || !this.heroSees({ i, j })) return;
+        this.drawFlame(caster.warrior.group.position, i, j, Math.min(seconds, 20));
+    },
+
+    // Our trap went off (the damage follows as 'struck'), or the server would not have it there.
+    sprung({ i, j, refused }) {
+        const index = this.traps.findIndex((t) => t.i === i && t.j === j);
+        if (index >= 0) {
+            this.levelGroup.remove(this.traps[index].model.group);
+            this.traps.splice(index, 1);
+        }
+        if (refused) {
+            this.hero.snares = (this.hero.snares ?? 0) + 1;
+            this.log("You can't set a trap here.");
+            this.updateHud();
+        }
+    },
+
+    prayed({ refused, answered, roll, bonus, turned = [] }) {
+        if (refused) return this.log('Your prayer goes unheard. Too soon.');
+        markUse(this.hero, 'prayer');
+        this.prayerAnswered(answered, roll, bonus, turned.map((id) => this.monsterById(id)).filter(Boolean));
+    },
+
+    // A monster's touch froze us (a floating eye's gaze, a cloud of spores).
+    paralysed({ seconds, why, by }) {
+        const name = this.monsterById(by)?.type.name ?? 'thing';
+        if (why === 'gaze') {
+            this.paralyze(seconds, `You meet the ${name}'s gaze... and cannot move!`);
+            this.achieve('frozenByEye');
+        } else this.paralyze(seconds, 'The spores make your head spin!');
     },
 
     died({ id, by }) {

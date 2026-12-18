@@ -8,6 +8,14 @@ import {
     SKILLS, FATIGUE, spellChance, rollHealing, rollToHit, rollDamage, skillLevel, markUse, divineBonus, trapFor,
 } from './character.js';
 
+export const CALTROP_RANGE = 4; // squares a caltrop can be hurled
+export const CALTROP_COOLDOWN = 0.7;
+export const CALTROP_FLIGHT = 0.22; // seconds in the air
+export const SNARE_HOLD_SECONDS = 2.5;
+export const PRAYER_COOLDOWN = 12;
+export const SPELL_COOLDOWN = 0.9; // seconds between spells (a cast takes a turn segment)
+export const CASTING_WINDOW = 1; // damage taken this long before a spell goes off spoils it
+export const BOLT_FLIGHT = 0.28;
 export const TURN_UNDEAD_TARGET = 12; // d20 + divine bonus needed to turn the undead (GM's call in the book)
 
 /**

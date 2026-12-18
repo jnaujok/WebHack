@@ -29,6 +29,9 @@ export const abilityMethods = {
         if (!hero.caltrops) return this.log('You have no caltrops. The trapper sells them.');
         const target = this.targetInLine(CALTROP_RANGE);
         if (!target) return this.log('No foe in sight to hurl a caltrop at.');
+        // In the shared dungeon the server rolls the throw (asked before the caltrop leaves our
+        // count, which the server keeps too); the hit comes back as 'struck'.
+        if (this.net) this.sendAbility({ t: 'caltrop', target: target.id, di: this.facingDir[0], dj: this.facingDir[1] });
         hero.caltrops--;
         this.caltropReadyAt = this.time + CALTROP_COOLDOWN;
         markUse(hero, 'caltrops');
@@ -41,6 +44,8 @@ export const abilityMethods = {
         model.group.position.copy(from);
         this.levelGroup.add(model.group);
         this.projectiles.push({ model, from, to, t: 0 });
+        this.updateHud();
+        if (this.net) return;
 
         this.schedule(CALTROP_FLIGHT, () => {
             if (target.dead) return;
@@ -53,7 +58,6 @@ export const abilityMethods = {
             if (damage.afterArmor === 0) return this.log(`The caltrop bounces off the ${type.name}.`);
             this.damageMonster(target, damage.afterArmor, `Your caltrop strikes the ${type.name} for ${damage.afterArmor}.`, 'caltrop');
         });
-        this.updateHud();
     },
 
     updateProjectiles(dt) {
@@ -81,6 +85,7 @@ export const abilityMethods = {
         }
         const limit = trapLimit(hero);
         if (this.traps.length >= limit) return this.log(`You can only keep ${limit} trap${limit > 1 ? 's' : ''} set at your skill level.`);
+        if (this.net) this.sendAbility({ t: 'trap' }); // the server springs it (and only we know it is there)
         hero.snares--;
         this.addTrap(i, j);
         this.audio.play('trapSet');
@@ -99,6 +104,7 @@ export const abilityMethods = {
     // snare takes the legs rather than the breastplate, so here armor is ignored. Snares and
     // worse also hold the monster in place for a moment.
     checkTrap(monster) {
+        if (this.net) return; // the server's monsters spring the server's traps ('sprung')
         const trapIndex = this.traps.findIndex((t) => t.i === monster.i && t.j === monster.j);
         if (trapIndex < 0) return;
         const [placed] = this.traps.splice(trapIndex, 1);
@@ -147,15 +153,34 @@ export const abilityMethods = {
         const { success, roll, chance } = castSpell(hero, key, spell, hurt);
         this.lastCastAt = this.time;
         this.warrior.cast();
-        if (!success) {
-            if (this.count('fizzles') === 3) this.achieve('fizzles3');
-            this.audio.play('fizzle');
-            this.addEffect(createFizzle(this.player.position.clone().add(new THREE.Vector3(0, 1.4, 0))));
-            this.log(`${spell.name} fizzles (${roll} vs ${chance}%${hurt ? `, spoiled by ${hurt} damage` : ''}).`, 'bad');
-            this.updateHud();
-            return false;
+        if (!success) this.fizzle(spell, roll, chance, hurt);
+        return success;
+    },
+
+    fizzle(spell, roll, chance, hurt) {
+        if (this.count('fizzles') === 3) this.achieve('fizzles3');
+        this.audio.play('fizzle');
+        this.addEffect(createFizzle(this.player.position.clone().add(new THREE.Vector3(0, 1.4, 0))));
+        this.log(`${spell.name} fizzles (${roll} vs ${chance}%${hurt ? `, spoiled by ${hurt} damage` : ''}).`, 'bad');
+        this.updateHud();
+    },
+
+    // In the shared dungeon the server rolls the cast and the damage: we ask, and draw its answer.
+    askToCast(key, details) {
+        this.lastCastAt = this.time;
+        this.warrior.cast();
+        this.sendAbility({ t: 'cast', spell: key, ...details });
+    },
+
+    // Mystic bolts curving from a caster (a position) to a monster.
+    drawBolts(from, target, count) {
+        const aim = () => target.model.group.position.clone().add(new THREE.Vector3(0, 1, 0));
+        for (let k = 0; k < count; k++) {
+            this.schedule(k * 0.05, () => {
+                const curve = (k % 2 ? 1 : -1) * (0.3 + 0.15 * Math.floor(k / 2));
+                this.addEffect(createMysticBolt(from, aim(), { seconds: BOLT_FLIGHT, curve }));
+            });
         }
-        return true;
     },
 
     spellFatigue(spell) {
@@ -178,17 +203,11 @@ export const abilityMethods = {
         if (!target) return this.log('No foe in sight for your Mystic Bolt.');
         this.spellReadyAt = this.time + SPELL_COOLDOWN;
         this.facing = Math.atan2(target.i - this.cell.i, target.j - this.cell.j);
+        if (this.net) return this.askToCast('mysticBolt', { target: target.id });
         if (!this.castSucceeds('mysticBolt')) return;
         this.audio.play('castBolt');
         const count = mysticBolts(this.hero);
-        const from = this.player.position.clone().add(new THREE.Vector3(0, 1.35, 0));
-        const aim = () => target.model.group.position.clone().add(new THREE.Vector3(0, 1, 0));
-        for (let k = 0; k < count; k++) {
-            this.schedule(k * 0.05, () => {
-                const curve = (k % 2 ? 1 : -1) * (0.3 + 0.15 * Math.floor(k / 2));
-                this.addEffect(createMysticBolt(from, aim(), { seconds: BOLT_FLIGHT, curve }));
-            });
-        }
+        this.drawBolts(this.player.position.clone().add(new THREE.Vector3(0, 1.35, 0)), target, count);
         this.schedule(BOLT_FLIGHT, () => {
             if (target.dead) return;
             const { type } = target;
@@ -209,16 +228,22 @@ export const abilityMethods = {
         const [di, dj] = this.facingDir;
         if (!canMove(this.dungeon, this.cell.i, this.cell.j, di, dj)) return this.log('There is no room for the flame there.');
         this.spellReadyAt = this.time + SPELL_COOLDOWN;
+        if (this.net) return this.askToCast('flameSpurt', { di, dj });
         if (!this.castSucceeds('flameSpurt')) return;
-        this.audio.play('flame');
         const fire = flameSpurt(this.hero);
         const i = this.cell.i + di;
         const j = this.cell.j + dj;
-        const from = this.player.position.clone().add(new THREE.Vector3(di * 0.4, 1.3, dj * 0.4));
-        const to = this.cellToWorld(i, j).add(new THREE.Vector3(0, 0.5, 0));
-        this.addEffect(createFlameJet(from, to, fire.seconds));
+        this.drawFlame(this.player.position, i, j, fire.seconds);
         this.fires.push({ i, j, until: this.time + fire.seconds, nextBurn: this.time + 0.15, fire });
         this.updateHud();
+    },
+
+    // A jet of fire from a caster (a position) into square (i, j), burning for `seconds`.
+    drawFlame(position, i, j, seconds) {
+        this.audio.play('flame');
+        const to = this.cellToWorld(i, j).add(new THREE.Vector3(0, 0.5, 0));
+        const from = position.clone().add(new THREE.Vector3(0, 1.3, 0)).lerp(to, 0.15);
+        this.addEffect(createFlameJet(from, to, seconds));
     },
 
     burnFires() {
@@ -277,14 +302,18 @@ export const abilityMethods = {
         if (this.time < (this.prayReadyAt ?? 0)) return this.log('You have prayed too recently.');
         this.prayReadyAt = this.time + PRAYER_COOLDOWN;
         this.audio.play('pray');
+        if (this.net) return this.sendAbility({ t: 'pray' }); // the server rolls it ('prayed')
         const undead = this.monsters.filter((m) => !m.dead && isUnholy(m.type) && this.heroSees(m));
         const { answered, roll, bonus } = prayToTurn(hero, undead, this.time);
+        this.prayerAnswered(answered, roll, bonus, undead);
+    },
+
+    prayerAnswered(answered, roll, bonus, turned) {
         if (!answered) {
             return this.log(`Your prayer goes unanswered (${roll}${signed(bonus)} vs ${TURN_UNDEAD_TARGET}).`);
         }
-        if (!undead.length) return this.log('Your prayer is heard, and you feel at peace. Nothing unholy is near.', 'good');
-        this.net?.sendNow({ t: 'turn', ids: undead.map((m) => m.id), seconds: 3 + level }); // the server runs them
-        const fled = undead.length === 1 ? `The ${undead[0].type.name} flees` : `${undead.length} unholy foes flee`;
+        if (!turned.length) return this.log('Your prayer is heard, and you feel at peace. Nothing unholy is near.', 'good');
+        const fled = turned.length === 1 ? `The ${turned[0].type.name} flees` : `${turned.length} unholy foes flee`;
         this.log(`Divine radiance! ${fled} from you (${roll}${signed(bonus)}).`, 'good');
         this.achieve('turned');
     },

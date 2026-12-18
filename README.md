@@ -66,7 +66,8 @@ A new character starts on the deepest floor where other crawlers are still alive
 `&depth=N` to pick one), fast-forwarded through the floors they skipped: trained skills, better
 armor and light, coin, draughts and loot boxes.
 
-Leprechauns, prayers and potions work here as they do alone: the server knows about them too.
+Leprechauns, prayers and potions work here as they do alone. The server rolls every blow, spell,
+caltrop, trap and prayer itself, so no browser decides how hard its own hero hits.
 
 ## Playing on a phone
 

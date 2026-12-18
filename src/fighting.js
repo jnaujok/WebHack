@@ -220,7 +220,7 @@ export const fightingMethods = {
             }
         }
         const thorns = itemBonus(hero, 'thorns');
-        if (thorns && attacker && !attacker.dead) {
+        if (thorns && attacker && !attacker.dead && !this.net) { // the server's toe ring stings online
             this.schedule(0.05, () => !attacker.dead && this.damageMonster(attacker, thorns, `Petty retribution: your toe ring stings the ${type.name} for ${thorns}.`, 'thorns'));
         }
         recordHit(this.me, damage.afterArmor, this.time); // resets healing; spoils spells being cast
@@ -349,7 +349,7 @@ export const fightingMethods = {
 
     // Shared by sword, caltrops and traps: wound a monster, and handle its death and loot.
     damageMonster(target, amount, message, source = 'weapon') {
-        if (this.net) return this.sendDamage(target, amount, message, source); // the server decides the kill
+        if (this.net) return; // in the shared dungeon the server settles every wound
         const { type } = target;
         target.awake = true;
         if (amount <= 0) return this.log(message);

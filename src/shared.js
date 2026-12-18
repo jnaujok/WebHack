@@ -30,19 +30,15 @@ export const MONSTER_SIGHT = 6; // squares: monsters notice your torch from furt
 export { SWORD_IMPACT_SECONDS } from './combat-rules.js';
 export const FADE_SECONDS = 0.45; // black-out while moving between levels
 export const STUN_SECONDS = 1.5; // reeling from a massive blow (failed willpower check)
-export const CALTROP_RANGE = 4; // squares a caltrop can be hurled
-export const CALTROP_COOLDOWN = 0.7;
-export const CALTROP_FLIGHT = 0.22; // seconds in the air
-export const SNARE_HOLD_SECONDS = 2.5;
-export const PRAYER_COOLDOWN = 12;
-export const SPELL_COOLDOWN = 0.9; // seconds between spells (a cast takes a turn segment)
 export const HEAL_COOLDOWN = 4;
-export const CASTING_WINDOW = 1; // damage taken this long before a spell goes off spoils it
-export const BOLT_FLIGHT = 0.28;
 export const ACHIEVEMENT_SECONDS = 4.5; // how long each announcement stays up (real time)
 export const SEE_THROUGH_OPACITY = 0.2; // walls between the camera and the hero fade to this
 export { POISON_SECONDS, POISON_TICK } from './hero-state.js'; // venom's timing lives with the hero's state
 export { TURN_UNDEAD_TARGET } from './ability-rules.js'; // the rule lives with prayer's other rules
+// The timing of skills and spells lives with their rules too (the shared dungeon's server uses it).
+export {
+    CALTROP_RANGE, CALTROP_COOLDOWN, CALTROP_FLIGHT, SNARE_HOLD_SECONDS, PRAYER_COOLDOWN, SPELL_COOLDOWN, CASTING_WINDOW, BOLT_FLIGHT,
+} from './ability-rules.js';
 // Real-time adaptation of resting: the book heals 1 health per day of rest; here health creeps
 // back slowly once nothing has hit you for a while.
 export const REGEN_DELAY = 8;

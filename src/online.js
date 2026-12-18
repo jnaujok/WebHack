@@ -14,7 +14,9 @@ import { ACHIEVEMENTS } from './achievements.js';
 import { BOX_TYPES, boxName } from './loot.js';
 import { STEP_SECONDS, HIT_SOUNDS, DEATH_SOUNDS, SQUARE_SIZE, signed } from './shared.js';
 
-const SHEET_CHECK_SECONDS = 1; // how often the character sheet is compared with the last one sent
+const SHEET_CHECK_SECONDS = 1;
+export const OOF_SECONDS = 1; // walking into another crawler stops you this long
+export const BUMP_MEMORY = 2.5; // push into the same crawler again within this long (after the oof) and it's a swing // how often the character sheet is compared with the last one sent
 
 export const onlineMethods = {
     // ---- The connection ----
@@ -263,6 +265,31 @@ export const onlineMethods = {
     // ---- Our own actions, sent to the server ----
 
     // The swing is drawn and heard here at once; the server rolls the blow and answers with 'struck'.
+    // The living crawler (another player) standing on square (i, j), if any.
+    otherAt(i, j) {
+        return [...this.others.values()].find((o) => !o.dead && o.cell.i === i && o.cell.j === j) ?? null;
+    },
+
+    // Walked into another crawler: the first time it's an "oof" (stopped for a second); keep pushing
+    // and it becomes a swing at them, except in a safe room, where nobody can fight.
+    bumpInto(other) {
+        const now = this.time;
+        if (now < (this.oofUntil ?? 0)) return;
+        const safe = this.isSafe(this.cell.i, this.cell.j) || this.isSafe(other.cell.i, other.cell.j);
+        const again = this.lastBump?.id === other.id && now - this.lastBump.at <= OOF_SECONDS + BUMP_MEMORY;
+        if (again && !safe) {
+            if (now >= (this.attackReadyAt ?? 0)) this.log(`You give up on politeness and swing at ${other.name}.`, 'bad');
+            this.lastBump.at = now; // keep pushing, keep swinging
+            return this.playerAttack();
+        }
+        this.lastBump = { id: other.id, at: now };
+        this.oofUntil = now + OOF_SECONDS;
+        this.move = null;
+        this.audio.play('dodge');
+        this.log(`Oof! You walk into ${other.name}.${safe ? '' : ' Keep pushing and it becomes a fight.'}`);
+        this.net.sendNow({ t: 'bump', id: other.id });
+    },
+
     // The run's leaderboard, from the server: shown on the character sheet (C).
     askScores(tellRank = false) {
         if (!this.net) return;
@@ -357,6 +384,14 @@ export const onlineMethods = {
 
 // What the server tells us, by message type (docs/multiplayer-protocol.md).
 const SERVER_MESSAGES = {
+    // Another crawler walked into us.
+    bumped({ by }) {
+        const other = this.others.get(by);
+        if (!other || this.dead) return;
+        this.audio.play('dodge');
+        this.log(`Oof! ${other.name} walks into you.`);
+    },
+
     // The run's leaderboard (answer to 'scores').
     scores({ seed, rows }) {
         if (seed !== this.runSeed || !Array.isArray(rows)) return;

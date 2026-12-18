@@ -116,11 +116,27 @@ export class FloorRoom {
         const dj = j - cell.j;
         const legal = Math.abs(di) + Math.abs(dj) === 1 && canMove(this.dungeon, cell.i, cell.j, di, dj)
             && !this.isMerchant(i, j) && !this.monsters.some((m) => !m.dead && m.i === i && m.j === j)
+            && !this.playerAt(i, j, player)
             && !(this.time < (player.state.heldUntil ?? 0));
         if (!legal) return [[id, { t: 'correct', i: cell.i, j: cell.j }]];
         player.state.cell = { i, j };
         player.state.facingDir = [di, dj];
         return [[{ except: id }, { t: 'moved', id, i, j }]];
+    }
+
+    /** The living player on square (i, j) other than `except`, if any: nobody walks through anybody. */
+    playerAt(i, j, except = null) {
+        return [...this.players.values()].find((p) => p !== except && !p.state.dead && p.state.cell.i === i && p.state.cell.j === j) ?? null;
+    }
+
+    /** A player walked into another one (`otherId`), next to them: the other hears the "oof". */
+    bump(id, otherId) {
+        const player = this.players.get(id);
+        const other = this.players.get(otherId);
+        if (!player || !other || player === other || player.state.dead || other.state.dead) return [];
+        const { cell } = player.state;
+        if (Math.abs(cell.i - other.state.cell.i) + Math.abs(cell.j - other.state.cell.j) !== 1) return [];
+        return [[other.id, { t: 'bumped', by: id }]];
     }
 
     // ---- The clock ----

@@ -11,7 +11,8 @@ The server runs the monsters for everyone (`src/monster-ai.js`) and settles thei
 | `t` | Fields | Meaning |
 | --- | --- | --- |
 | `join` | `seed`, `depth` (1-99), `name`, `hero` (the character sheet), `token`? | Enter a floor. Joining another floor leaves the current one, which is how stairs work. Joining the next depth down counts as taking the stairs. `token` (8-64 characters, kept with the hero) keeps one leaderboard row per hero across floors and reconnections. |
-| `move` | `i`, `j` | My hero stepped to this square. |
+| `move` | `i`, `j` | My hero stepped to this square. Refused (`correct`) onto a wall, a monster, a merchant or another living player. |
+| `bump` | `id` | I walked into player `id`, who is next to me. They hear `bumped`. (The browser stops for a 1 s "oof"; pushing again soon after swings at them, except in a safe room.) |
 | `attack` | `di`, `dj` | I swing at the square next to me in this direction. The server rolls the blow when it lands, 0.18 s later. |
 | `cast` | `spell` (`mysticBolt` with `target`, a monster id; or `flameSpurt` with `di`, `dj`) | Cast a spell. The server checks the skill, cooldown and fatigue, rolls the cast and the damage, and answers `cast`. |
 | `caltrop` | `target`, `di`, `dj` | Hurl a caltrop at the first monster in line. The server rolls it when it lands. |
@@ -39,6 +40,7 @@ The server runs the monsters for everyone (`src/monster-ai.js`) and settles thei
 | `steps` | `m`: `[[monster id, i, j], ...]` | Monsters that moved this tick, batched 20 times a second. |
 | `monster` | `ev` (`woke`, `attack`, `breath`, `swell`, `reveal`), `id`, `target`? | A monster began something. Draw the wind-up. |
 | `swing` | `id`, `di`, `dj` | Another player swung. Draw it. |
+| `bumped` | `by` | Another player walked into you. |
 | `struck` | `by`, `monster` or `player`, `hit`, `damage`, `hp`, `source`?, ... | A blow landed. Blows on monsters go to everyone (with the monster's `hp`); misses and blows on players go only to the attacker. `safe` means the target stood in a safe room. `source` (`bolt`, `flame`, `caltrop`, `trap`, `thorns`, `blast`) marks a skill, spell or item rather than a weapon; `refused` means a caltrop was not thrown. |
 | `hurt` | `kind` (`blow`, `breath`, `blast`, `acid`, `spores`), `by` (monster) or `player` and `name`, `damage`, `absorbed`, `health`, `revived`? | Something landed on you. `health` is the server's count. `acid` and `spores` come from hitting such a monster. |
 | `paralysed` | `seconds`, `why` (`gaze`, `spores`), `by` | Hitting a monster froze you. |

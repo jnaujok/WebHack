@@ -67,6 +67,7 @@ function handle(room, id, message) {
         case 'cast': return room.cast(id, { spell: String(message.spell), target: Math.trunc(message.target), di: Math.trunc(message.di), dj: Math.trunc(message.dj) });
         case 'caltrop': return room.caltrop(id, { target: Math.trunc(message.target), di: Math.trunc(message.di), dj: Math.trunc(message.dj) });
         case 'trap': return room.trap(id);
+        case 'bump': return room.bump(id, Math.trunc(message.id));
         case 'pray': return room.pray(id);
         case 'search': return room.search(id, message);
         default: return null;

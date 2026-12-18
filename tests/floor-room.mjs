@@ -56,6 +56,21 @@ check(seen.steps > 20, `monsters walk (${seen.steps} steps)`);
 check(seen.attacks > 0 && seen.hurt > 0, `monsters attack and wound (${seen.attacks} attacks, ${seen.hurt} wounds)`);
 check(room.players.get(a.id).hero.health < 1000 || room.players.get(b.id).hero.health < 1000, 'the server keeps the wounds');
 
+// Nobody walks through anybody: a step onto another player is put back, and a bump is heard.
+{
+    const pa = room.players.get(a.id).state.cell;
+    const pb = room.players.get(b.id);
+    const side = [[1, 0], [-1, 0], [0, 1], [0, -1]].find(([di, dj]) => canMove(room.dungeon, pa.i, pa.j, di, dj) && !room.monsters.some((m) => !m.dead && m.i === pa.i + di && m.j === pa.j + dj));
+    const was = { ...pb.state.cell };
+    pb.state.cell = { i: pa.i + side[0], j: pa.j + side[1] };
+    const blocked = room.move(a.id, pb.state.cell.i, pb.state.cell.j);
+    check(to(blocked, a.id).some((m) => m.t === 'correct' && m.i === pa.i && m.j === pa.j), 'a step onto another player is refused');
+    check(to(room.bump(a.id, b.id), b.id).some((m) => m.t === 'bumped' && m.by === a.id), 'the one walked into hears the oof');
+    pb.state.cell = { i: pa.i + 5, j: pa.j };
+    check(room.bump(a.id, b.id).length === 0, 'no bumping from across the room');
+    pb.state.cell = was;
+}
+
 // Leaving.
 const left = room.leave(a.id);
 check(to(left, b.id).some((m) => m.t === 'left' && m.id === a.id) && room.players.size === 1, 'leaving is announced');

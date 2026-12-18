@@ -33,7 +33,7 @@ const text = (value, fallback) => (typeof value === 'string' ? value.slice(0, 40
 const key = (i, j) => `${i},${j}`;
 
 export class FloorRoom {
-    constructor(seed, depth, { floorSeconds = FLOOR_SECONDS } = {}) {
+    constructor(seed, depth, { floorSeconds = FLOOR_SECONDS, scores = null } = {}) {
         const floor = planFloor(seed, depth);
         this.seed = seed;
         this.depth = depth;
@@ -61,6 +61,7 @@ export class FloorRoom {
         this.fires = []; // Flame Spurt's burning squares
         this.traps = []; // { i, j, owner }: each seen only by the player who set it
         this.nextId = 1;
+        this.scores = scores; // the run's leaderboard (leaderboard.js), if the server keeps one
     }
 
     isSafe(i, j) {
@@ -82,11 +83,12 @@ export class FloorRoom {
      * A player arrives with their character sheet (`hero`). Returns { id, out } where out is a list
      * of [recipient id | 'all' | { except: id }, message].
      */
-    join(name, hero) {
+    join(name, hero, token = null) {
         const id = this.nextId++;
         if (this.collapsed) throw new Error('a collapsed floor takes no one'); // Dungeon makes a new one
-        const player = { id, name: String(name ?? 'Crawler').slice(0, NAME_LENGTH), hero, state: createHeroState(this.start) };
+        const player = { id, name: String(name ?? 'Crawler').slice(0, NAME_LENGTH), hero, state: createHeroState(this.start), token: token ?? `${this.depth}:${id}:${Math.random()}` };
         this.players.set(id, player);
+        const leads = this.scores?.arrive(this.seed, player.token, { name: player.name, calling: text(hero?.calling, 'warrior'), depth: this.depth });
         const out = [
             [id, {
                 t: 'welcome', id, seed: this.seed, depth: this.depth, start: this.start, collapseIn: this.collapseIn, players: this.playerList(), monsters: this.monsterList(),
@@ -95,6 +97,7 @@ export class FloorRoom {
             [{ except: id }, { t: 'joined', player: this.describe(player) }],
             this.say('arrive', { name: player.name }),
         ];
+        if (leads) out.push(this.say('newLeader', { name: player.name }));
         this.mostPlayers = Math.max(this.mostPlayers, this.players.size);
         return { id, out };
     }
@@ -296,6 +299,7 @@ export class FloorRoom {
         monster.dead = true;
         out.push(['all', { t: 'died', id: monster.id, by }]);
         const killer = this.players.get(by);
+        if (killer) this.scores?.kill(this.seed, killer.token);
         if (killer && this.once('blood')) out.push(this.say('firstBlood', { name: killer.name, monster: monster.type.name }), ...this.award(killer, 'openingAct'));
         this.dropLoot(monster, out);
         if (monster.type.explodes) this.burst(monster, out);
@@ -407,6 +411,8 @@ export class FloorRoom {
     // (the collapse has its own line).
     fall(player, by, { killer = null, monster = null, quiet = false } = {}) {
         player.state.dead = true;
+        this.scores?.fall(this.seed, player.token, by);
+        if (killer) this.scores?.betray(this.seed, killer.token);
         const out = [['all', { t: 'fallen', id: player.id, by }]];
         if (!quiet) {
             if (killer) out.push(this.say('fellToPlayer', { name: player.name, other: killer.name }), ...this.award(killer, 'betrayal'));

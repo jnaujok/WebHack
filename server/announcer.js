@@ -32,6 +32,10 @@ export const LINES = {
         '{name} is first down the stairs from floor {depth}. Everyone else: hurry up.',
         '{name} has left floor {depth} in a hurry. A prize for cowardice, er, efficiency.',
     ],
+    newLeader: [
+        '{name} takes the lead on floor {depth}. Everyone above them: you are losing.',
+        'New leader: {name}, on floor {depth}. The leaderboard has been updated. Feelings have not.',
+    ],
     collapse: [
         'Floor {depth} has collapsed. Anyone still on it has been promoted to rubble.',
         'And that is floor {depth} gone. Please do not ask for refunds.',

@@ -19,6 +19,7 @@ The server runs the monsters for everyone (`src/monster-ai.js`) and settles thei
 | `search` | `body` (a body's id) or `prop` (a furniture index in the plan's decor) | Search it, if it is within reach. |
 | `sheet` | `hero` | My character sheet changed (gear, skills, coin). Sent at most once a second. |
 | `leave` | | Leave the floor. Closing the socket does the same. |
+| `where` | `seed` | Which floors of this run have living players? Allowed before joining. |
 | `ping` | `at` | Measure the delay. The server answers `pong` with the same `at`. |
 
 ## Server to browser
@@ -45,6 +46,7 @@ The server runs the monsters for everyone (`src/monster-ai.js`) and settles thei
 | `searched` | `body` or `prop` | Someone else searched it. |
 | `fallen` | `id`, `by` | A player died. |
 | `error` | `error` | The last message was refused. |
+| `floors` | `floors`: `[{ depth, players }]`, deepest first | The answer to `where`. A new character starts on the deepest one, caught up by src/catch-up.js. |
 | `pong` | `at` | The answer to `ping`. |
 
 Players can fight each other anywhere except the safe rooms (the market and the stairwell rooms).

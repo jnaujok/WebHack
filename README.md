@@ -59,6 +59,10 @@ gets there first.
 The System AI announces arrivals, kills, deaths and the first one down the stairs, and hands out
 prizes for them.
 
+A new character starts on the deepest floor where other crawlers are still alive (or add
+`&depth=N` to pick one), fast-forwarded through the floors they skipped: trained skills, better
+armor and light, coin, draughts and loot boxes.
+
 Still to come: a leprechaun's
 theft, prayer turning monsters, and potions' armor against blows.
 

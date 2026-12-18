@@ -7,6 +7,12 @@ export function wantsOnline(search) {
     return new URLSearchParams(search).has('online');
 }
 
+/** ?depth=N starts a new character on floor N of the shared dungeon (1-99), or null. */
+export function wantedDepth(search) {
+    const depth = Math.trunc(Number(new URLSearchParams(search).get('depth')));
+    return depth >= 1 && depth <= 99 ? depth : null;
+}
+
 /** The server's address for a page served from `location` (same host and port, path /play). */
 export function playUrl({ protocol, host }) {
     return `${protocol === 'https:' ? 'wss' : 'ws'}://${host}/play`;

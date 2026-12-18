@@ -5,11 +5,13 @@
 import * as THREE from 'three';
 import { createWarrior } from './player.js';
 import { createFlameJet } from './effects.js';
-import { Connection, playUrl } from './net.js';
+import { Connection, playUrl, wantedDepth } from './net.js';
+import { catchUp } from './catch-up.js';
+import { SKILLS, formatMoney, lightRadius } from './character.js';
 import { SEARCHABLE } from './inventory.js';
 import { ACHIEVEMENTS } from './achievements.js';
 import { BOX_TYPES, boxName } from './loot.js';
-import { STEP_SECONDS, HIT_SOUNDS, DEATH_SOUNDS, signed } from './shared.js';
+import { STEP_SECONDS, HIT_SOUNDS, DEATH_SOUNDS, SQUARE_SIZE, signed } from './shared.js';
 
 const SHEET_CHECK_SECONDS = 1; // how often the character sheet is compared with the last one sent
 
@@ -21,7 +23,8 @@ export const onlineMethods = {
             onMessage: (message) => this.onServerMessage(message),
             onOpen: () => {
                 this.log('Connected to the shared dungeon.', 'good');
-                if (this.creating === false) this.joinFloor(); // not while still making a character
+                if (this.creating === false && !this.awaitingEntry) this.joinFloor(); // not while still making a character
+                else this.net.sendNow({ t: 'where', seed: this.runSeed }); // where the others are
             },
             onClose: () => {
                 if (this.netReady) this.log('Lost the shared dungeon. Reconnecting...', 'bad');
@@ -43,6 +46,28 @@ export const onlineMethods = {
         this.net.sendNow({ t: 'join', seed: this.runSeed, depth: this.depth, name: this.hero.name, hero: this.hero });
     },
 
+    // A new character starts where the action is: the deepest floor with living players (or
+    // ?depth=N), caught up on everything the floors above would have given them.
+    enterSharedDungeon() {
+        if (!this.liveFloors && !wantedDepth(location.search)) {
+            // Not heard yet where the others are: ask, and go in when the answer comes (or soon anyway).
+            this.awaitingEntry = true;
+            this.net.sendNow({ t: 'where', seed: this.runSeed });
+            setTimeout(() => this.awaitingEntry && SERVER_MESSAGES.floors.call(this, { floors: [] }), 4000);
+            return;
+        }
+        this.awaitingEntry = false;
+        const depth = wantedDepth(location.search) ?? this.liveFloors?.[0]?.depth ?? 1;
+        if (depth <= 1 || depth === this.depth) return this.joinFloor();
+        const summary = catchUp(this.hero, depth);
+        const skills = summary.skills.map(({ key, to }) => `${SKILLS[key].short} ${to}`).join(', ');
+        const gear = [summary.armor, summary.light].filter(Boolean).join(' and ');
+        this.log(`You start on floor ${depth}. To make it a fair fight, the System AI fast-forwards you through ${summary.floors} floor${summary.floors > 1 ? 's' : ''}:`, 'gold');
+        this.log(`${skills ? `${skills}. ` : ''}${gear ? `${gear}. ` : ''}${formatMoney(summary.money)}, ${summary.potions} healing draught${summary.potions === 1 ? '' : 's'} and ${summary.boxes} loot box${summary.boxes === 1 ? '' : 'es'}.`, 'gold');
+        this.warrior.setTorchRadius?.(lightRadius(this.hero) * SQUARE_SIZE);
+        this.startLevel(depth); // joins that floor's room
+    },
+
     // Every frame: other heroes walk, and changes to our own hero go to the server.
     updateOnline(dt) {
         if (!this.net) return;
@@ -61,6 +86,7 @@ export const onlineMethods = {
         const second = Math.floor(performance.now() / 1000);
         if (second !== this.hudSecond) {
             this.hudSecond = second;
+            if (this.creating && second % 5 === 0) this.net.sendNow({ t: 'where', seed: this.runSeed }); // keep it fresh
             this.updateHud(); // the collapse countdown
         }
         if (this.watching) this.followWatched();
@@ -84,6 +110,7 @@ export const onlineMethods = {
     onServerMessage(message) {
         if (message.t === 'welcome') return this.onWelcome(message);
         if (message.t === 'error') return console.warn('Shared dungeon:', message.error);
+        if (message.t === 'floors') return SERVER_MESSAGES.floors.call(this, message); // before we've joined
         if (!this.netReady || message.t === 'pong') return; // still on the stairs, or an old floor's news
         const handler = SERVER_MESSAGES[message.t];
         if (handler) handler.call(this, message);
@@ -264,6 +291,12 @@ export const onlineMethods = {
 
 // What the server tells us, by message type (docs/multiplayer-protocol.md).
 const SERVER_MESSAGES = {
+    // The floors of this run with living players, deepest first (answer to 'where').
+    floors({ floors }) {
+        this.liveFloors = Array.isArray(floors) ? floors : [];
+        if (this.awaitingEntry) this.enterSharedDungeon();
+    },
+
     joined({ player }) {
         this.addOther(player); // the announcer introduces them
     },

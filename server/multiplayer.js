@@ -11,8 +11,8 @@ const MAX_DEPTH = 99;
 
 /** Keeps every room and runs their clocks. `now()` is injectable for tests. */
 export class Dungeon {
-    constructor(roomOptions = {}) {
-        this.scores = new Leaderboard();
+    constructor(roomOptions = {}, { leaderboardFile = null } = {}) {
+        this.scores = new Leaderboard({ file: leaderboardFile });
         this.roomOptions = { ...roomOptions, scores: this.scores };
         this.rooms = new Map(); // "seed:depth" -> FloorRoom
     }
@@ -75,11 +75,14 @@ function handle(room, id, message) {
 
 /**
  * Attaches the multiplayer endpoint to an http server. `floorSeconds` shortens the floors' timers
- * (for tests). Returns { wss, dungeon, stop() }.
+ * (for tests); `leaderboardFile` is where the leaderboard is kept (none: in memory only).
+ * Returns { wss, dungeon, stop() }.
  */
-export function attachMultiplayer(server, { path = '/play', floorSeconds } = {}) {
+export function attachMultiplayer(server, { path = '/play', floorSeconds, leaderboardFile = null } = {}) {
     const wss = new WebSocketServer({ server, path, maxPayload: MAX_MESSAGE_BYTES, perMessageDeflate: false });
-    const dungeon = new Dungeon(floorSeconds ? { floorSeconds } : {});
+    const dungeon = new Dungeon(floorSeconds ? { floorSeconds } : {}, { leaderboardFile });
+    const flush = () => dungeon.scores.flush();
+    process.once('exit', flush); // the last changes are written even when the server is stopped abruptly
     const sockets = new Map(); // room -> Map(player id -> socket)
     let connections = 0;
     const socketsOf = (room) => {
@@ -155,6 +158,8 @@ export function attachMultiplayer(server, { path = '/play', floorSeconds } = {})
         dungeon,
         stop() {
             clearInterval(clock);
+            flush();
+            process.off('exit', flush);
             for (const client of wss.clients) client.terminate();
             wss.close();
         },

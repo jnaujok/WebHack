@@ -32,6 +32,10 @@ Whoever runs WebHack hosts a shared dungeon. On the host's computer, open the "S
 address the window shows (http://localhost:3000/?online). Friends on the same network open one of
 the http://<address>:3000/?online addresses the window lists.
 
+Each shared dungeon has a leaderboard (on the character sheet, C). The host keeps it in the data
+folder next to the WebHack program, so it lasts between runs. Delete data/leaderboard.json to
+start it over.
+
 Options
 -------
 

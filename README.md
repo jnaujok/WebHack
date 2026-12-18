@@ -70,7 +70,8 @@ Leprechauns, prayers and potions work here as they do alone. The server rolls ev
 caltrop, trap and prayer itself, so no browser decides how hard its own hero hits.
 
 Each dungeon has a leaderboard (deepest floor, then monsters killed) on the character sheet (C).
-The server keeps it in memory, so a restart clears it.
+The server saves it in `data/leaderboard.json` (beside the program in a release, or set
+`WEBHACK_DATA` to use another folder), so it survives restarts. Delete that file to start over.
 
 ## Playing on a phone
 

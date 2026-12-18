@@ -11,9 +11,9 @@ import { planFloor } from '../src/floor-plan.js';
 import { roomIndexGrid, canMove } from '../src/dungeon.js';
 import { canReach, rollLoot } from '../src/combat.js';
 import { runMonsters, canBreatheAt, revealMonster } from '../src/monster-ai.js';
-import { monsterBlow, breathDamage, heroBlow, heroAsTarget, SWORD_IMPACT_SECONDS } from '../src/combat-rules.js';
-import { createHeroState, isBuffed } from '../src/hero-state.js';
-import { armorRank, rollDamage, swingCooldown } from '../src/character.js';
+import { monsterBlow, breathDamage, heroBlow, heroAsTarget, stealCoins, hideawaySquare, SWORD_IMPACT_SECONDS } from '../src/combat-rules.js';
+import { createHeroState, isBuffed, giveBuff } from '../src/hero-state.js';
+import { armorRank, rollDamage, swingCooldown, isUnholy } from '../src/character.js';
 import { itemBonus, useRevive } from '../src/loot.js';
 import { POTIONS, randomPotionType } from '../src/potions.js';
 import { announce } from './announcer.js';
@@ -24,6 +24,7 @@ export const TICK_SECONDS = 0.05; // the room's clock steps 20 times a second
 export const NAME_LENGTH = 24;
 export const MAX_SPELL_DAMAGE = 500;
 // Every floor collapses a while after it opens: get down the stairs before it does.
+export const MAX_TURN_SECONDS = 13; // a prayer at the highest level (3 + level)
 export const FLOOR_SECONDS = 15 * 60;
 export const TIMER_WARNINGS = [300, 60, 30, 10]; // seconds left when everyone is warned // a single spell, trap or caltrop reported by a browser
 
@@ -185,6 +186,7 @@ export class FloorRoom {
             const blow = monsterBlow(monster.type, target.hero, this.armorOf(target));
             if (blow.outcome !== 'hit') return later.push([targetId, { t: 'missed', id: monster.id, why: blow.outcome, total: blow.total, dodge: blow.dodge }]);
             this.hurt(target, blow.damage, { monster, kind: 'blow' }, later);
+            if (monster.type.steals && !target.state.dead) this.steal(monster, target, later);
         });
     }
 
@@ -300,6 +302,7 @@ export class FloorRoom {
     // What a monster leaves: a body to search, or (a gas spore) its coin scattered on the floor.
     dropLoot(monster, out) {
         const loot = rollLoot(monster.type);
+        loot.money += monster.stolen ?? 0; // a thief's body still has what it took
         const { i, j } = monster;
         if (monster.type.explodes) {
             const dropped = [this.addItem({ kind: 'gold', amount: loot.money, i, j })];
@@ -315,6 +318,47 @@ export class FloorRoom {
         const placed = { id: this.nextItemId++, ...item };
         this.items.set(placed.id, placed);
         return placed;
+    }
+
+    // A leprechaun's hit takes a share of the victim's coin, and it vanishes elsewhere on the floor.
+    steal(thief, victim, out) {
+        const taken = stealCoins(victim.hero, thief);
+        if (!taken) return;
+        const occupied = (i, j) => this.monsters.some((m) => !m.dead && m.i === i && m.j === j)
+            || [...this.players.values()].some((p) => p.state.cell.i === i && p.state.cell.j === j);
+        const square = hideawaySquare(this.dungeon, victim.state.cell, (i, j) => !occupied(i, j) && !this.isSafe(i, j));
+        out.push([victim.id, { t: 'robbed', id: thief.id, amount: taken }]);
+        if (!square) return;
+        [thief.i, thief.j] = square;
+        thief.awake = false;
+        out.push(['all', { t: 'blink', id: thief.id, i: thief.i, j: thief.j }]);
+    }
+
+    // ---- What a player's abilities do on the server ----
+
+    /** A potion with a lasting effect (stoneskin, fire resistance...) was drunk: the server's blows heed it. */
+    buff(id, name, seconds) {
+        const player = this.players.get(id);
+        const potion = POTIONS[name];
+        const length = Math.min(Number(seconds), potion?.seconds ?? 0);
+        if (!player || player.state.dead || !(length > 0)) return [];
+        giveBuff(player.state, name, length, this.time);
+        return [];
+    }
+
+    /** A prayer that turned the unholy: the listed monsters near the player flee for `seconds`. */
+    turn(id, ids, seconds) {
+        const player = this.players.get(id);
+        const length = Math.min(Number(seconds), MAX_TURN_SECONDS);
+        if (!player || player.state.dead || !Array.isArray(ids) || !(length > 0)) return [];
+        const { cell } = player.state;
+        for (const monster of this.monsters) {
+            if (monster.dead || !ids.includes(monster.id) || !isUnholy(monster.type)) continue;
+            if (Math.abs(monster.i - cell.i) + Math.abs(monster.j - cell.j) > MONSTER_SIGHT * 2) continue;
+            monster.fleeUntil = this.time + length;
+            monster.awake = true;
+        }
+        return [];
     }
 
     // ---- Loot ----

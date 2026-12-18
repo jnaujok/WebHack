@@ -5,6 +5,7 @@ import { rollCharacter } from '../src/character.js';
 import { seededRandom } from '../src/random.js';
 import { canMove } from '../src/dungeon.js';
 import { SEARCHABLE } from '../src/inventory.js';
+import { monsterType } from '../src/combat.js';
 
 let fails = 0;
 const check = (ok, message) => {
@@ -225,6 +226,43 @@ check(to(last, s1.id).some((m) => m.t === 'award' && m.id === 'lastStanding'), '
 const down = show.descend(s1.id);
 check(to(down, s1.id).some((m) => m.t === 'award' && m.id === 'earlyExit') && to(down, s1.id).some((m) => m.t === 'prize' && m.box.tier === 1), 'first down the stairs wins a prize');
 check(show.descend(s1.id).length === 0, 'once per floor');
+
+// ---- Potions, prayers and thieves on the server ----
+const gaps = new FloorRoom('gaps-test', 3);
+for (const m of gaps.monsters) m.busyUntil = 1e9;
+const g1 = gaps.join('Ana', hero('ana')).id;
+const ana = gaps.players.get(g1);
+const bareArmor = gaps.armorOf(ana);
+gaps.buff(g1, 'stoneskin', 1e6);
+check(gaps.armorOf(ana) > bareArmor && ana.state.buffs.stoneskin <= gaps.time + 45, 'stoneskin counts on the server, for no longer than the potion lasts');
+gaps.buff(g1, 'nonsense', 10);
+check(!('nonsense' in ana.state.buffs), 'only real potions');
+const ghoul = gaps.monsters[0];
+ghoul.type = { ...ghoul.type, undead: true };
+Object.assign(ghoul, { i: ana.state.cell.i, j: ana.state.cell.j + 2, dead: false });
+const plain = gaps.monsters[1];
+plain.type = { ...plain.type, undead: false, fiend: false };
+gaps.turn(g1, [ghoul.id, plain.id], 99);
+check(ghoul.fleeUntil === gaps.time + 13 && plain.fleeUntil === undefined, 'a prayer turns the unholy only, for a limited time');
+// A leprechaun's hit takes coin, and the thief vanishes; its body gives the coin back.
+const thief = gaps.monsters[2];
+thief.type = { ...monsterType('leprechaun'), attack: 100, damage: { sides: 1, bonus: 50 } };
+ana.hero.money = 1000;
+ana.hero.health = ana.hero.maxHealth = 1000;
+Object.assign(thief, { i: ana.state.cell.i, j: ana.state.cell.j, dead: false });
+const robbery = [];
+const near = [[0, 1], [1, 0], [0, -1], [-1, 0]].find(([di, dj]) => canMove(gaps.dungeon, ana.state.cell.i, ana.state.cell.j, di, dj));
+[thief.i, thief.j] = [ana.state.cell.i + near[0], ana.state.cell.j + near[1]];
+ana.state.buffs = {};
+gaps.windUpBlow(thief, g1, robbery);
+for (let t = 0; t < 3; t += 0.05) robbery.push(...gaps.tick(0.05));
+const robbed = to(robbery, g1).find((m) => m.t === 'robbed');
+check(robbed && robbed.amount === 300 && ana.hero.money === 700 && thief.stolen === 300, 'a leprechaun takes 30% of the coin');
+check(robbery.some(([, m]) => m.t === 'blink' && m.id === thief.id) && Math.abs(thief.i - ana.state.cell.i) + Math.abs(thief.j - ana.state.cell.j) > 8, 'and vanishes far away');
+const thiefDeath = [];
+gaps.woundMonster(thief, 1e6, g1, 'weapon', thiefDeath);
+const thiefBody = [...gaps.remains.values()].at(-1);
+check(thiefBody.find.money >= 300, 'its body still has the coin');
 
 console.log({ fails, ...seen, targets: seen.targets.size });
 if (fails) process.exitCode = 1;

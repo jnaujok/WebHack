@@ -457,6 +457,24 @@ const SERVER_MESSAGES = {
         this.updateHud();
     },
 
+    // A leprechaun took a share of our coin (the server's count; ours follows).
+    robbed({ id, amount }) {
+        const m = this.monsterById(id);
+        this.hero.money = Math.max(0, this.hero.money - amount);
+        this.audio.play('coin');
+        this.log(`The ${m?.type.name ?? 'thief'} snatches ${formatMoney(amount)} and vanishes with a cackle!`, 'bad');
+        this.achieve('robbed');
+        this.updateHud();
+    },
+
+    // A monster vanished to another square (a thief making off).
+    blink({ id, i, j }) {
+        const m = this.monsterById(id);
+        if (!m || m.dead) return;
+        Object.assign(m, { i, j, move: null, awake: false });
+        m.model.group.position.copy(this.cellToWorld(i, j));
+    },
+
     // Loot (shared dungeon): first come, first served.
     items({ items }) {
         for (const item of items) this.addItem(item.kind, item.i, item.j, item.amount, item.potionType, item.id);

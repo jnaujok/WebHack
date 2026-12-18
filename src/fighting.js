@@ -196,7 +196,7 @@ export const fightingMethods = {
         if (type.poison) this.poisonHero(type);
         if (type.paralyze && !this.dead) this.paralyze(type.paralyze, `The ${type.name}'s claws numb you. You can't move!`);
         if (type.drain && !this.dead) this.drainSkill(type);
-        if (type.steals && !this.dead && !this.net) this.stealCoin(monster); // not yet in the shared dungeon
+        if (type.steals && !this.dead && !this.net) this.stealCoin(monster); // the shared dungeon's server does its own ('robbed')
         if (type.hold && !this.dead && !hold(this.me, type.hold, this.time)) {
             this.log(`The ${type.name} grabs for you, but you slip free.`, 'good');
         } else if (type.hold && !this.dead) {

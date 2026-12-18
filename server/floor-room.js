@@ -16,6 +16,7 @@ import { createHeroState, isBuffed } from '../src/hero-state.js';
 import { armorRank, rollDamage, swingCooldown } from '../src/character.js';
 import { itemBonus, useRevive } from '../src/loot.js';
 import { POTIONS, randomPotionType } from '../src/potions.js';
+import { announce } from './announcer.js';
 import { rollRemains, rollSearch, SEARCHABLE } from '../src/inventory.js';
 
 export const MONSTER_SIGHT = 6; // as in the browser (src/shared.js)
@@ -54,6 +55,8 @@ export class FloorRoom {
         this.collapseAt = floorSeconds;
         this.warned = new Set(TIMER_WARNINGS.filter((s) => s >= floorSeconds));
         this.collapsed = false;
+        this.firsts = new Set(); // moments that happen once per floor: 'blood', 'down', 'last'
+        this.mostPlayers = 0;
         this.events = []; // scheduled: { at, run }
         this.nextId = 1;
     }
@@ -88,7 +91,9 @@ export class FloorRoom {
                 items: [...this.items.values()], remains: [...this.remains.values()].map(({ find, ...body }) => body), looted: [...this.looted],
             }],
             [{ except: id }, { t: 'joined', player: this.describe(player) }],
+            this.say('arrive', { name: player.name }),
         ];
+        this.mostPlayers = Math.max(this.mostPlayers, this.players.size);
         return { id, out };
     }
 
@@ -160,8 +165,8 @@ export class FloorRoom {
         }
         if (left > 0) return;
         this.collapsed = true;
-        for (const player of this.players.values()) if (!player.state.dead) out.push(...this.fall(player, 'the collapsing floor'));
-        out.push(['all', { t: 'collapsed' }]);
+        for (const player of this.players.values()) if (!player.state.dead) out.push(...this.fall(player, 'the collapsing floor', { quiet: true }));
+        out.push(['all', { t: 'collapsed' }], this.say('collapse'));
     }
 
     schedule(delay, run) {
@@ -286,6 +291,8 @@ export class FloorRoom {
         if (monster.dead) return;
         monster.dead = true;
         out.push(['all', { t: 'died', id: monster.id, by }]);
+        const killer = this.players.get(by);
+        if (killer && this.once('blood')) out.push(this.say('firstBlood', { name: killer.name, monster: monster.type.name }), ...this.award(killer, 'openingAct'));
         this.dropLoot(monster, out);
         if (monster.type.explodes) this.burst(monster, out);
     }
@@ -365,9 +372,51 @@ export class FloorRoom {
         return this.health(id, hero.health);
     }
 
-    fall(player, by) {
+    // A player is out. `killer` is the player who did it, if one did; `quiet` skips the announcer
+    // (the collapse has its own line).
+    fall(player, by, { killer = null, monster = null, quiet = false } = {}) {
         player.state.dead = true;
-        return [['all', { t: 'fallen', id: player.id, by }]];
+        const out = [['all', { t: 'fallen', id: player.id, by }]];
+        if (!quiet) {
+            if (killer) out.push(this.say('fellToPlayer', { name: player.name, other: killer.name }), ...this.award(killer, 'betrayal'));
+            else if (monster) out.push(this.say('fellToMonster', { name: player.name, monster: monster.type.name }));
+            else out.push(this.say('fellOtherwise', { name: player.name, monster: by }));
+            const living = [...this.players.values()].filter((p) => !p.state.dead);
+            if (living.length === 1 && this.mostPlayers > 1 && this.once('last')) {
+                out.push(this.say('lastStanding', { name: living[0].name }), ...this.award(living[0], 'lastStanding'));
+            }
+        }
+        return out;
+    }
+
+    /** A player took the stairs down (they join the next floor next). The first each floor wins a prize. */
+    descend(id) {
+        const player = this.players.get(id);
+        if (!player || player.state.dead || !this.once('down')) return [];
+        return [this.say('firstDown', { name: player.name }), ...this.award(player, 'earlyExit'), ...this.prize(player, 'first down the stairs')];
+    }
+
+    // ---- The announcer and the server's prizes ----
+
+    say(moment, fill = {}) {
+        return ['all', { t: 'announce', text: announce(moment, { depth: this.depth, ...fill }) }];
+    }
+
+    once(moment) {
+        if (this.firsts.has(moment)) return false;
+        this.firsts.add(moment);
+        return true;
+    }
+
+    // An achievement (src/achievements.js) the browser records: once per character, box included.
+    award(player, id) {
+        return [[player.id, { t: 'award', id }]];
+    }
+
+    // A prize box on top: deeper floors give better boxes (tiers 0-5, Bronze to Celestial).
+    prize(player, why) {
+        const box = { type: 'adventurer', tier: Math.min(5, Math.floor(this.depth / 3)) };
+        return [[player.id, { t: 'prize', box, why }]];
     }
 
     armorOf(player) {
@@ -387,7 +436,7 @@ export class FloorRoom {
             t: 'hurt', kind, damage: damage.afterArmor, absorbed: damage.absorbed ?? 0, health: hero.health, revived: revived ?? undefined,
             ...(monster ? { by: monster.id } : { player: attacker.id, name: attacker.name }),
         }]);
-        if (hero.health === 0) out.push(...this.fall(player, monster ? monster.type.name : attacker.name));
+        if (hero.health === 0) out.push(...this.fall(player, monster ? monster.type.name : attacker.name, { killer: attacker, monster }));
     }
 
     // ---- Snapshots for newcomers ----

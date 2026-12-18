@@ -7,6 +7,8 @@ import { createWarrior } from './player.js';
 import { createFlameJet } from './effects.js';
 import { Connection, playUrl } from './net.js';
 import { SEARCHABLE } from './inventory.js';
+import { ACHIEVEMENTS } from './achievements.js';
+import { BOX_TYPES, boxName } from './loot.js';
 import { STEP_SECONDS, HIT_SOUNDS, DEATH_SOUNDS, signed } from './shared.js';
 
 const SHEET_CHECK_SECONDS = 1; // how often the character sheet is compared with the last one sent
@@ -263,8 +265,7 @@ export const onlineMethods = {
 // What the server tells us, by message type (docs/multiplayer-protocol.md).
 const SERVER_MESSAGES = {
     joined({ player }) {
-        this.addOther(player);
-        this.log(`${player.name} arrives on this floor.`);
+        this.addOther(player); // the announcer introduces them
     },
 
     left({ id }) {
@@ -455,15 +456,32 @@ const SERVER_MESSAGES = {
         this.takeSearchFind(searchable, body !== undefined, find);
     },
 
-    fallen({ id, by }) {
+    fallen({ id }) {
         if (id === this.netId) return; // our own death is shown when the wound arrives
         const other = this.others.get(id);
         if (!other) return;
         other.dead = true;
         other.warrior.die();
-        this.log(`${other.name} has fallen to ${by}.`, 'bad');
         if (this.watching === other) this.watchNext(1);
         if (this.dead) this.showSpectatorBanner();
+    },
+
+    // The System AI's commentary on the floor's events (server/announcer.js).
+    announce({ text }) {
+        this.log(String(text), 'announce');
+    },
+
+    // An achievement or prize the server decided (first blood, first down, betrayal...).
+    award({ id }) {
+        if (ACHIEVEMENTS[id]) this.achieve(id);
+    },
+
+    prize({ box, why }) {
+        if (!BOX_TYPES[box?.type]) return;
+        (this.hero.boxes ??= []).push({ type: box.type, tier: Math.max(0, Math.min(5, Math.trunc(box.tier) || 0)) });
+        this.audio.play('achievement');
+        this.log(`Prize for ${why}: a ${boxName(box)}. Open it in a safe room (O).`, 'gold');
+        this.updateHud();
     },
 
     timer({ left }) {

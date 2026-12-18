@@ -10,7 +10,7 @@ The server runs the monsters for everyone (`src/monster-ai.js`) and settles thei
 
 | `t` | Fields | Meaning |
 | --- | --- | --- |
-| `join` | `seed`, `depth` (1-99), `name`, `hero` (the character sheet) | Enter a floor. Joining another floor leaves the current one, which is how stairs work. |
+| `join` | `seed`, `depth` (1-99), `name`, `hero` (the character sheet) | Enter a floor. Joining another floor leaves the current one, which is how stairs work. Joining the next depth down counts as taking the stairs. |
 | `move` | `i`, `j` | My hero stepped to this square. |
 | `attack` | `di`, `dj` | I swing at the square next to me in this direction. The server rolls the blow when it lands, 0.18 s later. |
 | `damage` | `id`, `amount`, `source` | My spell, trap, caltrop or burning square hurt monster `id`. The server trusts amounts up to 500 for now and decides the kill. |
@@ -55,7 +55,7 @@ Players can fight each other anywhere except the safe rooms (the market and the 
 
 ## Not yet
 
-A leprechaun's theft, prayer turning monsters, potion buffs on the server and the announcer come in later steps.
+A leprechaun's theft, prayer turning monsters, and potion buffs on the server come in later steps.
 
 ## Floors and death
 

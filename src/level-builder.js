@@ -93,7 +93,7 @@ export const levelMethods = {
             for (const key of saved.openDoors) this.openDoor(key);
         } else {
             this.createMonsters(fresh.monsters);
-            for (const { i, j, potionType } of fresh.potions) this.addItem('potion', i, j, 1, potionType);
+            fresh.potions.forEach(({ i, j, potionType }, id) => this.addItem('potion', i, j, 1, potionType, id)); // ids as the server numbers them
             const flask = itemBonus(this.hero, 'startPotions');
             if (flask && depth > 1) {
                 this.hero.potions += flask;

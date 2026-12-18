@@ -4,6 +4,7 @@ import { FloorRoom } from '../server/floor-room.js';
 import { rollCharacter } from '../src/character.js';
 import { seededRandom } from '../src/random.js';
 import { canMove } from '../src/dungeon.js';
+import { SEARCHABLE } from '../src/inventory.js';
 
 let fails = 0;
 const check = (ok, message) => {
@@ -150,6 +151,46 @@ const newSheet = { ...hero('ana'), name: 'Ana', health: 77 };
 arena.sheet(p1, newSheet);
 check(arena.players.get(p1).hero === newSheet && arena.players.get(p1).hero.health === 77, 'a new character sheet replaces the old one');
 check(to(arena.join('Cy', hero('cy')).out, p1).find((m) => m.t === 'joined').player.calling === 'warrior', 'newcomers are described with their calling');
+
+// ---- Loot: first come, first served ----
+const loot = new FloorRoom('loot-test', 2);
+for (const m of loot.monsters) m.busyUntil = 1e9;
+const l1 = loot.join('Ana', hero('ana')).id;
+const l2 = loot.join('Bo', hero('bo')).id;
+const welcomeLoot = loot.join('Cy', hero('cy')).out.find(([, m]) => m.t === 'welcome')[1];
+check(welcomeLoot.items.length === loot.items.size && loot.items.size > 0, 'newcomers hear of the potions on the floor');
+const potion = [...loot.items.values()][0];
+loot.players.get(l1).state.cell = { i: potion.i, j: potion.j };
+loot.players.get(l2).state.cell = { i: potion.i, j: potion.j };
+const first = loot.pickup(l1);
+check(to(first, l1).some((m) => m.t === 'got' && m.items[0].id === potion.id) && to(first, l2).some((m) => m.t === 'gone' && m.ids.includes(potion.id)), 'the first to pick up gets it, everyone hears it is gone');
+check(loot.pickup(l2).length === 0, 'the second gets nothing');
+// A kill leaves a body; one search gets it.
+const prey = loot.monsters.find((m) => !m.type.explodes);
+const killed = [];
+loot.woundMonster(prey, prey.hp, l1, 'weapon', killed);
+const bodyMsg = to(killed, l2).find((m) => m.t === 'remains');
+check(bodyMsg && bodyMsg.find === undefined && bodyMsg.name === prey.type.name, 'a kill leaves a body for everyone, its contents hidden');
+loot.players.get(l2).state.cell = { i: prey.i, j: prey.j };
+loot.players.get(l1).state.cell = { i: prey.i, j: prey.j };
+const searchOut = loot.search(l2, { body: bodyMsg.id });
+check(to(searchOut, l2).some((m) => m.t === 'found' && m.find && typeof m.find.money === 'number') && to(searchOut, l1).some((m) => m.t === 'searched' && m.body === bodyMsg.id), 'the first searcher gets the body');
+check(to(loot.search(l1, { body: bodyMsg.id }), l1).some((m) => m.t === 'found' && m.find === null), 'the second finds nothing');
+// A gas spore scatters coin instead.
+const spore = loot.monsters.find((m) => m.type.explodes && !m.dead);
+if (spore) {
+    const burst = [];
+    loot.killMonster(spore, l1, burst);
+    check(to(burst, l2).some((m) => m.t === 'items' && m.items.some((item) => item.kind === 'gold')), 'a gas spore scatters its coin on the floor');
+}
+// Furniture: once each, and only within reach.
+const propIndex = loot.plan.decor.props.findIndex((p) => SEARCHABLE[p.piece]);
+const prop = loot.plan.decor.props[propIndex];
+loot.players.get(l1).state.cell = { i: prop.i, j: prop.j };
+loot.players.get(l2).state.cell = { i: loot.start.i, j: loot.start.j };
+check(to(loot.search(l2, { prop: propIndex }), l2).some((m) => m.find === null) || (prop.i === loot.start.i && prop.j === loot.start.j), 'out of reach finds nothing');
+check(to(loot.search(l1, { prop: propIndex }), l1).some((m) => m.t === 'found' && m.find), 'furniture in reach can be searched');
+check(loot.search(l1, { prop: propIndex }).some(([, m]) => m.find === null), 'but only once');
 
 console.log({ fails, ...seen, targets: seen.targets.size });
 if (fails) process.exitCode = 1;

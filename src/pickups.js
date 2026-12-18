@@ -12,36 +12,44 @@ import { isBuffed, giveBuff, poison, poisonTickDue, drinkAntidote } from './hero
 export const pickupMethods = {
     // ---- Items: health potions and gold ----
 
-    addItem(kind, i, j, amount = 1, potionType = 'healing') {
+    // `id` names it in the shared dungeon, where the server says who got it.
+    addItem(kind, i, j, amount = 1, potionType = 'healing', id = null) {
         const model = kind === 'gold' ? createGoldModel(amount) : createPotionModel(potionType);
         model.group.position.copy(this.cellToWorld(i, j));
         model.group.visible = false;
         this.levelGroup.add(model.group);
         const color = kind === 'gold' ? null : `#${POTIONS[potionType].glow.toString(16).padStart(6, '0')}`;
-        this.items.push({ kind, amount, i, j, model, collected: false, potionType, color });
+        this.items.push({ id, kind, amount, i, j, model, collected: false, potionType, color });
     },
 
-    // Walking onto a square picks up everything lying on it.
+    // Walking onto a square picks up everything lying on it. In the shared dungeon the server decides who was first, and its answer ('got') hands them over.
     collectItemsAt(i, j) {
-        for (const item of this.items) {
-            if (item.collected || item.i !== i || item.j !== j) continue;
-            item.collected = true;
-            item.model.collect();
-            if (item.kind === 'gold') {
-                const amount = Math.round(item.amount * (1 + itemBonus(this.hero, 'goldPercent') / 100));
-                this.hero.money += amount;
-                this.audio.play('coin');
-                this.log(`You pick up ${formatMoney(amount)}.`, 'gold');
-            } else {
-                addPotion(this.hero, item.potionType);
-                this.audio.play('potion');
-                const potion = POTIONS[item.potionType];
-                autoSlot(this.hero, `potion:${item.potionType}`);
-                const key = hotbarKeyOf(this.hero, `potion:${item.potionType}`);
-                this.log(`You pick up ${/^[aeiou]/i.test(potion.name) ? 'an' : 'a'} ${potion.name.toLowerCase()}${key ? ` (key ${key})` : ' (I: inventory)'}.`, 'good');
-            }
+        const here = this.items.filter((item) => !item.collected && item.i === i && item.j === j);
+        if (this.net) {
+            if (here.length) this.net.sendNow({ t: 'pickup' });
+            return;
         }
+        for (const item of here) this.takeItem(item);
         this.updateHud();
+    },
+
+    // Puts one thing from the floor in the pack. `item` may be the server's copy (shared dungeon).
+    takeItem(item) {
+        if (item.model && !item.collected) item.model.collect();
+        item.collected = true;
+        if (item.kind === 'gold') {
+            const amount = Math.round(item.amount * (1 + itemBonus(this.hero, 'goldPercent') / 100));
+            this.hero.money += amount;
+            this.audio.play('coin');
+            this.log(`You pick up ${formatMoney(amount)}.`, 'gold');
+            return;
+        }
+        addPotion(this.hero, item.potionType);
+        this.audio.play('potion');
+        const potion = POTIONS[item.potionType];
+        autoSlot(this.hero, `potion:${item.potionType}`);
+        const key = hotbarKeyOf(this.hero, `potion:${item.potionType}`);
+        this.log(`You pick up ${/^[aeiou]/i.test(potion.name) ? 'an' : 'a'} ${potion.name.toLowerCase()}${key ? ` (key ${key})` : ' (I: inventory)'}.`, 'good');
     },
 
     buffed(name) {

@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { createWarrior } from './player.js';
 import { createFlameJet } from './effects.js';
 import { Connection, playUrl } from './net.js';
+import { SEARCHABLE } from './inventory.js';
 import { STEP_SECONDS, HIT_SOUNDS, DEATH_SOUNDS, signed } from './shared.js';
 
 const SHEET_CHECK_SECONDS = 1; // how often the character sheet is compared with the last one sent
@@ -79,7 +80,7 @@ export const onlineMethods = {
         if (handler) handler.call(this, message);
     },
 
-    onWelcome({ id, depth, seed, players, monsters }) {
+    onWelcome({ id, depth, seed, players, monsters, items = [], remains = [], looted = [] }) {
         if (depth !== this.depth || seed !== this.runSeed) return; // an answer for a floor we've left
         this.netId = id;
         this.netReady = true;
@@ -103,10 +104,28 @@ export const onlineMethods = {
             m.model.group.position.copy(this.cellToWorld(m.i, m.j));
             if (m.hp < m.type.maxHp) m.model.hurt(m.hp / m.type.maxHp);
         }
+        this.syncLoot(items, remains, looted);
         for (const player of players) if (player.id !== id) this.addOther(player);
         const count = this.others.size;
         this.log(count ? `${count} other crawler${count > 1 ? 's are' : ' is'} on this floor. They can fight you outside the safe rooms.` : 'You have this floor to yourself, for now.');
         this.updateHud();
+    },
+
+    // The floor's loot as the server has it: gone is gone, and what others dropped is there.
+    syncLoot(items, remains, looted) {
+        const kept = new Set(items.map((item) => item.id));
+        for (const item of this.items) {
+            if (item.collected || kept.has(item.id)) continue;
+            item.collected = true;
+            this.levelGroup.remove(item.model.group);
+        }
+        this.items = this.items.filter((item) => !item.collected);
+        const have = new Set(this.items.map((item) => item.id));
+        for (const item of items) if (!have.has(item.id)) this.addItem(item.kind, item.i, item.j, item.amount, item.potionType, item.id);
+        for (const body of this.remains) this.levelGroup.remove(body.model);
+        this.remains = [];
+        for (const body of remains) this.addRemains(body.i, body.j, body.name, null, body.id);
+        for (const prop of looted) this.removeSearched({ prop });
     },
 
     monsterById(id) {
@@ -340,6 +359,38 @@ const SERVER_MESSAGES = {
         if (m.model.group.visible) this.audio.play(DEATH_SOUNDS[m.type.key] ?? 'goblinDie');
         if (m.type.explodes) this.explode(m);
         this.updateHud();
+    },
+
+    // Loot (shared dungeon): first come, first served.
+    items({ items }) {
+        for (const item of items) this.addItem(item.kind, item.i, item.j, item.amount, item.potionType, item.id);
+    },
+
+    remains({ id, i, j, name }) {
+        this.addRemains(i, j, name, null, id);
+    },
+
+    gone({ ids }) {
+        for (const item of this.items) {
+            if (item.collected || !ids.includes(item.id)) continue;
+            item.collected = true;
+            item.model.collect();
+        }
+    },
+
+    got({ items }) {
+        for (const item of items) this.takeItem(this.items.find((it) => it.id === item.id) ?? { ...item });
+        this.updateHud();
+    },
+
+    searched(message) {
+        this.removeSearched(message);
+    },
+
+    found({ body, prop, name, find }) {
+        if (!find) return this.log('Someone got there first.');
+        const searchable = prop !== undefined ? SEARCHABLE[this.plan.decor.props[prop]?.piece]?.name ?? 'pile' : name;
+        this.takeSearchFind(searchable, body !== undefined, find);
     },
 
     fallen({ id, by }) {

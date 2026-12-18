@@ -45,6 +45,8 @@ function handle(room, id, message) {
         case 'damage': return room.damage(id, Math.trunc(message.id), message.amount, message.source);
         case 'health': return room.health(id, message.health);
         case 'sheet': return room.sheet(id, message.hero);
+        case 'pickup': return room.pickup(id);
+        case 'search': return room.search(id, message);
         default: return null;
     }
 }

@@ -56,11 +56,18 @@ export const onlineMethods = {
             group.visible = this.heroSees(other.cell);
             other.warrior.update(dt, other.move !== null);
         }
-        if (!this.netReady || this.dead) return;
+        const second = Math.floor(performance.now() / 1000);
+        if (second !== this.hudSecond) {
+            this.hudSecond = second;
+            this.updateHud(); // the collapse countdown
+        }
+        if (this.watching) this.followWatched();
+        if (!this.netReady) return;
         if (this.hero.health !== this.lastSentHealth) {
-            this.lastSentHealth = this.hero.health;
+            this.lastSentHealth = this.hero.health; // a death here (poison, acid) reaches the server this way
             this.net.sendNow({ t: 'health', health: this.hero.health });
         }
+        if (this.dead) return;
         this.sheetTimer = (this.sheetTimer ?? 0) + dt;
         if (this.sheetTimer >= SHEET_CHECK_SECONDS) {
             this.sheetTimer = 0;
@@ -80,10 +87,12 @@ export const onlineMethods = {
         if (handler) handler.call(this, message);
     },
 
-    onWelcome({ id, depth, seed, players, monsters, items = [], remains = [], looted = [] }) {
+    onWelcome({ id, depth, seed, players, monsters, items = [], remains = [], looted = [], collapseIn }) {
         if (depth !== this.depth || seed !== this.runSeed) return; // an answer for a floor we've left
         this.netId = id;
         this.netReady = true;
+        this.collapseAtMs = collapseIn === undefined ? null : performance.now() + collapseIn * 1000;
+        this.floorCollapsed = false;
         // The floor may have been going for a while: take the server's monsters as they are now.
         for (const state of monsters) {
             let m = this.monsterById(state.id);
@@ -126,6 +135,57 @@ export const onlineMethods = {
         this.remains = [];
         for (const body of remains) this.addRemains(body.i, body.j, body.name, null, body.id);
         for (const prop of looted) this.removeSearched({ prop });
+    },
+
+    // ---- The floor timer ----
+
+    collapseText() {
+        if (this.floorCollapsed) return ' · Floor collapsed';
+        if (!this.collapseAtMs) return '';
+        const left = Math.max(0, Math.ceil((this.collapseAtMs - performance.now()) / 1000));
+        return ` · Collapse in ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
+    },
+
+    // ---- The fallen watch the living ----
+
+    startSpectating(summary) {
+        this.deathSummary = summary;
+        this.watchNext(1);
+        this.showSpectatorBanner();
+    },
+
+    showSpectatorBanner() {
+        const roll = `${this.touch ? 'Tap here' : 'Press R'} to roll a new character`;
+        if (this.mayRollAgain()) return this.showBanner(this.floorCollapsed ? 'The floor has collapsed' : 'You have fallen', `${this.deathSummary} · ${roll}`);
+        const name = this.watching ? `Watching ${this.watching.name}` : 'Watching';
+        this.showBanner('You have fallen', `${this.deathSummary} · ${name} until the floor collapses (arrow keys: someone else)`);
+    },
+
+    // A new character waits for the floor to collapse, unless there is nobody left to watch.
+    mayRollAgain() {
+        return !this.net || this.floorCollapsed || ![...(this.others?.values() ?? [])].some((o) => !o.dead);
+    },
+
+    // Steps through the living players on this floor (+1 next, -1 previous).
+    watchNext(step) {
+        const living = [...this.others.values()].filter((o) => !o.dead);
+        if (!living.length) {
+            this.watching = null;
+            return;
+        }
+        const at = living.indexOf(this.watching);
+        this.watching = living[(at + (step < 0 ? -1 : 1) + living.length) % living.length];
+        this.followWatched(true);
+        if (this.deathSummary) this.showSpectatorBanner();
+    },
+
+    // The view (and the fog of war) follows the watched hero's square.
+    followWatched(force = false) {
+        const { cell } = this.watching;
+        if (!force && cell.i === this.cell.i && cell.j === this.cell.j) return;
+        this.cell = { ...cell };
+        this.revealAround(cell.i, cell.j);
+        this.refreshView();
     },
 
     monsterById(id) {
@@ -211,6 +271,8 @@ const SERVER_MESSAGES = {
         const other = this.others.get(id);
         if (other) this.log(`${other.name} leaves this floor.`);
         this.removeOther(id);
+        if (this.watching === other) this.watchNext(1);
+        if (this.dead) this.showSpectatorBanner();
     },
 
     moved({ id, i, j }) {
@@ -400,6 +462,26 @@ const SERVER_MESSAGES = {
         other.dead = true;
         other.warrior.die();
         this.log(`${other.name} has fallen to ${by}.`, 'bad');
+        if (this.watching === other) this.watchNext(1);
+        if (this.dead) this.showSpectatorBanner();
+    },
+
+    timer({ left }) {
+        const when = left >= 60 ? `${left / 60} minute${left > 60 ? 's' : ''}` : `${left} seconds`;
+        this.log(`The floor collapses in ${when}. Find the stairs down!`, 'bad');
+        this.audio.play(left <= 30 ? 'trollRoar' : 'windup');
+        this.updateHud();
+    },
+
+    // The floor is gone: whoever was still on it goes with it, and the fallen may roll again.
+    collapsed() {
+        this.floorCollapsed = true;
+        if (!this.dead) {
+            this.log('The ceiling comes down. The floor collapses with you on it.', 'bad');
+            this.heroDies();
+        }
+        this.showSpectatorBanner();
+        this.updateHud();
     },
 };
 

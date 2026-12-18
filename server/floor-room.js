@@ -21,7 +21,10 @@ import { rollRemains, rollSearch, SEARCHABLE } from '../src/inventory.js';
 export const MONSTER_SIGHT = 6; // as in the browser (src/shared.js)
 export const TICK_SECONDS = 0.05; // the room's clock steps 20 times a second
 export const NAME_LENGTH = 24;
-export const MAX_SPELL_DAMAGE = 500; // a single spell, trap or caltrop reported by a browser
+export const MAX_SPELL_DAMAGE = 500;
+// Every floor collapses a while after it opens: get down the stairs before it does.
+export const FLOOR_SECONDS = 15 * 60;
+export const TIMER_WARNINGS = [300, 60, 30, 10]; // seconds left when everyone is warned // a single spell, trap or caltrop reported by a browser
 
 const UNIT_STEPS = new Set(['1,0', '-1,0', '0,1', '0,-1']);
 const text = (value, fallback) => (typeof value === 'string' ? value.slice(0, 40) : fallback);
@@ -29,7 +32,7 @@ const text = (value, fallback) => (typeof value === 'string' ? value.slice(0, 40
 const key = (i, j) => `${i},${j}`;
 
 export class FloorRoom {
-    constructor(seed, depth) {
+    constructor(seed, depth, { floorSeconds = FLOOR_SECONDS } = {}) {
         const floor = planFloor(seed, depth);
         this.seed = seed;
         this.depth = depth;
@@ -48,6 +51,9 @@ export class FloorRoom {
         this.looted = new Set(); // indexes into plan.decor.props
         this.players = new Map(); // id -> { id, name, hero (character sheet), state (hero-state.js) }
         this.time = 0;
+        this.collapseAt = floorSeconds;
+        this.warned = new Set(TIMER_WARNINGS.filter((s) => s >= floorSeconds));
+        this.collapsed = false;
         this.events = []; // scheduled: { at, run }
         this.nextId = 1;
     }
@@ -73,11 +79,12 @@ export class FloorRoom {
      */
     join(name, hero) {
         const id = this.nextId++;
+        if (this.collapsed) throw new Error('a collapsed floor takes no one'); // Dungeon makes a new one
         const player = { id, name: String(name ?? 'Crawler').slice(0, NAME_LENGTH), hero, state: createHeroState(this.start) };
         this.players.set(id, player);
         const out = [
             [id, {
-                t: 'welcome', id, seed: this.seed, depth: this.depth, start: this.start, players: this.playerList(), monsters: this.monsterList(),
+                t: 'welcome', id, seed: this.seed, depth: this.depth, start: this.start, collapseIn: this.collapseIn, players: this.playerList(), monsters: this.monsterList(),
                 items: [...this.items.values()], remains: [...this.remains.values()].map(({ find, ...body }) => body), looted: [...this.looted],
             }],
             [{ except: id }, { t: 'joined', player: this.describe(player) }],
@@ -109,10 +116,17 @@ export class FloorRoom {
     // ---- The clock ----
 
     /** Advances the room by dt seconds: monsters act, wind-ups land. Returns messages to send. */
+    get collapseIn() {
+        return Math.max(0, this.collapseAt - this.time);
+    }
+
     tick(dt) {
         this.time += dt;
         const out = [];
         const now = this.time;
+        if (this.collapsed) return out;
+        this.checkTimer(out);
+        if (this.collapsed) return out;
         for (const event of this.events.filter((e) => e.at <= now)) event.run(out);
         this.events = this.events.filter((e) => e.at > now);
 
@@ -132,6 +146,22 @@ export class FloorRoom {
         });
         if (steps.length) out.push(['all', { t: 'steps', m: steps }]);
         return out;
+    }
+
+    // Warnings as the end nears, then the collapse: everyone still standing here is crushed, and
+    // the fallen (who have been watching) may roll a new hero. The next to arrive finds a new floor.
+    checkTimer(out) {
+        const left = this.collapseIn;
+        for (const mark of TIMER_WARNINGS) {
+            if (left <= mark && !this.warned.has(mark)) {
+                this.warned.add(mark);
+                out.push(['all', { t: 'timer', left: mark }]);
+            }
+        }
+        if (left > 0) return;
+        this.collapsed = true;
+        for (const player of this.players.values()) if (!player.state.dead) out.push(...this.fall(player, 'the collapsing floor'));
+        out.push(['all', { t: 'collapsed' }]);
     }
 
     schedule(delay, run) {

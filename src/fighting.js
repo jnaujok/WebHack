@@ -231,17 +231,7 @@ export const fightingMethods = {
         const acid = type.acid ? ' Acid eats through your armor!' : '';
         this.log(`${type.proper ? type.name : `The ${type.name}`} hits you for ${damage.afterArmor}${absorbed}.${acid}`, 'bad');
         if (hero.health === 0) {
-            this.dead = true;
-            this.move = null;
-            this.warrior.die();
-            this.audio.play('playerDie');
-            this.audio.setIntensity(0);
-            this.log(`${hero.name} dies...`, 'bad');
-            this.achieve('died');
-            this.showBanner(
-                'You have fallen',
-                `${hero.name} reached depth ${this.depth} · ${this.totalKills} kills · ${formatMoney(hero.money)} · seed ${this.runSeed} · ${this.touch ? 'Tap here' : 'Press R'} to roll a new character`
-            );
+            this.heroDies();
         } else {
             // Massive damage: more than half the remaining health needs a willpower check.
             const shock = shockCheck(damage.afterArmor, before, hero.scores.willpower);
@@ -257,6 +247,23 @@ export const fightingMethods = {
             }
         }
         this.updateHud();
+    },
+
+    // The end of the hero. In the shared dungeon they stay to watch the others (online.js) until
+    // the floor collapses, and only then roll a new character.
+    heroDies() {
+        const { hero } = this;
+        hero.health = 0;
+        this.dead = true;
+        this.move = null;
+        this.warrior.die();
+        this.audio.play('playerDie');
+        this.audio.setIntensity(0);
+        this.log(`${hero.name} dies...`, 'bad');
+        this.achieve('died');
+        const summary = `${hero.name} reached depth ${this.depth} · ${this.totalKills} kills · ${formatMoney(hero.money)} · seed ${this.runSeed}`;
+        if (this.net) return this.startSpectating(summary);
+        this.showBanner('You have fallen', `${summary} · ${this.touch ? 'Tap here' : 'Press R'} to roll a new character`);
     },
 
     // Monsters think in monster-ai.js (here, or on the shared dungeon's server);

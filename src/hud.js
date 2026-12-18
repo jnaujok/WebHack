@@ -55,7 +55,8 @@ export const hudMethods = {
         this.dom.hpFill.style.width = `${fraction * 100}%`;
         this.dom.hpFill.style.background = `hsl(${120 * fraction}, 70%, 42%)`;
         this.dom.hpText.textContent = `${hero.name} · Health ${hero.health} / ${hero.maxHealth}`;
-        this.dom.stats.textContent = `Depth ${this.depth} · Rooms ${explored}/${total} · Kills ${this.levelKills}/${this.monsters.length} · ${formatMoney(hero.money)}`;
+        const timer = this.net ? this.collapseText() : '';
+        this.dom.stats.textContent = `Depth ${this.depth} · Rooms ${explored}/${total} · Kills ${this.levelKills}/${this.monsters.length} · ${formatMoney(hero.money)}${timer}`;
         const ready = Object.values(hero.skills).some((s) => s.ready) ? ' · Ready to train!' : '';
         const weapon = weaponOf(hero);
         const trained = Object.entries(hero.skills)

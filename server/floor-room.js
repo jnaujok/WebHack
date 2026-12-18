@@ -11,22 +11,21 @@ import { planFloor } from '../src/floor-plan.js';
 import { roomIndexGrid, canMove } from '../src/dungeon.js';
 import { canReach, rollLoot } from '../src/combat.js';
 import { runMonsters, canBreatheAt, revealMonster } from '../src/monster-ai.js';
-import { monsterBlow, breathDamage, heroBlow, heroAsTarget, stealCoins, hideawaySquare, SWORD_IMPACT_SECONDS } from '../src/combat-rules.js';
-import { createHeroState, isBuffed, giveBuff } from '../src/hero-state.js';
-import { armorRank, rollDamage, swingCooldown, isUnholy } from '../src/character.js';
+import { monsterBlow, breathDamage, heroBlow, heroAsTarget, stealCoins, hideawaySquare, passiveDefence, SWORD_IMPACT_SECONDS } from '../src/combat-rules.js';
+import { createHeroState, isBuffed, giveBuff, recordHit, paralyse } from '../src/hero-state.js';
+import { armorRank, rollDamage, swingCooldown } from '../src/character.js';
 import { itemBonus, useRevive } from '../src/loot.js';
 import { POTIONS, randomPotionType } from '../src/potions.js';
 import { announce } from './announcer.js';
+import { roomAbilities } from './room-abilities.js';
 import { rollRemains, rollSearch, SEARCHABLE } from '../src/inventory.js';
 
 export const MONSTER_SIGHT = 6; // as in the browser (src/shared.js)
 export const TICK_SECONDS = 0.05; // the room's clock steps 20 times a second
 export const NAME_LENGTH = 24;
-export const MAX_SPELL_DAMAGE = 500;
 // Every floor collapses a while after it opens: get down the stairs before it does.
-export const MAX_TURN_SECONDS = 13; // a prayer at the highest level (3 + level)
 export const FLOOR_SECONDS = 15 * 60;
-export const TIMER_WARNINGS = [300, 60, 30, 10]; // seconds left when everyone is warned // a single spell, trap or caltrop reported by a browser
+export const TIMER_WARNINGS = [300, 60, 30, 10]; // seconds left when everyone is warned
 
 const UNIT_STEPS = new Set(['1,0', '-1,0', '0,1', '0,-1']);
 const text = (value, fallback) => (typeof value === 'string' ? value.slice(0, 40) : fallback);
@@ -59,6 +58,8 @@ export class FloorRoom {
         this.firsts = new Set(); // moments that happen once per floor: 'blood', 'down', 'last'
         this.mostPlayers = 0;
         this.events = []; // scheduled: { at, run }
+        this.fires = []; // Flame Spurt's burning squares
+        this.traps = []; // { i, j, owner }: each seen only by the player who set it
         this.nextId = 1;
     }
 
@@ -141,10 +142,14 @@ export class FloorRoom {
             sight: Math.max(1, MONSTER_SIGHT - itemBonus(p.hero, 'stealth')),
         }));
         const floor = { dungeon: this.dungeon, monsters: this.monsters, isSafe: (i, j) => this.isSafe(i, j), isMerchant: (i, j) => this.isMerchant(i, j) };
+        this.burnFires(out);
         const steps = [];
         runMonsters(floor, heroes, now, dt, (event) => {
             const { type, monster: m } = event;
-            if (type === 'step') steps.push([m.id, m.i, m.j]);
+            if (type === 'step') {
+                steps.push([m.id, m.i, m.j]);
+                this.checkTrap(m, out);
+            }
             else if (type === 'attack') this.windUpBlow(m, event.hero.id, out);
             else if (type === 'breath') this.windUpBreath(m, event.hero.id, out);
             else if (type === 'swell') this.windUpBurst(m, out);
@@ -250,6 +255,7 @@ export class FloorRoom {
                 armor: monster.type.armor, openEnded: damage.openEnded > 0, hp: Math.max(0, monster.hp - damage.afterArmor),
             }]);
             if (damage.afterArmor > 0) this.woundMonster(monster, damage.afterArmor, player.id, 'weapon', out, false);
+            this.passive(player, monster, out);
             return;
         }
         // Players can fight anywhere but in the safe rooms (the market and the stairwell rooms).
@@ -266,18 +272,14 @@ export class FloorRoom {
         this.hurt(target, blow.damage, { player, kind: 'blow' }, out);
     }
 
-    /**
-     * Damage a player's browser settled itself: a spell, a trap, a caltrop, a burning square. The
-     * server trusts the amount (up to MAX_SPELL_DAMAGE) for now; the kill is still the server's call.
-     */
-    damage(id, monsterId, amount, source) {
-        const player = this.players.get(id);
-        const monster = this.monsters.find((m) => m.id === monsterId && !m.dead);
-        const hurt = Math.min(MAX_SPELL_DAMAGE, Math.trunc(Number(amount)));
-        if (!player || !monster || !(hurt > 0)) return [];
-        const out = [];
-        this.woundMonster(monster, hurt, id, text(source, 'spell'), out);
-        return out;
+    // Touching some monsters hurts: acid splashes, a floating eye's gaze, a spore cloud.
+    passive(player, monster, out) {
+        const effect = passiveDefence(monster.type, this.armorOf(player), !monster.dead);
+        if (!effect || player.state.dead) return;
+        if (effect.damage?.afterArmor > 0) this.hurt(player, effect.damage, { monster, kind: effect.kind }, out);
+        if (effect.seconds && !player.state.dead && paralyse(player.state, effect.seconds, this.time)) {
+            out.push([player.id, { t: 'paralysed', seconds: effect.seconds, why: effect.kind, by: monster.id }]);
+        }
     }
 
     // Wounds a monster and kills it at 0. `by` is the player's id (null for the floor itself).
@@ -343,21 +345,6 @@ export class FloorRoom {
         const length = Math.min(Number(seconds), potion?.seconds ?? 0);
         if (!player || player.state.dead || !(length > 0)) return [];
         giveBuff(player.state, name, length, this.time);
-        return [];
-    }
-
-    /** A prayer that turned the unholy: the listed monsters near the player flee for `seconds`. */
-    turn(id, ids, seconds) {
-        const player = this.players.get(id);
-        const length = Math.min(Number(seconds), MAX_TURN_SECONDS);
-        if (!player || player.state.dead || !Array.isArray(ids) || !(length > 0)) return [];
-        const { cell } = player.state;
-        for (const monster of this.monsters) {
-            if (monster.dead || !ids.includes(monster.id) || !isUnholy(monster.type)) continue;
-            if (Math.abs(monster.i - cell.i) + Math.abs(monster.j - cell.j) > MONSTER_SIGHT * 2) continue;
-            monster.fleeUntil = this.time + length;
-            monster.awake = true;
-        }
         return [];
     }
 
@@ -472,7 +459,7 @@ export class FloorRoom {
     hurt(player, damage, { monster = null, player: attacker = null, kind }, out) {
         const { hero, state } = player;
         hero.health = Math.max(0, hero.health - damage.afterArmor);
-        state.lastHitAt = this.time;
+        recordHit(state, damage.afterArmor, this.time);
         // The Pendant of One More Try works here too: the browser spends its own copy the same way.
         const revived = hero.health === 0 ? useRevive(hero) : null;
         if (revived) hero.health = Math.ceil(hero.maxHealth / 2);
@@ -480,7 +467,10 @@ export class FloorRoom {
             t: 'hurt', kind, damage: damage.afterArmor, absorbed: damage.absorbed ?? 0, health: hero.health, revived: revived ?? undefined,
             ...(monster ? { by: monster.id } : { player: attacker.id, name: attacker.name }),
         }]);
-        if (hero.health === 0) out.push(...this.fall(player, monster ? monster.type.name : attacker.name, { killer: attacker, monster }));
+        if (hero.health === 0) return out.push(...this.fall(player, monster ? monster.type.name : attacker.name, { killer: attacker, monster }));
+        // Thorns bite back at a monster that struck in melee.
+        const thorns = itemBonus(hero, 'thorns');
+        if (thorns > 0 && monster && !monster.dead && kind === 'blow') this.woundMonster(monster, thorns, player.id, 'thorns', out);
     }
 
     // ---- Snapshots for newcomers ----
@@ -501,3 +491,5 @@ export class FloorRoom {
         return this.monsters.map((m) => ({ id: m.id, type: m.type.key, i: m.i, j: m.j, hp: m.hp, awake: m.awake, dead: m.dead }));
     }
 }
+
+Object.assign(FloorRoom.prototype, roomAbilities);

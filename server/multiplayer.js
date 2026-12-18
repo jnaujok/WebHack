@@ -53,12 +53,14 @@ function handle(room, id, message) {
     switch (message?.t) {
         case 'move': return room.move(id, Math.trunc(message.i), Math.trunc(message.j));
         case 'attack': return room.attack(id, Math.trunc(message.di), Math.trunc(message.dj));
-        case 'damage': return room.damage(id, Math.trunc(message.id), message.amount, message.source);
         case 'health': return room.health(id, message.health);
         case 'sheet': return room.sheet(id, message.hero);
         case 'pickup': return room.pickup(id);
         case 'buff': return room.buff(id, String(message.name), message.seconds);
-        case 'turn': return room.turn(id, message.ids, message.seconds);
+        case 'cast': return room.cast(id, { spell: String(message.spell), target: Math.trunc(message.target), di: Math.trunc(message.di), dj: Math.trunc(message.dj) });
+        case 'caltrop': return room.caltrop(id, { target: Math.trunc(message.target), di: Math.trunc(message.di), dj: Math.trunc(message.dj) });
+        case 'trap': return room.trap(id);
+        case 'pray': return room.pray(id);
         case 'search': return room.search(id, message);
         default: return null;
     }

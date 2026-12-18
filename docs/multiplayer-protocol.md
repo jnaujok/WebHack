@@ -13,13 +13,15 @@ The server runs the monsters for everyone (`src/monster-ai.js`) and settles thei
 | `join` | `seed`, `depth` (1-99), `name`, `hero` (the character sheet) | Enter a floor. Joining another floor leaves the current one, which is how stairs work. Joining the next depth down counts as taking the stairs. |
 | `move` | `i`, `j` | My hero stepped to this square. |
 | `attack` | `di`, `dj` | I swing at the square next to me in this direction. The server rolls the blow when it lands, 0.18 s later. |
-| `damage` | `id`, `amount`, `source` | My spell, trap, caltrop or burning square hurt monster `id`. The server trusts amounts up to 500 for now and decides the kill. |
+| `cast` | `spell` (`mysticBolt` with `target`, a monster id; or `flameSpurt` with `di`, `dj`) | Cast a spell. The server checks the skill, cooldown and fatigue, rolls the cast and the damage, and answers `cast`. |
+| `caltrop` | `target`, `di`, `dj` | Hurl a caltrop at the first monster in line. The server rolls it when it lands. |
+| `trap` | | Set a trap on my square. Only I hear when it springs. |
+| `pray` | | Pray to turn the unholy in sight. The server rolls it and answers `prayed`. |
 | `health` | `health` | My hero's health changed here (a potion, healing, a passive wound). 0 means I fell. |
 | `pickup` | | Pick up everything on my square. |
 | `search` | `body` (a body's id) or `prop` (a furniture index in the plan's decor) | Search it, if it is within reach. |
 | `buff` | `name`, `seconds` | I drank a potion with a lasting effect (stoneskin, fire resistance...). Capped at the potion's own length. |
-| `turn` | `ids`, `seconds` | My prayer turned these unholy monsters near me: they flee (at most 13 s). |
-| `sheet` | `hero` | My character sheet changed (gear, skills, coin). Sent at most once a second. |
+| `sheet` | `hero` | My character sheet changed (gear, skills, coin). Checked once a second, and sent before every `cast`, `caltrop`, `trap` and `pray`. |
 | `leave` | | Leave the floor. Closing the socket does the same. |
 | `where` | `seed` | Which floors of this run have living players? Allowed before joining. |
 | `ping` | `at` | Measure the delay. The server answers `pong` with the same `at`. |
@@ -36,8 +38,14 @@ The server runs the monsters for everyone (`src/monster-ai.js`) and settles thei
 | `steps` | `m`: `[[monster id, i, j], ...]` | Monsters that moved this tick, batched 20 times a second. |
 | `monster` | `ev` (`woke`, `attack`, `breath`, `swell`, `reveal`), `id`, `target`? | A monster began something. Draw the wind-up. |
 | `swing` | `id`, `di`, `dj` | Another player swung. Draw it. |
-| `struck` | `by`, `monster` or `player`, `hit`, `damage`, `hp`, ... | A blow or reported damage landed. Blows on monsters go to everyone (with the monster's `hp`); misses and blows on players go only to the attacker. `safe` means the target stood in a safe room. |
-| `hurt` | `kind` (`blow`, `breath`, `blast`), `by` (monster) or `player` and `name`, `damage`, `absorbed`, `health`, `revived`? | Something landed on you. `health` is the server's count. |
+| `struck` | `by`, `monster` or `player`, `hit`, `damage`, `hp`, `source`?, ... | A blow landed. Blows on monsters go to everyone (with the monster's `hp`); misses and blows on players go only to the attacker. `safe` means the target stood in a safe room. `source` (`bolt`, `flame`, `caltrop`, `trap`, `thorns`, `blast`) marks a skill, spell or item rather than a weapon; `refused` means a caltrop was not thrown. |
+| `hurt` | `kind` (`blow`, `breath`, `blast`, `acid`, `spores`), `by` (monster) or `player` and `name`, `damage`, `absorbed`, `health`, `revived`? | Something landed on you. `health` is the server's count. `acid` and `spores` come from hitting such a monster. |
+| `paralysed` | `seconds`, `why` (`gaze`, `spores`), `by` | Hitting a monster froze you. |
+| `cast` | `spell`, `success`, `roll`, `chance`, `count`?, `target`?, `di`?, `dj`?, or `refused` (`unknown`, `cooldown`, `tired`, `target`, `room`) | The server's roll for your spell. The fatigue is spent either way. |
+| `bolt` | `by`, `target`, `count` | Another player cast Mystic Bolt. Draw it. |
+| `flame` | `by`, `i`, `j`, `seconds` | Another player set a square on fire. Draw it. |
+| `sprung` | `i`, `j`, `refused`? | Your trap went off (its damage follows as `struck`), or it could not be set there. |
+| `prayed` | `answered`, `roll`, `bonus`, `turned` (monster ids), or `refused` | The server's roll for your prayer. Turned monsters flee for 3 s + your Prayer level. |
 | `missed` | `id` (monster) or `player`, `why` (`reach`, `safe`, `dodged`, `absorbed`, `breath`) | An attack on you didn't land. |
 | `died` | `id`, `by` | A monster died. `by` is the player who killed it (null for a blast), and its body (or coin) is for whoever gets there first. |
 | `robbed` | `id`, `amount` | A leprechaun took this much of your coin. Its body has it back. |
@@ -59,9 +67,9 @@ Players can fight each other anywhere except the safe rooms (the market and the 
 
 `?online` in the address turns it on (src/net.js and src/online.js); the run's seed is today's unless `?seed=` is given. The browser joins its floor when the adventure starts and again on every new floor. It stops running the monsters itself and follows `steps`, `monster`, `struck` and `died` instead. It keeps its own hero's health and sends changes, and the server's count wins whenever a wound arrives.
 
-## Not yet
+## Who decides what
 
-Still to come: the browser settles spell, trap and caltrop damage itself, and the server trusts it (up to 500 a report). Making the server roll those too is the last step towards full server authority.
+The server rolls every blow, spell, caltrop, trap, prayer, passive defence (acid, gazes, spores) and toe-ring sting, and decides every kill. The browser still keeps its own hero's character sheet, health from potions and healing, and fatigue recovery, and the server takes its word for those.
 
 ## Floors and death
 

@@ -110,12 +110,56 @@ arena.attack(p1, 0, 1);
 const kill = run(1.3);
 check(to(kill, p2).some((m) => m.t === 'died' && m.id === victim.id && m.by === p1), 'everyone hears who killed it');
 
-// Spells and traps the browser settled: trusted up to a limit, the kill is the server's.
+// Spells, caltrops and traps: the server rolls them, and the kill is the server's.
 const other = arena.monsters[1];
-Object.assign(other, { dead: false, hp: 30 });
-check(to(arena.damage(p2, other.id, 12, 'bolt'), p1).some((m) => m.t === 'struck' && m.hp === 18 && m.source === 'bolt'), 'reported damage wounds a monster');
-check(arena.damage(p2, other.id, -5, 'bolt').length === 0 && other.hp === 18, 'no healing by negative damage');
-check(to(arena.damage(p2, other.id, 1e9, 'bolt'), p1).some((m) => m.t === 'died' && m.by === p2), 'a huge report is capped but still kills this one');
+const caster = arena.players.get(p2);
+Object.assign(caster.hero, { fatigue: 0, casts: { mysticBolt: 10 } }); // 100% after ten casts
+caster.hero.skills.magecraft = { level: 2, checks: 0, ready: false };
+const see = arena.sees;
+arena.sees = () => true;
+Object.assign(other, { dead: false, hp: 30, busyUntil: 1e9 });
+other.type = { ...other.type, armor: 0 };
+const cast = arena.cast(p2, { spell: 'mysticBolt', target: other.id });
+check(to(cast, p2).some((m) => m.t === 'cast' && m.success && m.count === 4) && to(cast, p1).some((m) => m.t === 'bolt' && m.by === p2), 'a bolt is cast, and the others see it fly');
+check(arena.cast(p2, { spell: 'mysticBolt', target: other.id })[0][1].refused === 'cooldown', 'no casting faster than the cooldown');
+const bolt = run(0.5);
+check(to(bolt, p1).some((m) => m.t === 'struck' && m.by === p2 && m.source === 'bolt' && m.damage >= 4 && m.hp === other.hp), 'the bolts land, rolled by the server');
+caster.hero.fatigue = 1000;
+run(1);
+check(arena.cast(p2, { spell: 'mysticBolt', target: other.id })[0][1].refused === 'tired', 'an exhausted caster is refused');
+caster.hero.fatigue = 0;
+caster.hero.skills.magecraft = { level: 0, checks: 0, ready: false };
+check(arena.cast(p2, { spell: 'mysticBolt', target: other.id })[0][1].refused === 'unknown', 'only a spell the hero knows');
+arena.sees = see;
+// Flame Spurt: the square ahead burns, and whatever stands in it.
+caster.hero.skills.fireControl = { level: 3, checks: 0, ready: false };
+caster.hero.casts.flameSpurt = 10;
+const cell = caster.state.cell;
+const ahead = [[0, 1], [1, 0], [0, -1], [-1, 0]].find(([di, dj]) => canMove(arena.dungeon, cell.i, cell.j, di, dj));
+Object.assign(other, { i: cell.i + ahead[0], j: cell.j + ahead[1], hp: 1000 });
+const flame = arena.cast(p2, { spell: 'flameSpurt', di: ahead[0], dj: ahead[1] });
+check(to(flame, p1).some((m) => m.t === 'flame' && m.i === other.i && m.seconds === 4), 'a flame spurt is seen by all');
+const burns = to(run(3), p2).filter((m) => m.t === 'struck' && m.source === 'flame');
+check(burns.length >= 2 && other.hp < 1000, `the fire burns what stands in it (${burns.length} burns)`);
+// A caltrop needs a target in line and a caltrop to throw.
+caster.hero.caltrops = 1;
+caster.hero.skills.caltrops = { level: 5, checks: 0, ready: false };
+other.type = { ...other.type, dodge: -100 };
+check(arena.caltrop(p2, { target: other.id, di: ahead[0], dj: ahead[1] }).length === 0 && caster.hero.caltrops === 0, 'a caltrop is thrown');
+check(to(run(0.4), p2).some((m) => m.t === 'struck' && m.source === 'caltrop' && m.hit), 'and lands');
+run(1);
+check(to(arena.caltrop(p2, { target: other.id, di: ahead[0], dj: ahead[1] }), p2)[0].refused, 'no caltrops, no throw');
+// A trap: set, then sprung by the first monster to step on it (its owner hears).
+caster.hero.snares = 2;
+caster.hero.skills.trapLaying = { level: 1, checks: 0, ready: false };
+check(arena.trap(p2).length === 0 && arena.traps.length === 1 && caster.hero.snares === 1, 'a trap is set');
+check(to(arena.trap(p2), p2)[0].refused, 'one trap per level at a time');
+Object.assign(other, { i: cell.i, j: cell.j, hp: 1000, busyUntil: 0 });
+const sprung = [];
+arena.checkTrap(other, sprung);
+sprung.push(...run(1));
+check(to(sprung, p2).some((m) => m.t === 'sprung') && !to(sprung, p1).some((m) => m.t === 'sprung') && to(sprung, p2).some((m) => m.t === 'struck' && m.source === 'trap'), 'the trap springs, for its owner to hear of');
+Object.assign(other, { hp: 30, busyUntil: 1e9, i: 0, j: 0 });
 
 // PvP: outside the safe rooms a blow lands on another player.
 arena.players.get(p2).state.cell = { i: spot.i, j: spot.j + 1 };
@@ -242,8 +286,32 @@ ghoul.type = { ...ghoul.type, undead: true };
 Object.assign(ghoul, { i: ana.state.cell.i, j: ana.state.cell.j + 2, dead: false });
 const plain = gaps.monsters[1];
 plain.type = { ...plain.type, undead: false, fiend: false };
-gaps.turn(g1, [ghoul.id, plain.id], 99);
-check(ghoul.fleeUntil === gaps.time + 13 && plain.fleeUntil === undefined, 'a prayer turns the unholy only, for a limited time');
+ana.hero.skills.prayer = { level: 3, checks: 0, ready: false };
+let prayer;
+for (let n = 0; n < 40 && !prayer?.answered; n++) {
+    gaps.time += 20; // past the prayer's cooldown
+    prayer = to(gaps.pray(g1), g1)[0];
+}
+check(prayer?.answered && prayer.turned.includes(ghoul.id) && !prayer.turned.includes(plain.id) && ghoul.fleeUntil === gaps.time + 6 && plain.fleeUntil === undefined, 'a prayer turns the unholy only, for 3 s + level');
+check(to(gaps.pray(g1), g1)[0].refused, 'no praying again at once');
+// Touching an acid blob burns; a floating eye's gaze freezes; a toe ring of thorns bites back.
+const blob = gaps.monsters[3];
+const touch = [];
+blob.type = { ...blob.type, passive: { kind: 'acid', sides: 1000 } };
+gaps.passive(ana, blob, touch);
+check(to(touch, g1).some((m) => m.t === 'hurt' && m.kind === 'acid' && m.damage > 0), 'acid splashes the attacker');
+blob.type = { ...blob.type, passive: { kind: 'paralyze', seconds: 3 } };
+gaps.passive(ana, blob, touch);
+check(to(touch, g1).some((m) => m.t === 'paralysed' && m.why === 'gaze' && m.seconds === 3) && ana.state.stunnedUntil >= gaps.time + 3, 'a gaze paralyses');
+const thornHits = [];
+Object.assign(blob, { hp: 100, dead: false });
+ana.hero.items = [];
+gaps.hurt(ana, { afterArmor: 1 }, { monster: blob, kind: 'blow' }, thornHits);
+check(!thornHits.some(([, m]) => m.source === 'thorns'), 'no thorns without the ring');
+ana.hero.items = ['thornRing'];
+gaps.hurt(ana, { afterArmor: 1 }, { monster: blob, kind: 'blow' }, thornHits);
+check(thornHits.some(([, m]) => m.t === 'struck' && m.source === 'thorns' && m.by === g1 && m.damage === 2) && blob.hp === 98, 'the toe ring stings the attacker');
+ana.hero.items = [];
 // A leprechaun's hit takes coin, and the thief vanishes; its body gives the coin back.
 const thief = gaps.monsters[2];
 thief.type = { ...monsterType('leprechaun'), attack: 100, damage: { sides: 1, bonus: 50 } };

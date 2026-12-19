@@ -376,3 +376,106 @@ export function createSparks(at) {
         },
     };
 }
+
+// Shared pieces for hit sprays: one bead shape, one splat shape, one chip shape.
+const beadGeometry = new THREE.SphereGeometry(1, 6, 4);
+const splatGeometry = new THREE.CircleGeometry(1, 10).rotateX(-Math.PI / 2);
+const chipGeometry = new THREE.TetrahedronGeometry(1, 0);
+const SPLAT_SECONDS = 8; // stains fade away by then
+
+/**
+ * What flies out of a wounded monster (hit-responses.js gives `kind` and `colors`): `count` beads,
+ * blobs, motes or chips from `at` (chest height), thrown along `dir` (away from the blow, flat), that
+ * fall to `floorY`. Blood and slime leave stains that fade; dust hangs and thins; chips bounce and
+ * settle. Purely for show: it never touches the game's dice.
+ */
+export function createHitSpray(at, floorY, { kind, colors }, dir, count) {
+    const group = new THREE.Group();
+    const pick = (k) => colors[Math.min(colors.length - 1, k)];
+    const materials = colors.map((color) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 1 }));
+    const stainMaterials = colors.slice(0, 2).map((color) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.85, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
+    const bits = [];
+    const stains = [];
+    const slime = kind === 'slime';
+    for (let n = 0; n < count; n++) {
+        const speed = slime ? 1 + Math.random() * 1.5 : 1.5 + Math.random() * 2.5;
+        const v = dir.clone().multiplyScalar(speed);
+        v.x += (Math.random() - 0.5) * 2.2;
+        v.z += (Math.random() - 0.5) * 2.2;
+        v.y = (slime ? 0.8 : 1.2) + Math.random() * 2;
+        if (kind === 'dust') {
+            const s = glowSprite(pick(n % 3), 0.5, 0);
+            s.material.blending = THREE.NormalBlending;
+            s.position.copy(at).add(new THREE.Vector3((Math.random() - 0.5) * 0.3, (Math.random() - 0.5) * 0.4, (Math.random() - 0.5) * 0.3));
+            group.add(s);
+            bits.push({ mesh: s, v: v.multiplyScalar(0.25), dust: true });
+            continue;
+        }
+        // Sized to read from the game camera, some 20 m up.
+        const size = kind === 'chips' ? 0.06 + Math.random() * 0.06 : slime ? 0.1 + Math.random() * 0.08 : 0.06 + Math.random() * 0.06;
+        const mesh = new THREE.Mesh(kind === 'chips' ? chipGeometry : beadGeometry, materials[n % 3 === 0 ? 0 : n % 3 === 1 ? 1 : 2]);
+        mesh.scale.setScalar(size);
+        mesh.position.copy(at);
+        group.add(mesh);
+        bits.push({ mesh, v, size, spin: new THREE.Vector3(Math.random() * 12, Math.random() * 12, 0) });
+    }
+    let age = 0;
+    const ahead = new THREE.Vector3();
+    return {
+        group,
+        update(dt) {
+            age += dt;
+            for (const bit of bits) {
+                const { mesh, v } = bit;
+                if (bit.dust) {
+                    mesh.position.addScaledVector(v, dt);
+                    v.multiplyScalar(Math.max(0, 1 - dt * 2));
+                    mesh.scale.setScalar(0.5 + age * 1.2);
+                    mesh.material.opacity = 0.7 * Math.max(0, 1 - age / 1.6);
+                    continue;
+                }
+                if (bit.landed) {
+                    if (kind === 'chips') mesh.material.opacity = Math.max(0, 1 - (age - 2) / 1.5);
+                    continue;
+                }
+                v.y -= 9.8 * dt;
+                mesh.position.addScaledVector(v, dt);
+                if (kind === 'chips') {
+                    mesh.rotation.x += bit.spin.x * dt;
+                    mesh.rotation.y += bit.spin.y * dt;
+                } else {
+                    // A drop stretches along its flight, round end first.
+                    ahead.copy(mesh.position).add(v);
+                    mesh.lookAt(ahead);
+                    const stretch = 1 + Math.min(2, v.length() * 0.25);
+                    mesh.scale.set(bit.size / Math.sqrt(stretch), bit.size / Math.sqrt(stretch), bit.size * stretch);
+                }
+                if (mesh.position.y > floorY + 0.01) continue;
+                mesh.position.y = floorY + 0.01;
+                if (kind === 'chips' && !bit.bounced) {
+                    bit.bounced = true;
+                    v.set(v.x * 0.3, -v.y * 0.25, v.z * 0.3);
+                    continue;
+                }
+                bit.landed = true;
+                if (kind === 'chips') continue;
+                // A stain where it fell, stretched the way it was going.
+                mesh.visible = false;
+                const stain = new THREE.Mesh(splatGeometry, stainMaterials[Math.random() < 0.6 ? 0 : 1]);
+                const r = bit.size * (slime ? 2.4 : 2.6);
+                stain.scale.set(r, 1, r * (1 + Math.min(1.5, Math.hypot(v.x, v.z) * 0.3)));
+                stain.rotation.y = Math.atan2(v.x, v.z);
+                stain.position.set(mesh.position.x, floorY + 0.012 + stains.length * 0.0005, mesh.position.z);
+                group.add(stain);
+                stains.push(stain);
+            }
+            const fade = Math.max(0, 1 - (age - SPLAT_SECONDS / 2) / (SPLAT_SECONDS / 2));
+            for (const m of stainMaterials) m.opacity = 0.85 * fade;
+            if (age >= SPLAT_SECONDS) {
+                for (const m of [...materials, ...stainMaterials]) m.dispose();
+                return false;
+            }
+            return true;
+        },
+    };
+}

@@ -3,7 +3,8 @@
 // These are FloorMap methods (app.js adds them to the class), so `this` is the game.
 import * as THREE from 'three';
 import { createMonsterModel } from './monsters.js';
-import { createFlameJet, createExplosion, createSparks } from './effects.js';
+import { createFlameJet, createExplosion, createSparks, createHitSpray } from './effects.js';
+import { hitResponse, sprayCount } from './hit-responses.js';
 import { itemBonus, useRevive } from './loot.js';
 import { randomPotionType } from './potions.js';
 import {
@@ -398,8 +399,21 @@ export const fightingMethods = {
         if (type.disguise && !target.revealed) this.revealMimic(target);
         target.hp -= amount;
         target.model.hurt(Math.max(target.hp, 0) / type.maxHp);
+        this.showWound(target, amount, target.hp <= 0, this.player.position);
         if (target.hp > 0) return this.log(message);
         this.killMonster(target, message, source, amount >= hpBefore * 2);
+    },
+
+    // What comes out of a wounded monster (hit-responses.js), thrown away from `from` (a position).
+    showWound(monster, amount, killing, from) {
+        const { group } = monster.model;
+        if (!group.visible) return;
+        const response = hitResponse(monster.type.key);
+        const dir = group.position.clone().sub(from).setY(0);
+        if (dir.lengthSq() < 1e-6) dir.set(0, 0, 1);
+        dir.normalize();
+        const at = group.position.clone().add(new THREE.Vector3(0, 0.9, 0)).addScaledVector(dir, -0.2);
+        this.addEffect(createHitSpray(at, group.position.y, response, dir, sprayCount(response.kind, amount / monster.type.maxHp, killing)));
     },
 
     // A monster dies by the hero's hand: its body, its loot, the tally and the achievements.

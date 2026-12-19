@@ -568,6 +568,10 @@ const SERVER_MESSAGES = {
             m.hp = hp;
             m.model.hurt(Math.max(hp, 0) / m.type.maxHp);
         }
+        if (hit && damage > 0) {
+            const striker = mine ? this.player : this.others.get(by)?.warrior.group;
+            this.showWound(m, damage, hp !== undefined && hp <= 0, (striker ?? this.player).position);
+        }
         if (!mine) return;
         this.focusOn(m);
         if (message.holds) this.holdMonster(m, SNARE_HOLD_SECONDS, 'snare');

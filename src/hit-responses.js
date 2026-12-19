@@ -1,0 +1,70 @@
+// What comes out of a monster when it is hit: red blood from a wolf, olive from a goblin, insect
+// ichor from an ant, bone chips and purple marrow from a skeleton, dust from a mummy, splinters
+// from a mimic. Colours are sRGB, dense core to body to thin edge (after Alderford's creature
+// table). No three.js: effects.js draws them; the test checks every monster has a row.
+//   kind: 'blood' (beads that fly and splat), 'slime' (fewer, bigger, slower blobs), 'dust' (a
+//   puff that hangs and fades), 'chips' (hard bits that bounce and settle).
+
+const RED = [0x780919, 0xb81723, 0xe42c27];
+const DARK_RED = [0x4a0510, 0x7a1020, 0xa82030];
+const INSECT = [0x486908, 0x9bc313, 0xd9f642];
+const TROLL = [0x054849, 0x0b9990, 0x35dbbd];
+const EMBER = [0x7a1a05, 0xd04a10, 0xffb040];
+
+export const HIT_RESPONSES = {
+    goblin: { kind: 'blood', colors: [0x354805, 0x789412, 0xadca36] },
+    skeleton: { kind: 'chips', colors: [0x361949, 0x713898, 0xd8d0b8] }, // purple marrow and bone
+    slime: { kind: 'slime', colors: [0x2f6b1a, 0x5aa02c, 0x9ad84a] },
+    imp: { kind: 'blood', colors: EMBER },
+    jackal: { kind: 'blood', colors: RED },
+    sewerRat: { kind: 'blood', colors: RED },
+    kobold: { kind: 'blood', colors: [0x5a1a10, 0x8c2a18, 0xc04a2a] },
+    acidBlob: { kind: 'slime', colors: [0x6a8a00, 0xb8e010, 0xeaff60] },
+    floatingEye: { kind: 'slime', colors: [0x203a6a, 0x5080c0, 0xa0c8f0] },
+    giantAnt: { kind: 'blood', colors: INSECT },
+    hillOrc: { kind: 'blood', colors: [0x1e1812, 0x3e3026, 0x6a5040] }, // orcs bleed black
+    yellowMold: { kind: 'dust', colors: [0x8a7a10, 0xd0c030, 0xfff080] }, // spores
+    gasSpore: { kind: 'dust', colors: [0x5a5a5a, 0x8a8a8a, 0xc0c0c0] },
+    soldierAnt: { kind: 'blood', colors: INSECT },
+    wolf: { kind: 'blood', colors: RED },
+    giantBeetle: { kind: 'blood', colors: INSECT },
+    ghoul: { kind: 'blood', colors: [0x3a4a20, 0x6a7a30, 0x9aa050] }, // rot
+    owlbear: { kind: 'blood', colors: RED },
+    leprechaun: { kind: 'blood', colors: RED },
+    giantSpider: { kind: 'blood', colors: INSECT },
+    scorpion: { kind: 'blood', colors: INSECT },
+    vampireBat: { kind: 'blood', colors: DARK_RED },
+    ogre: { kind: 'blood', colors: RED },
+    humanMummy: { kind: 'dust', colors: [0x6a5a40, 0xa08a60, 0xd0bc90] },
+    gargoyle: { kind: 'chips', colors: [0x4a4a4a, 0x7a7a7a, 0xa8a8a8] }, // stone
+    gelatinousCube: { kind: 'slime', colors: [0x2a7a7a, 0x5ac0c0, 0xa0f0f0] },
+    leocrotta: { kind: 'blood', colors: RED },
+    ochreJelly: { kind: 'slime', colors: [0x7a4a10, 0xc07a20, 0xf0b040] },
+    warg: { kind: 'blood', colors: RED },
+    winterWolf: { kind: 'blood', colors: [0x6a0a20, 0xa82838, 0xd8e8f8] }, // blood and rime
+    hellHoundPup: { kind: 'blood', colors: EMBER },
+    largeMimic: { kind: 'chips', colors: [0x4a2a10, 0x7a4a20, 0xb07a40] }, // splinters
+    rockTroll: { kind: 'blood', colors: TROLL },
+    vampire: { kind: 'blood', colors: DARK_RED },
+    lich: { kind: 'dust', colors: [0x361949, 0x713898, 0xaf76d8] },
+    hellHound: { kind: 'blood', colors: EMBER },
+    troll: { kind: 'blood', colors: TROLL },
+};
+
+/** Anything without a row of its own (a new monster) bleeds plain red. */
+export const DEFAULT_RESPONSE = { kind: 'blood', colors: RED };
+
+/** The response for a monster type key. */
+export function hitResponse(key) {
+    return HIT_RESPONSES[key] ?? DEFAULT_RESPONSE;
+}
+
+/**
+ * How much comes out: a grazing hit a few beads, a big one more, a kill the most. `share` is the
+ * blow's damage as a share of the monster's full health.
+ */
+export function sprayCount(kind, share, killing) {
+    const base = kind === 'slime' ? 5 : kind === 'dust' ? 10 : kind === 'chips' ? 7 : 7;
+    const extra = Math.round(Math.min(1, Math.max(0, share)) * (kind === 'slime' ? 6 : 10));
+    return base + extra + (killing ? base : 0);
+}

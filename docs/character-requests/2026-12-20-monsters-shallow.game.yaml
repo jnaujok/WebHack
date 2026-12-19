@@ -1,0 +1,46 @@
+# Game-side notes for 2026-12-20-monsters-shallow.yaml. blender-harness never reads this file.
+# Copy each job's out/character.glb to `target`. The game uses the generated model when the file is
+# there and falls back to the current kit or primitive model when it isn't.
+# Every monster needs Idle, Walk, Run (from the harness) plus Attack, Hit, Death (made game-side).
+- name: Goblin
+  id: goblin
+  target: public/assets/models/generated/monsters/goblin.glb
+  role: melee, floors 1+, the most common monster
+  replaces: bestiary/Puglin.glb (0.93 m)
+  weapon: none (the Puglin fights barehanded); a dagger could be attached to RightHand later
+
+- name: Kobold
+  id: kobold
+  target: public/assets/models/generated/monsters/kobold.glb
+  role: melee, floor 1+, packs of 1 to 3
+  replaces: bestiary/Puglin.glb recoloured rust-red
+  note: NetHack kobolds have tails; asked without one (tails are not rigged until M7)
+
+- name: Skeleton
+  id: skeleton
+  target: public/assets/models/generated/monsters/skeleton.glb
+  role: undead melee with a rusty sword, floors 1+ and the Crypts depth band
+  replaces: primitive skeleton in src/monsters.js
+  weapon: rusty sword, game-side (the bronze sword, RightHand)
+
+- name: Imp
+  id: imp
+  target: public/assets/models/generated/monsters/imp.glb
+  role: nimble fiend, hard to hit
+  replaces: bestiary/Imp.glb (1.68 m) with its own spiked mace
+  weapon: spiked mace, game-side once there is a mace prop (fights barehanded until then)
+  note: asked without wings or tail; re-run with body winged once M7 lands if the wings are wanted
+
+- name: Hill Orc
+  id: hillOrc
+  target: public/assets/models/generated/monsters/hillOrc.glb
+  role: melee, floor 2+, pairs
+  replaces: fantasy-races/Orc_Female.glb with the bronze sword
+  weapon: bronze sword, game-side, RightHand
+
+- name: Ghoul
+  id: ghoul
+  target: public/assets/models/generated/monsters/ghoul.glb
+  role: undead, paralysing claws, floor 3+
+  replaces: Superhero_Male body tinted grey-green
+  weapon: none (claws)

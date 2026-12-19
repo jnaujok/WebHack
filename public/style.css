@@ -1090,6 +1090,11 @@ li.with-icon {
     display: none;
 }
 
+#hint.urgent {
+    color: #ffb070;
+    border: 1px solid #e0703a;
+}
+
 /* The target banner: the monster you're dealing with and what it is doing right now. */
 #target-banner {
     position: fixed;

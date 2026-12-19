@@ -3,6 +3,8 @@
 // These are FloorMap methods (app.js adds them to the class), so `this` is the game.
 import * as THREE from 'three';
 import { canMove } from './dungeon.js';
+import { canReach } from './combat.js';
+import { contextHint } from './hints.js';
 import { itemBonus } from './loot.js';
 import { FATIGUE, formatMoney } from './character.js';
 import { createDecorProp } from './props.js';
@@ -110,13 +112,31 @@ export const inventoryMethods = {
     },
 
     // A line over the hot list saying what E does here (searching only; the rest is in the help).
+    // The hint over the hot list (hints.js): what the keys would do right here.
     updateHint(force = false) {
-        const target = this.searchTarget();
-        const text = target ? `E: search ${target.body ? `the ${target.name}'s body` : `the ${target.name}`}` : '';
+        const hint = this.dead || this.creating || !this.dungeon ? null : contextHint(this.hintSituation());
+        const text = hint?.text ?? '';
         if (!force && text === this.hintText) return;
         this.hintText = text;
         this.dom.hint.textContent = text;
         this.dom.hint.hidden = !text;
+        this.dom.hint.classList.toggle('urgent', !!hint?.urgent);
+    },
+
+    hintSituation() {
+        const { cell, plan, time } = this;
+        const threat = time >= (this.me.parryReadyAt ?? 0)
+            ? this.monsters.find((m) => !m.dead && m.intent?.what === 'attack' && time < m.intent.until && canReach(this.dungeon, cell, m))
+            : null;
+        return {
+            threat: threat?.type.name,
+            stairs: cell.i === plan.stairs.i && cell.j === plan.stairs.j,
+            merchant: plan.market?.merchants.find((m) => canReach(this.dungeon, cell, m))?.kind,
+            guild: this.atGuild(),
+            search: this.searchTarget(),
+            boxes: this.hero.boxes.length,
+            safe: this.isSafe(cell.i, cell.j),
+        };
     },
 
     // ---- The inventory and the hot list ----

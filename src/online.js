@@ -7,8 +7,9 @@ import { createWarrior } from './player.js';
 import { createFlameJet } from './effects.js';
 import { Connection, playUrl, wantedDepth } from './net.js';
 import { catchUp } from './catch-up.js';
-import { SKILLS, SPELLS, CALLINGS, formatMoney, lightRadius, markUse, flameSpurt } from './character.js';
-import { spellFatigue } from './ability-rules.js';
+import { SKILLS, SPELLS, CALLINGS, formatMoney, lightRadius, markUse, flameSpurt, skillLevel } from './character.js';
+import { spellFatigue, SHOCK_RANGE, SNARE_HOLD_SECONDS } from './ability-rules.js';
+import { SHOCK_STUN_SECONDS, FROZEN_FEET_SECONDS } from './water.js';
 import { SEARCHABLE } from './inventory.js';
 import { ACHIEVEMENTS } from './achievements.js';
 import { BOX_TYPES, boxName } from './loot.js';
@@ -130,7 +131,7 @@ export const onlineMethods = {
         if (handler) handler.call(this, message);
     },
 
-    onWelcome({ id, depth, seed, players, monsters, items = [], remains = [], looted = [], collapseIn }) {
+    onWelcome({ id, depth, seed, players, monsters, items = [], remains = [], looted = [], surfaces = [], collapseIn }) {
         if (depth !== this.depth || seed !== this.runSeed) return; // an answer for a floor we've left
         this.netId = id;
         this.netReady = true;
@@ -157,10 +158,18 @@ export const onlineMethods = {
             if (m.hp < m.type.maxHp) m.model.hurt(m.hp / m.type.maxHp);
         }
         this.syncLoot(items, remains, looted);
+        this.takeSurfaces(surfaces);
         for (const player of players) if (player.id !== id) this.addOther(player);
         const count = this.others.size;
         this.log(count ? `${count} other crawler${count > 1 ? 's are' : ' is'} on this floor. They can fight you outside the safe rooms.` : 'You have this floor to yourself, for now.');
         this.updateHud();
+    },
+
+    // The water as the server has it: frozen and boiled-off squares still in force.
+    takeSurfaces(changes) {
+        if (!this.waters || !Array.isArray(changes)) return;
+        this.waters.apply(changes, this.time);
+        for (const [i, j] of changes) this.showSurface(i, j, this.waters.stateAt(i, j, this.time));
     },
 
     // The floor's loot as the server has it: gone is gone, and what others dropped is there.
@@ -335,7 +344,7 @@ export const onlineMethods = {
 
     // Our spell, caltrop, trap or toe ring hit a monster (the server's roll). A kill follows as
     // 'died', which tells the tale with this message.
-    showAbilityHit(m, { source, hit, damage, total, armor, count, trap, holds }, hpBefore) {
+    showAbilityHit(m, { source, hit, damage, total, armor, count, trap, holds, wet }, hpBefore) {
         const { name } = m.type;
         let message;
         if (source === 'bolt') {
@@ -350,6 +359,8 @@ export const onlineMethods = {
         } else if (source === 'trap') {
             this.audio.play('snap');
             message = `Your ${trap ?? 'trap'} springs on the ${name} for ${damage}${holds ? ' and holds it fast' : ''}!`;
+        } else if (source === 'shock') {
+            message = damage ? `Lightning strikes the ${name} for ${damage}.${wet ? ' It locks up!' : ''}` : `The ${name}'s armor grounds the lightning.`;
         } else if (source === 'thorns') {
             message = `Petty retribution: your toe ring stings the ${name} for ${damage}.`;
         } else return;
@@ -473,10 +484,14 @@ const SERVER_MESSAGES = {
             m.awake = true;
             m.facing = this.facingTowards(m, target);
             m.model.attack(type.windup);
+            m.intent = { what: 'attack', until: this.time + type.windup };
+            if (target === this.netId) this.focusOn(m);
             if (type.name === 'troll' && target === this.netId) this.audio.play('windup');
         } else if (ev === 'breath') {
             m.facing = this.facingTowards(m, target);
             m.model.attack(type.windup);
+            m.intent = { what: 'breath', until: this.time + type.windup };
+            if (target === this.netId) this.focusOn(m);
             if (target === this.netId) this.log(`The ${type.name} ${type.breath.spell ? 'begins a chilling incantation' : 'draws a deep breath'}... get out of line!`, 'bad');
             this.schedule(type.windup, () => {
                 if (m.dead) return;
@@ -488,6 +503,7 @@ const SERVER_MESSAGES = {
             });
         } else if (ev === 'swell') {
             m.model.attack(type.windup);
+            m.intent = { what: 'swell', until: this.time + type.windup };
             if (m.model.group.visible) this.log(`The ${type.name} swells alarmingly!`, 'bad');
         } else if (ev === 'reveal') {
             m.revealed = true;
@@ -505,6 +521,8 @@ const SERVER_MESSAGES = {
         if (m && kind === 'blast') label = { name: `${m.type.name}'s blast` };
         if (m && kind === 'acid') label = { name: `${m.type.name}'s acid` };
         if (m && kind === 'spores') label = { name: `cloud of ${m.type.name} spores` };
+        if (kind === 'shock') label = { name: player === this.netId ? 'Your own Shock' : `${name ?? 'A stranger'}'s Shock`, proper: true };
+        if (kind === 'shock' && player === this.netId) this.achieve('selfShock');
         if (kind === 'acid' && this.count('acidSplashes') === 5) this.achieve('acidBath');
         if (!revived) this.hero.health = Math.min(this.hero.maxHealth, health + damage);
         this.damagePlayer({ afterArmor: damage, absorbed }, label, m);
@@ -547,6 +565,8 @@ const SERVER_MESSAGES = {
             m.model.hurt(Math.max(hp, 0) / m.type.maxHp);
         }
         if (!mine) return;
+        this.focusOn(m);
+        if (message.holds) this.holdMonster(m, SNARE_HOLD_SECONDS, 'snare');
         if (message.source) return this.showAbilityHit(m, message, hpBefore);
         const { type } = m;
         if (!hit) {
@@ -573,14 +593,16 @@ const SERVER_MESSAGES = {
         if (!spell) return;
         const { hero } = this;
         if (refused) {
-            const why = { tired: 'You are too exhausted.', target: 'Your target slipped out of sight.', cooldown: 'Too soon to cast again.', room: 'There is no room for the flame there.' }[refused];
+            const why = { tired: 'You are too exhausted.', target: 'Your target slipped out of sight.', cooldown: 'Too soon to cast again.', room: key === 'shock' ? 'There is no room for the lightning there.' : 'There is no room for the flame there.' }[refused];
             return why && this.log(`${spell.name} fails. ${why}`, 'bad');
         }
         hero.fatigue += spellFatigue(hero, spell);
         if (!success) return this.fizzle(spell, roll, chance, 0);
         hero.casts[key] = (hero.casts[key] ?? 0) + 1;
         markUse(hero, spell.skill);
-        if (key === 'mysticBolt') {
+        if (key === 'shock') {
+            // drawn when the server's 'shock' arrives
+        } else if (key === 'mysticBolt') {
             const m = this.monsterById(target);
             this.audio.play('castBolt');
             if (m) this.drawBolts(this.player.position.clone().add(new THREE.Vector3(0, 1.35, 0)), m, count);
@@ -604,6 +626,39 @@ const SERVER_MESSAGES = {
         this.drawFlame(caster.warrior.group.position, i, j, Math.min(seconds, 20));
     },
 
+    // The water changed: frost froze it, fire boiled it off, ice melted.
+    surface({ changes }) {
+        if (!this.waters || !Array.isArray(changes)) return;
+        this.waters.apply(changes, this.time);
+        this.showWaterChanges(changes.map(([i, j]) => [i, j, this.waters.stateAt(i, j, this.time)]));
+        for (const [i, j, state] of changes) {
+            if (state !== 'ice') continue;
+            for (const m of this.monsters) if (!m.dead && m.i === i && m.j === j) this.holdMonster(m, FROZEN_FEET_SECONDS, 'ice');
+        }
+    },
+
+    // Someone's Shock (ours too): where it struck, the water it ran through and who it reached.
+    // The damage follows as 'struck' (monsters) and 'hurt' (players).
+    shock({ by, from, di, dj, at, squares = [], monsters = [], players = [], stunned = [] }) {
+        const caster = by === this.netId ? this.player : this.others.get(by)?.warrior.group;
+        if (!caster || !Array.isArray(from)) return;
+        const hit = monsters.map((id) => this.monsterById(id)).filter(Boolean);
+        for (const m of hit) if (stunned.includes(m.id)) this.stunMonster(m, SHOCK_STUN_SECONDS);
+        const people = players.map((id) => (id === this.netId ? this.player : this.others.get(id)?.warrior.group)).filter(Boolean);
+        const end = at ? { i: at[0], j: at[1] } : this.lineEnd({ i: from[0], j: from[1] }, [di, dj], SHOCK_RANGE);
+        if (by === this.netId || caster.visible || this.heroSees(end)) {
+            this.drawShock(caster.position, end, squares, [...hit.map((m) => m.model.group.position), ...people.map((p) => p.position)]);
+        }
+        if (by !== this.netId) return;
+        if (!at) this.log('Your Shock crackles off into the dark.');
+        else if (!hit.length && !people.length) this.log('Lightning dances across the water. Nobody was standing in it.');
+        if (hit.length >= 3) this.achieve('conductor');
+        for (const id of players) {
+            const other = this.others.get(id);
+            if (other) this.log(`Your lightning finds ${other.name}${squares.length ? ' through the water' : ''}!`);
+        }
+    },
+
     // Our trap went off (the damage follows as 'struck'), or the server would not have it there.
     sprung({ i, j, refused }) {
         const index = this.traps.findIndex((t) => t.i === i && t.j === j);
@@ -621,12 +676,19 @@ const SERVER_MESSAGES = {
     prayed({ refused, answered, roll, bonus, turned = [] }) {
         if (refused) return this.log('Your prayer goes unheard. Too soon.');
         markUse(this.hero, 'prayer');
-        this.prayerAnswered(answered, roll, bonus, turned.map((id) => this.monsterById(id)).filter(Boolean));
+        const fled = turned.map((id) => this.monsterById(id)).filter(Boolean);
+        for (const m of fled) m.fleeUntil = this.time + 3 + skillLevel(this.hero, 'prayer');
+        this.prayerAnswered(answered, roll, bonus, fled);
     },
 
     // A monster's touch froze us (a floating eye's gaze, a cloud of spores).
     paralysed({ seconds, why, by }) {
         const name = this.monsterById(by)?.type.name ?? 'thing';
+        if (why === 'shock') return this.paralyze(seconds, 'The current locks every muscle you have!');
+        if (why === 'ice') {
+            this.achieve('iceSkater');
+            return this.paralyze(seconds, 'The water freezes around your boots!');
+        }
         if (why === 'gaze') {
             this.paralyze(seconds, `You meet the ${name}'s gaze... and cannot move!`);
             this.achieve('frozenByEye');

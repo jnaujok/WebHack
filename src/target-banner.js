@@ -1,0 +1,85 @@
+// The target banner: the name, health and current doing of the monster you are dealing with, at
+// the top of the screen ("Hill orc · Winding up a blow · Wet"). It follows the monster you last hit
+// or that last went for you, else the nearest awake one you can see. These are FloorMap methods
+// (app.js adds them to the class), so `this` is the game.
+import { isWet } from './water.js';
+
+export const FOCUS_SECONDS = 6; // a monster you fought stays the target this long after the last blow
+const NEAR = 7; // squares: the nearest awake monster in sight within this is the target otherwise
+
+const INTENTS = {
+    attack: 'Winding up a blow',
+    breath: 'Drawing a deep breath',
+    chant: 'Chanting a frost bolt',
+    swell: 'Swelling',
+};
+
+/**
+ * What `m` is doing at `now`, in words, for the banner: [doing, ...conditions]. The doing is the
+ * most urgent of: a telegraphed attack, stunned, held, fleeing, asleep, hunting.
+ */
+export function monsterStatus(m, now) {
+    let doing = 'Hunting';
+    if (m.intent && now < m.intent.until) doing = m.intent.what === 'breath' && m.type.breath?.spell ? INTENTS.chant : INTENTS[m.intent.what] ?? doing;
+    else if (now < (m.stunnedUntil ?? 0)) doing = 'Stunned';
+    else if (now < (m.heldUntil ?? 0)) doing = m.heldBy === 'ice' ? 'Frozen in the ice' : 'Held fast';
+    else if (now < (m.fleeUntil ?? 0)) doing = 'Fleeing';
+    else if (!m.awake) doing = 'Asleep';
+    const conditions = [];
+    if (isWet(m, now)) conditions.push('Wet');
+    return [doing, ...conditions];
+}
+
+const capitalise = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+
+export const targetBannerMethods = {
+    // The hero hit `monster`, or it went for the hero: it is the target for a while.
+    focusOn(monster) {
+        if (!monster || monster.dead) return;
+        this.focus = { monster, until: this.time + FOCUS_SECONDS };
+    },
+
+    // Held in place (a snare's grip, frozen feet) for `seconds`.
+    holdMonster(monster, seconds, by) {
+        monster.busyUntil = Math.max(monster.busyUntil ?? 0, this.time + seconds);
+        monster.heldUntil = this.time + seconds;
+        monster.heldBy = by;
+    },
+
+    // Which monster the banner shows, or null.
+    bannerTarget() {
+        if (this.dead) return null;
+        const focused = this.focus?.monster;
+        if (focused && !focused.dead && this.time < this.focus.until && this.heroSees(focused)) return focused;
+        let best = null;
+        let bestDistance = Infinity;
+        for (const m of this.monsters) {
+            if (m.dead || !m.awake || (m.type.disguise && !m.revealed) || !this.heroSees(m)) continue;
+            const distance = Math.abs(m.i - this.cell.i) + Math.abs(m.j - this.cell.j);
+            if (distance <= NEAR && distance < bestDistance) {
+                best = m;
+                bestDistance = distance;
+            }
+        }
+        return best;
+    },
+
+    updateTargetBanner() {
+        const banner = (this.dom.target ??= document.getElementById('target-banner'));
+        if (!banner) return;
+        const m = this.plan ? this.bannerTarget() : null;
+        if (!m) {
+            banner.hidden = true;
+            return;
+        }
+        const [doing, ...conditions] = monsterStatus(m, this.time);
+        const name = capitalise(m.type.name);
+        const state = [doing, ...conditions].join(' · ');
+        banner.hidden = false;
+        const shown = banner.dataset; // only touch the page when something changed
+        if (shown.name !== name) banner.querySelector('.tb-name').textContent = shown.name = name;
+        if (shown.state !== state) banner.querySelector('.tb-state').textContent = shown.state = state;
+        banner.classList.toggle('urgent', Object.values(INTENTS).includes(doing)); // about to hit you: get out of the way
+        banner.querySelector('.tb-fill').style.width = `${Math.round((Math.max(0, m.hp) / m.type.maxHp) * 100)}%`;
+    },
+};

@@ -403,7 +403,7 @@ export function createPoolWater() {
         group,
         update(dt) {
             time += dt;
-            water.material.opacity = 0.7 + Math.sin(time * 1.3) * 0.04;
+            if (!water.material.userData.ice) water.material.opacity = 0.7 + Math.sin(time * 1.3) * 0.04; // ice holds still
         },
     };
 }

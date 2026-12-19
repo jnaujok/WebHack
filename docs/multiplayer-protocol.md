@@ -14,7 +14,7 @@ The server runs the monsters for everyone (`src/monster-ai.js`) and settles thei
 | `move` | `i`, `j` | My hero stepped to this square. Refused (`correct`) onto a wall, a monster, a merchant or another living player. |
 | `bump` | `id` | I walked into player `id`, who is next to me. They hear `bumped`. (The browser stops for a 1 s "oof"; pushing again soon after swings at them, except in a safe room.) |
 | `attack` | `di`, `dj` | I swing at the square next to me in this direction. The server rolls the blow when it lands, 0.18 s later. |
-| `cast` | `spell` (`mysticBolt` with `target`, a monster id; or `flameSpurt` with `di`, `dj`) | Cast a spell. The server checks the skill, cooldown and fatigue, rolls the cast and the damage, and answers `cast`. |
+| `cast` | `spell` (`mysticBolt` with `target`, a monster id; or `flameSpurt` or `shock` with `di`, `dj`) | Cast a spell. The server checks the skill, cooldown and fatigue, rolls the cast and the damage, and answers `cast`. |
 | `caltrop` | `target`, `di`, `dj` | Hurl a caltrop at the first monster in line. The server rolls it when it lands. |
 | `trap` | | Set a trap on my square. Only I hear when it springs. |
 | `pray` | | Pray to turn the unholy in sight. The server rolls it and answers `prayed`. |
@@ -32,7 +32,7 @@ The server runs the monsters for everyone (`src/monster-ai.js`) and settles thei
 
 | `t` | Fields | Meaning |
 | --- | --- | --- |
-| `welcome` | `id`, `seed`, `depth`, `start`, `players`, `monsters`, `items`, `remains`, `looted` | You are in. `id` is your player id on this floor. |
+| `welcome` | `id`, `seed`, `depth`, `start`, `players`, `monsters`, `items`, `remains`, `looted`, `surfaces` | You are in. `id` is your player id on this floor. `surfaces` is the water still frozen or boiled off, as in `surface`. |
 | `joined` | `player` (`id`, `name`, `i`, `j`, `dead`, `calling`, `weapon`) | Someone arrived. |
 | `left` | `id` | Someone left. |
 | `moved` | `id`, `i`, `j` | Another player stepped. |
@@ -41,12 +41,14 @@ The server runs the monsters for everyone (`src/monster-ai.js`) and settles thei
 | `monster` | `ev` (`woke`, `attack`, `breath`, `swell`, `reveal`), `id`, `target`? | A monster began something. Draw the wind-up. |
 | `swing` | `id`, `di`, `dj` | Another player swung. Draw it. |
 | `bumped` | `by` | Another player walked into you. |
-| `struck` | `by`, `monster` or `player`, `hit`, `damage`, `hp`, `source`?, ... | A blow landed. Blows on monsters go to everyone (with the monster's `hp`); misses and blows on players go only to the attacker. `safe` means the target stood in a safe room. `source` (`bolt`, `flame`, `caltrop`, `trap`, `thorns`, `blast`) marks a skill, spell or item rather than a weapon; `refused` means a caltrop was not thrown. |
-| `hurt` | `kind` (`blow`, `breath`, `blast`, `acid`, `spores`), `by` (monster) or `player` and `name`, `damage`, `absorbed`, `health`, `revived`? | Something landed on you. `health` is the server's count. `acid` and `spores` come from hitting such a monster. |
-| `paralysed` | `seconds`, `why` (`gaze`, `spores`), `by` | Hitting a monster froze you. |
+| `struck` | `by`, `monster` or `player`, `hit`, `damage`, `hp`, `source`?, ... | A blow landed. Blows on monsters go to everyone (with the monster's `hp`); misses and blows on players go only to the attacker. `safe` means the target stood in a safe room. `source` (`bolt`, `flame`, `shock`, `caltrop`, `trap`, `thorns`, `blast`) marks a skill, spell or item rather than a weapon; `refused` means a caltrop was not thrown. |
+| `hurt` | `kind` (`blow`, `breath`, `blast`, `acid`, `spores`, `shock`), `by` (monster) or `player` and `name`, `damage`, `absorbed`, `health`, `revived`? | Something landed on you. `health` is the server's count. `acid` and `spores` come from hitting such a monster. |
+| `paralysed` | `seconds`, `why` (`gaze`, `spores`, `shock`, `ice`), `by` | Hitting a monster froze you, a Shock locked you up (`by` is the caster), or the water froze around your boots. |
 | `cast` | `spell`, `success`, `roll`, `chance`, `count`?, `target`?, `di`?, `dj`?, or `refused` (`unknown`, `cooldown`, `tired`, `target`, `room`) | The server's roll for your spell. The fatigue is spent either way. |
 | `bolt` | `by`, `target`, `count` | Another player cast Mystic Bolt. Draw it. |
 | `flame` | `by`, `i`, `j`, `seconds` | Another player set a square on fire. Draw it. |
+| `shock` | `by`, `from` `[i, j]`, `di`, `dj`, `at`? `[i, j]`, `squares` `[[i, j], ...]`, `monsters`, `players`, `stunned`? | Someone cast Shock (you too). It struck `at` (none: it ran out in the dark) and ran through the wet `squares` into these monsters and players. Damage follows as `struck` and `hurt`; `stunned` monsters lock up for a moment. |
+| `surface` | `changes`: `[[i, j, state, seconds], ...]` | Water changed: `ice` (frost) or `dry` (fire) for `seconds`, or back to `water` (ice melted). |
 | `sprung` | `i`, `j`, `refused`? | Your trap went off (its damage follows as `struck`), or it could not be set there. |
 | `prayed` | `answered`, `roll`, `bonus`, `turned` (monster ids), or `refused` | The server's roll for your prayer. Turned monsters flee for 3 s + your Prayer level. |
 | `missed` | `id` (monster) or `player`, `why` (`reach`, `safe`, `dodged`, `absorbed`, `breath`) | An attack on you didn't land. |
@@ -66,6 +68,10 @@ The server runs the monsters for everyone (`src/monster-ai.js`) and settles thei
 | `pong` | `at` | The answer to `ping`. |
 
 Players can fight each other anywhere except the safe rooms (the market and the stairwell rooms).
+
+## Water
+
+Pools and puddles (from the floor plan, `src/water.js`) soak whoever stands in them, monsters and players alike, for 10 s after they step out. Shock runs down the caster's line to the first monster, exposed player or water. In water it reaches everyone standing in the same connected pool, the caster included; wet victims take an extra d6 and lock up for 1.2 s. A cold breath or frost bolt freezes every pool its line crosses for 25 s (ice carries no Shock, and anyone standing in it is stuck for 1.5 s); fire boils off the square it hits for 40 s, which can cut a pool in two, and melts ice.
 
 ## The browser
 

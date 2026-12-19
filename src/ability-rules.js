@@ -5,7 +5,7 @@
 import { canMove } from './dungeon.js';
 import { itemBonus } from './loot.js';
 import {
-    SKILLS, FATIGUE, spellChance, rollHealing, rollToHit, rollDamage, skillLevel, markUse, divineBonus, trapFor,
+    SKILLS, FATIGUE, shockDice, spellChance, rollHealing, rollToHit, rollDamage, skillLevel, markUse, divineBonus, trapFor,
 } from './character.js';
 
 export const CALTROP_RANGE = 4; // squares a caltrop can be hurled
@@ -16,6 +16,7 @@ export const PRAYER_COOLDOWN = 12;
 export const SPELL_COOLDOWN = 0.9; // seconds between spells (a cast takes a turn segment)
 export const CASTING_WINDOW = 1; // damage taken this long before a spell goes off spoils it
 export const BOLT_FLIGHT = 0.28;
+export const SHOCK_RANGE = 6; // squares a Shock runs before it grounds out
 export const TURN_UNDEAD_TARGET = 12; // d20 + divine bonus needed to turn the undead (GM's call in the book)
 
 /**
@@ -92,6 +93,11 @@ export function boltDamage(count, type, random = Math.random) {
 /** One second of Flame Spurt's fire (character.js flameSpurt gives `fire`) on a monster. */
 export function burnDamage(fire, type, random = Math.random) {
     return rollDamage({ sides: fire.sides, bonus: fire.bonus }, type.armor, random);
+}
+
+/** Shock on one victim with `armor`: wet victims take an extra d6 (they are locked up by the caller). */
+export function shockDamage(hero, armor, wet, random = Math.random) {
+    return rollDamage(shockDice(hero, wet), armor, random);
 }
 
 /** The healing devotion: health restored (never past the maximum). Marks a use of Divine Healing. */

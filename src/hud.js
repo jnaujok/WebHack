@@ -60,13 +60,14 @@ export const hudMethods = {
         const ready = Object.values(hero.skills).some((s) => s.ready) ? ' · Ready to train!' : '';
         const weapon = weaponOf(hero);
         const trained = Object.entries(hero.skills)
-            .filter(([key, state]) => state.level > 0 && (key === weapon.skill || ['dodging', 'magecraft', 'fireControl', 'prayer', 'divineHealing'].includes(key)))
+            .filter(([key, state]) => state.level > 0 && (key === weapon.skill || ['dodging', 'magecraft', 'fireControl', 'airControl', 'prayer', 'divineHealing'].includes(key)))
             .map(([key, state]) => `${SKILLS[key].short} ${state.level}`);
         const enchant = hero.enchant ? ` · Weapon +${hero.enchant}` : '';
         const stone = this.buffed('stoneskin') ? ' (stoneskin)' : '';
         this.dom.gear.textContent = `${[...trained, `Dodge ${dodgeScore(hero)}`, `Armor ${this.heroArmor()}${stone}`].join(' · ')}${enchant}${ready}`;
         const supplies = [`Draughts ${hero.potions} (Q)`]; // the rest of the pack is on the hot list and the inventory (I)
         if (isPoisoned(this.me, this.time)) supplies.push('POISONED');
+        if (this.wetLabel?.()) supplies.push('WET');
         for (const name of ['stoneskin', 'freeAction', 'fireWard', 'antidote']) {
             if (this.buffed(name)) supplies.push(`${POTIONS[name].name}: ${Math.ceil(this.buffs[name] - this.time)} s`);
         }
@@ -75,6 +76,7 @@ export const hudMethods = {
         if (skillLevel(hero, 'prayer')) supplies.push(this.time < (this.prayReadyAt ?? 0) ? 'Prayer resting' : 'Pray (P)');
         if (skillLevel(hero, 'magecraft')) supplies.push('Bolt (Z)');
         if (skillLevel(hero, 'fireControl')) supplies.push('Flame (X)');
+        if (skillLevel(hero, 'airControl')) supplies.push('Shock (V)');
         if (skillLevel(hero, 'divineHealing')) supplies.push('Heal (H)');
         if (hero.boxes.length) {
             supplies.push(this.isSafe(this.cell.i, this.cell.j) ? `Open ${hero.boxes.length} loot box${hero.boxes.length > 1 ? 'es' : ''} (O)` : `Loot boxes ${hero.boxes.length} (open in a safe room)`);

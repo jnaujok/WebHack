@@ -163,6 +163,7 @@ export const heroSheetMethods = {
         const tips = [];
         if (skillLevel(this.hero, 'magecraft')) tips.push('Z casts Mystic Bolt');
         if (skillLevel(this.hero, 'fireControl')) tips.push('X casts Flame Spurt');
+        if (skillLevel(this.hero, 'airControl')) tips.push('V casts Shock (aim it at water)');
         if (skillLevel(this.hero, 'prayer')) tips.push('P turns the unholy');
         if (skillLevel(this.hero, 'divineHealing')) tips.push('H heals');
         if (tips.length) this.log(`${tips.join(', ')}. Spells and prayers tire you; rest to recover.`);

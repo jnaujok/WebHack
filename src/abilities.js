@@ -113,7 +113,7 @@ export const abilityMethods = {
             if (monster.dead) return;
             const { trap, damage, holds } = springTrap(this.hero);
             this.audio.play('snap');
-            if (holds) monster.busyUntil = this.time + SNARE_HOLD_SECONDS;
+            if (holds) this.holdMonster(monster, SNARE_HOLD_SECONDS, 'snare');
             const held = holds ? ' and holds it fast' : '';
             this.damageMonster(monster, damage.afterArmor, `Your ${trap.name} springs on the ${monster.type.name} for ${damage.afterArmor}${held}!`, 'trap');
         });
@@ -235,6 +235,7 @@ export const abilityMethods = {
         const j = this.cell.j + dj;
         this.drawFlame(this.player.position, i, j, fire.seconds);
         this.fires.push({ i, j, until: this.time + fire.seconds, nextBurn: this.time + 0.15, fire });
+        this.fireOnWater(i, j); // water boils away, ice melts
         this.updateHud();
     },
 

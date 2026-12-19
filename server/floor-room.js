@@ -18,6 +18,8 @@ import { itemBonus, useRevive } from '../src/loot.js';
 import { POTIONS, randomPotionType } from '../src/potions.js';
 import { announce } from './announcer.js';
 import { roomAbilities } from './room-abilities.js';
+import { roomWater } from './room-water.js';
+import { Waters } from '../src/water.js';
 import { rollRemains, rollSearch, SEARCHABLE } from '../src/inventory.js';
 
 export const MONSTER_SIGHT = 6; // as in the browser (src/shared.js)
@@ -60,6 +62,7 @@ export class FloorRoom {
         this.events = []; // scheduled: { at, run }
         this.fires = []; // Flame Spurt's burning squares
         this.traps = []; // { i, j, owner }: each seen only by the player who set it
+        this.waters = new Waters(this.dungeon, this.plan); // pools and puddles: wet, frozen or boiled off
         this.nextId = 1;
         this.scores = scores; // the run's leaderboard (leaderboard.js), if the server keeps one
     }
@@ -93,6 +96,7 @@ export class FloorRoom {
             [id, {
                 t: 'welcome', id, seed: this.seed, depth: this.depth, start: this.start, collapseIn: this.collapseIn, players: this.playerList(), monsters: this.monsterList(),
                 items: [...this.items.values()], remains: [...this.remains.values()].map(({ find, ...body }) => body), looted: [...this.looted],
+                surfaces: this.waters.snapshot(this.time),
             }],
             [{ except: id }, { t: 'joined', player: this.describe(player) }],
             this.say('arrive', { name: player.name }),
@@ -162,6 +166,7 @@ export class FloorRoom {
         }));
         const floor = { dungeon: this.dungeon, monsters: this.monsters, isSafe: (i, j) => this.isSafe(i, j), isMerchant: (i, j) => this.isMerchant(i, j) };
         this.burnFires(out);
+        this.soakEveryone();
         const steps = [];
         runMonsters(floor, heroes, now, dt, (event) => {
             const { type, monster: m } = event;
@@ -216,9 +221,13 @@ export class FloorRoom {
 
     windUpBreath(monster, targetId, out) {
         out.push(['all', { t: 'monster', ev: 'breath', id: monster.id, target: targetId }]);
+        const aimed = this.players.get(targetId)?.state.cell;
+        const aim = aimed && { ...aimed }; // the breath runs down the line it was aimed at
         this.schedule(monster.type.windup, (later) => {
             const target = this.players.get(targetId);
-            if (monster.dead || !target || target.state.dead) return;
+            if (monster.dead) return;
+            if (aim) this.breathOnWater(monster, aim, later); // frost freezes the water, fire boils it off
+            if (!target || target.state.dead) return;
             if (!canBreatheAt(this.dungeon, monster, target.state.cell, this.time, true)) return later.push([targetId, { t: 'missed', id: monster.id, why: 'breath' }]);
             const { damage } = breathDamage(monster.type.breath, target.hero, { fireWard: isBuffed(target.state, 'fireWard', this.time) });
             if (damage.afterArmor > 0) this.hurt(target, damage, { monster, kind: 'breath' }, later);
@@ -489,7 +498,9 @@ export class FloorRoom {
             t: 'hurt', kind, damage: damage.afterArmor, absorbed: damage.absorbed ?? 0, health: hero.health, revived: revived ?? undefined,
             ...(monster ? { by: monster.id } : { player: attacker.id, name: attacker.name }),
         }]);
-        if (hero.health === 0) return out.push(...this.fall(player, monster ? monster.type.name : attacker.name, { killer: attacker, monster }));
+        // Your own Shock in your own puddle is no betrayal, just bad luck.
+        const killer = attacker === player ? null : attacker;
+        if (hero.health === 0) return out.push(...this.fall(player, monster ? monster.type.name : attacker === player ? 'their own lightning' : attacker.name, { killer, monster }));
         // Thorns bite back at a monster that struck in melee.
         const thorns = itemBonus(hero, 'thorns');
         if (thorns > 0 && monster && !monster.dead && kind === 'blow') this.woundMonster(monster, thorns, player.id, 'thorns', out);
@@ -514,4 +525,4 @@ export class FloorRoom {
     }
 }
 
-Object.assign(FloorRoom.prototype, roomAbilities);
+Object.assign(FloorRoom.prototype, roomAbilities, roomWater);

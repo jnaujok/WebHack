@@ -437,6 +437,21 @@ export const SKILLS = {
         use: 'every Flame Spurt you cast',
         summary: 'Cast Flame Spurt (X): a jet of fire into the square ahead, 1d6+1 (+1 per level beyond the first), burning on for 1 second + 1 per level. Needs Magecraft.',
     },
+    // The book names Elemental Control for each element but only fire made it into our copy; Air
+    // (lightning) is the GM's call, modelled on Fire.
+    airControl: {
+        name: 'Magecraft: Elemental Control - Air',
+        short: 'Air',
+        learnable: true,
+        requires: 'magecraft',
+        maxLevel: 8,
+        slots: 2,
+        monthsPerLevel: 3,
+        costMultiplier: 5,
+        prerequisites: [['willpower', 13, 1], ['knowledge', 12, 0.5]],
+        use: 'every Shock you cast',
+        summary: 'Cast Shock (V): lightning down the line you face, 1d6 + your level, to the first foe or the first water. In water it runs through the whole pool and hits everyone standing in it (you too). Wet targets take an extra 1d6 and lock up for a moment. Needs Magecraft.',
+    },
     divineHealing: {
         name: 'Devotion: Healing',
         short: 'Healing',
@@ -679,6 +694,7 @@ export const FATIGUE = { rested: 14, exhausted: 66, recoveryDelay: 3, perSecond:
 export const SPELLS = {
     mysticBolt: { name: 'Mystic Bolt', circle: 1, skill: 'magecraft', fatigue: 6 },
     flameSpurt: { name: 'Flame Spurt', circle: 1, skill: 'fireControl', fatigue: 6 },
+    shock: { name: 'Shock', circle: 1, skill: 'airControl', fatigue: 7 },
     // A devotion, not a spell: it never fails, but praying for healing is still tiring (GM's call).
     layOnHands: { name: 'Healing', skill: 'divineHealing', fatigue: 8, devotion: true },
 };
@@ -700,6 +716,11 @@ export function mysticBolts(hero) {
 export function flameSpurt(hero) {
     const level = skillLevel(hero, 'fireControl');
     return { sides: 6, bonus: level, seconds: 1 + level };
+}
+
+/** Shock (GM's call): 1d6 + the Air level; a wet target takes a second d6. */
+export function shockDice(hero, wet = false) {
+    return { sides: 6, count: wet ? 2 : 1, bonus: skillLevel(hero, 'airControl') };
 }
 
 /** Devotion: Healing (GM's call): 1d6 + level. */

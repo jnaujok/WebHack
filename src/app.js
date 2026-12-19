@@ -27,6 +27,8 @@ import { pickupMethods } from './pickups.js';
 import { inventoryMethods } from './inventory-ui.js';
 import { hudMethods } from './hud.js';
 import { onlineMethods } from './online.js';
+import { waterMethods } from './water-play.js';
+import { targetBannerMethods } from './target-banner.js';
 import { setupTouchControls, wantsTouchControls } from './touch-controls.js';
 import { canGoFullscreen, enterFullscreen, isFullscreen, isInstalledApp, wantsFullscreenOnEnter } from './fullscreen.js';
 
@@ -299,6 +301,7 @@ class FloorMap {
         if (e.code === 'KeyP') return this.pray();
         if (e.code === 'KeyZ') return this.castMysticBolt();
         if (e.code === 'KeyX') return this.castFlameSpurt();
+        if (e.code === 'KeyV') return this.castShock();
         if (e.code === 'KeyH') return this.layOnHands();
         if (e.code === 'KeyO') return this.openBoxes();
         if (e.code === 'KeyQ') this.drinkPotion();
@@ -348,6 +351,8 @@ class FloorMap {
             this.updateMonsters(dt);
             this.updateProjectiles(dt);
             this.updateEffects(dt);
+            this.updateWater();
+            this.updateTargetBanner();
             this.updateFatigue(dt);
             this.updatePoison();
             this.updateItems(dt);
@@ -380,7 +385,7 @@ class FloorMap {
 
 // The rest of FloorMap's methods live in modules of their own, one per part of the game. They are
 // added to the class here, as ordinary (non-enumerable) methods, before the game starts.
-for (const methods of [heroSheetMethods, levelMethods, placeMethods, movementMethods, fightingMethods, abilityMethods, rewardMethods, saveMethods, pickupMethods, inventoryMethods, hudMethods, onlineMethods]) {
+for (const methods of [heroSheetMethods, levelMethods, placeMethods, movementMethods, fightingMethods, abilityMethods, rewardMethods, saveMethods, pickupMethods, inventoryMethods, hudMethods, onlineMethods, waterMethods, targetBannerMethods]) {
     for (const [name, descriptor] of Object.entries(Object.getOwnPropertyDescriptors(methods))) {
         if (Object.hasOwn(FloorMap.prototype, name)) throw new Error(`FloorMap.${name} is defined twice`);
         Object.defineProperty(FloorMap.prototype, name, { ...descriptor, enumerable: false });

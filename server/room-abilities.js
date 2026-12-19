@@ -40,14 +40,15 @@ export const roomAbilities = {
     },
 
     /**
-     * Mystic Bolt ({ spell: 'mysticBolt', target }) or Flame Spurt ({ spell: 'flameSpurt', di, dj }).
-     * The server rolls the cast (fatigue, the chance, damage taken while casting) and the damage.
+     * Mystic Bolt ({ spell: 'mysticBolt', target }), Flame Spurt ({ spell: 'flameSpurt', di, dj }) or
+     * Shock ({ spell: 'shock', di, dj }; room-water.js). The server rolls the cast (fatigue, the
+     * chance, damage taken while casting) and the damage.
      */
     cast(id, { spell: key, target, di, dj }) {
         const player = this.livingPlayer(id);
         const spell = SPELLS[key];
         const refuse = (why) => [[id, { t: 'cast', spell: key, refused: why }]];
-        if (!player || !spell || (key !== 'mysticBolt' && key !== 'flameSpurt')) return [];
+        if (!player || !spell || !['mysticBolt', 'flameSpurt', 'shock'].includes(key)) return [];
         const { hero, state } = player;
         if (skillLevel(hero, spell.skill) === 0) return refuse('unknown');
         if (this.time < (state.spellReadyAt ?? 0)) return refuse('cooldown');
@@ -55,7 +56,7 @@ export const roomAbilities = {
         const monster = key === 'mysticBolt' ? this.livingMonster(target) : null;
         if (key === 'mysticBolt' && (!monster || !this.sees(player, monster))) return refuse('target');
         const { cell } = state;
-        if (key === 'flameSpurt' && (!UNIT.has(`${di},${dj}`) || !canMove(this.dungeon, cell.i, cell.j, di, dj))) return refuse('room');
+        if (key !== 'mysticBolt' && (!UNIT.has(`${di},${dj}`) || !canMove(this.dungeon, cell.i, cell.j, di, dj))) return refuse('room');
         state.spellReadyAt = this.time + SPELL_COOLDOWN - SLACK;
         hero.casts ??= {};
         const hurt = (state.recentHits ?? []).filter((h) => this.time - h.at <= CASTING_WINDOW).reduce((sum, h) => sum + h.amount, 0);
@@ -70,12 +71,15 @@ export const roomAbilities = {
                 if (monster.dead) return;
                 this.strike(player, monster, boltDamage(count, monster.type), 'bolt', later, { count });
             });
+        } else if (key === 'shock') {
+            this.shock(player, [di, dj], out);
         } else {
             const fire = flameSpurt(hero);
             const i = cell.i + di;
             const j = cell.j + dj;
             this.fires.push({ i, j, until: this.time + fire.seconds, nextBurn: this.time + 0.15, fire, by: id });
             out.push([{ except: id }, { t: 'flame', by: id, i, j, seconds: fire.seconds }]);
+            this.fireOnWater(i, j, out);
         }
         return out;
     },

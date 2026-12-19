@@ -223,6 +223,21 @@ export const ACHIEVEMENTS = {
         text: 'You walked into standing water in a dungeon. Whatever lives in there now lives in your boots.',
         reward: null,
     },
+    conductor: {
+        title: 'Conductor Of The Year',
+        text: 'One Shock, three monsters, one puddle. The water did most of the work and you are taking all of the credit.',
+        reward: null,
+    },
+    selfShock: {
+        title: 'Grounded',
+        text: 'You cast lightning into the pool you were standing in. Your hair will never lie flat again.',
+        reward: null,
+    },
+    iceSkater: {
+        title: 'Cold Feet',
+        text: 'Something froze the puddle you were standing in. With you in it. You are now a garden ornament.',
+        reward: null,
+    },
     dais: {
         title: 'Elevated Perspective',
         text: 'You stepped up onto a dais. Two feet higher and somehow twice as smug.',

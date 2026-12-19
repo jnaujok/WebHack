@@ -227,6 +227,19 @@ export function createAudio() {
             tone({ type: 'sine', freq: pitch * 1.45, freqEnd: pitch * 2.3, duration: 0.045, gain: 0.05, attack: 0.002, delay: 0.07 + Math.random() * 0.06 });
         },
         splash: () => noise({ duration: 0.35, gain: 0.14, type: 'bandpass', freq: 900, freqEnd: 400, Q: 0.7 }),
+        // Shock: a hard crack, then a buzzing crackle that dies away (longer when it runs through water).
+        shock: () => {
+            noise({ duration: 0.08, gain: 0.45, type: 'highpass', freq: 1800, attack: 0.001 });
+            tone({ type: 'sawtooth', freq: 120, freqEnd: 70, duration: 0.45, gain: 0.08, filter: { type: 'bandpass', freq: 1400, Q: 2 }, vibrato: { rate: 60, depth: 30 } });
+            for (let k = 0; k < 7; k++) noise({ duration: 0.025, gain: 0.18, type: 'bandpass', freq: 2500 + Math.random() * 4000, Q: 3, delay: 0.05 + k * 0.05 + Math.random() * 0.03 });
+        },
+        // Water hissing into steam.
+        steam: () => noise({ duration: 0.9, gain: 0.12, type: 'highpass', freq: 3500, freqEnd: 6000, attack: 0.05 }),
+        // Water locking into ice: a few glassy creaks.
+        freeze: () => {
+            for (let k = 0; k < 4; k++) tone({ type: 'triangle', freq: 1800 + Math.random() * 1500, freqEnd: 900, duration: 0.12, gain: 0.05, delay: k * 0.09 });
+            noise({ duration: 0.4, gain: 0.06, type: 'bandpass', freq: 5000, Q: 4, attack: 0.02 });
+        },
         achievement: () => {
             // A cheesy game-show fanfare
             [392, 523, 659, 784].forEach((freq, k) => tone({ type: 'square', freq, duration: 0.16, gain: 0.07, delay: k * 0.1, filter: { type: 'lowpass', freq: 3000 } }));

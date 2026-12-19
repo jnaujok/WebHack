@@ -74,6 +74,7 @@ export const fightingMethods = {
             if (!target || !canReach(this.dungeon, this.cell, target)) return;
             const { type } = target;
             target.awake = true;
+            this.focusOn(target);
             const blow = heroBlow(hero, type);
             if (!blow.hit) {
                 this.audio.play('whiff');
@@ -154,6 +155,7 @@ export const fightingMethods = {
         const { type } = monster;
         this.log(`The ${type.name} swells alarmingly!`, 'bad');
         monster.model.attack(type.windup);
+        monster.intent = { what: 'swell', until: this.time + type.windup };
         this.schedule(type.windup, () => !monster.dead && this.damageMonster(monster, monster.hp, `The ${type.name} bursts.`, 'self'));
     },
 
@@ -161,6 +163,8 @@ export const fightingMethods = {
     monsterAttack(monster) {
         const { type } = monster;
         monster.model.attack(type.windup);
+        monster.intent = { what: 'attack', until: this.time + type.windup };
+        this.focusOn(monster);
         if (type.name === 'troll') this.audio.play('windup');
 
         // Telegraphed: the blow only lands if the player is still within reach after the wind-up.
@@ -352,6 +356,7 @@ export const fightingMethods = {
         if (this.net) return; // in the shared dungeon the server settles every wound
         const { type } = target;
         target.awake = true;
+        this.focusOn(target);
         if (amount <= 0) return this.log(message);
         const hpBefore = target.hp;
         if (type.disguise && !target.revealed) this.revealMimic(target);
@@ -409,8 +414,12 @@ export const fightingMethods = {
         m.model.attack(type.windup);
         const what = breath.spell ? 'begins a chilling incantation' : 'draws a deep breath';
         this.log(`The ${type.name} ${what}... get out of line!`, 'bad');
+        m.intent = { what: 'breath', until: this.time + type.windup };
+        this.focusOn(m);
+        const aim = { ...this.cell }; // the breath runs down the line it was aimed at
         this.schedule(type.windup, () => {
             if (m.dead || this.dead) return;
+            this.breathOnWater(m, aim); // frost freezes the water it crosses, fire boils it off
             const from = m.model.group.position.clone().add(new THREE.Vector3(0, 1.1, 0));
             const to = this.player.position.clone().add(new THREE.Vector3(0, 1, 0));
             this.addEffect(createFlameJet(from, to, 0.6, { cold: breath.element === 'cold' }));

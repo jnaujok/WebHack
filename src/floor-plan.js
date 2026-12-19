@@ -9,8 +9,8 @@ import { planTerrain } from './terrain.js';
 import { planDecor } from './decor.js';
 import { randomPotionType } from './potions.js';
 import { floorRandom } from './random.js';
+import { bandFor, bandByKey } from './depth-bands.js';
 
-export const TORCH_ROOM_CHANCE = 0.45;
 export const SECOND_SAFE_ROOM_CHANCE = 0.5; // besides the merchant's room, which is always safe
 
 /**
@@ -37,7 +37,7 @@ export function completePlan(dungeon, plan, cell, streamFor, keep = []) {
     plan.decor ??= planDecor(dungeon, plan, clear, streamFor('decor'));
     if (!plan.litRooms) {
         const random = streamFor('lit-rooms');
-        plan.litRooms = dungeon.rooms.map((_, n) => n).filter((n) => n === plan.bossRoom || n === plan.shopRoom || random() < TORCH_ROOM_CHANCE);
+        plan.litRooms = dungeon.rooms.map((_, n) => n).filter((n) => n === plan.bossRoom || n === plan.shopRoom || random() < bandByKey(plan.band).torchChance);
     }
     return plan;
 }
@@ -52,7 +52,9 @@ export function planFloor(seed, depth) {
     const dungeon = generateDungeon({ random: streamFor('rooms') });
     const startRoom = dungeon.rooms[0];
     const cell = { i: startRoom.x + (startRoom.width >> 1), j: startRoom.y + (startRoom.height >> 1) };
-    const plan = completePlan(dungeon, planLevel(dungeon, 0, cell, streamFor('places')), cell, streamFor);
+    const plan = planLevel(dungeon, 0, cell, streamFor('places'));
+    plan.band = bandFor(depth).key; // the depth band: room themes, torches and the colour of the dark
+    completePlan(dungeon, plan, cell, streamFor);
     const roomIndex = roomIndexGrid(dungeon);
     const safe = (i, j) => plan.safeRooms.includes(roomIndex[i][j]);
     const monsters = spawnMonsters(dungeon, plan, cell, depth, streamFor('monsters'))

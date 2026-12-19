@@ -7,6 +7,7 @@
 // `blocked` (nothing can walk or see through them), but never so as to cut a room in two or
 // block a doorway.
 import { ROOM, edgeKey } from './dungeon.js';
+import { bandByKey } from './depth-bands.js';
 
 export const THEMES = {
     hall: { name: 'hall', wall: 0xffffff, floor: 0xffffff },
@@ -19,9 +20,6 @@ export const THEMES = {
     fountain: { name: 'fountain chamber', wall: 0xb8c8d0, floor: 0xc0ccd8 },
     flooded: { name: 'flooded room', wall: 0x98a0a0, floor: 0x8a9494, drips: true },
 };
-const THEME_WEIGHTS = [
-    ['hall', 2], ['cave', 2], ['crypt', 2], ['storeroom', 2], ['library', 1.5], ['dining', 1.5], ['barracks', 1.5], ['fountain', 1], ['flooded', 1.5],
-];
 
 const FP = (name) => `fantasy-props/${name}.gltf`;
 // Footprints (w along the wall, d out from it) and whether the piece fills its square.
@@ -84,9 +82,11 @@ const DRESSING = {
 };
 
 const key = (i, j) => `${i},${j}`;
-const pickWeighted = (random) => {
-    let roll = random() * THEME_WEIGHTS.reduce((s, [, w]) => s + w, 0);
-    for (const [name, w] of THEME_WEIGHTS) if ((roll -= w) < 0) return name;
+// A room theme, weighted by the floor's depth band (depth-bands.js).
+const pickWeighted = (random, weights) => {
+    const entries = Object.entries(weights);
+    let roll = random() * entries.reduce((s, [, w]) => s + w, 0);
+    for (const [name, w] of entries) if ((roll -= w) < 0) return name;
     return 'hall';
 };
 
@@ -97,7 +97,8 @@ const pickWeighted = (random) => {
  */
 export function planDecor(dungeon, plan, keep = [], random = Math.random) {
     const { grid, rooms } = dungeon;
-    const themes = rooms.map((_, n) => (n === plan.shopRoom ? 'hall' : n === plan.startRoom ? (random() < 0.5 ? 'hall' : 'storeroom') : pickWeighted(random)));
+    const { weights } = bandByKey(plan.band);
+    const themes = rooms.map((_, n) => (n === plan.shopRoom ? 'hall' : n === plan.startRoom ? (random() < 0.5 ? 'hall' : 'storeroom') : pickWeighted(random, weights)));
     const props = [];
     const blocked = new Set();
     const pools = [];

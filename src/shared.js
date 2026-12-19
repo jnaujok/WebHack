@@ -25,6 +25,11 @@ export const LIT_SIGHT = 20; // squares: what stands in a torch-lit room can be 
 // Ambient light: a cold glow in the dark, a warm fill inside a torch-lit room.
 export const AMBIENT_DARK = { sky: new THREE.Color(0x8090b0), ground: new THREE.Color(0x302820), intensity: 0.8 };
 export const AMBIENT_LIT = { sky: new THREE.Color(0xffc488), ground: new THREE.Color(0x5a3a20), intensity: 2.6 };
+// A depth band's ambient light (depth-bands.js), as three.js colours: { dark, lit }.
+export function bandLight(band) {
+    const light = ({ sky, ground, intensity }) => ({ sky: new THREE.Color(sky), ground: new THREE.Color(ground), intensity });
+    return { dark: light(band.dark), lit: light(band.lit) };
+}
 export const STEP_SECONDS = 0.16; // time to walk from one square to the next
 export const MONSTER_SIGHT = 6; // squares: monsters notice your torch from further away than you see them
 export { SWORD_IMPACT_SECONDS } from './combat-rules.js';

@@ -28,6 +28,7 @@ import { inventoryMethods } from './inventory-ui.js';
 import { hudMethods } from './hud.js';
 import { onlineMethods } from './online.js';
 import { waterMethods } from './water-play.js';
+import { atmosphereMethods } from './atmosphere.js';
 import { targetBannerMethods } from './target-banner.js';
 import { setupTouchControls, wantsTouchControls } from './touch-controls.js';
 import { canGoFullscreen, enterFullscreen, isFullscreen, isInstalledApp, wantsFullscreenOnEnter } from './fullscreen.js';
@@ -366,6 +367,7 @@ class FloorMap {
         this.player.rotation.y += turn * Math.min(1, dt * 14);
         this.warrior.update(dt, this.move !== null && !this.shopOpen);
         this.updateProps(dt);
+        this.updateAtmosphere(dt);
 
         // Keep the orbit centred on the player while preserving the user's chosen angle/zoom. An
         // invalid position (NaN) is never followed: it would poison the camera for good.
@@ -386,7 +388,7 @@ class FloorMap {
 
 // The rest of FloorMap's methods live in modules of their own, one per part of the game. They are
 // added to the class here, as ordinary (non-enumerable) methods, before the game starts.
-for (const methods of [heroSheetMethods, levelMethods, placeMethods, movementMethods, fightingMethods, abilityMethods, rewardMethods, saveMethods, pickupMethods, inventoryMethods, hudMethods, onlineMethods, waterMethods, targetBannerMethods]) {
+for (const methods of [heroSheetMethods, levelMethods, placeMethods, movementMethods, fightingMethods, abilityMethods, rewardMethods, saveMethods, pickupMethods, inventoryMethods, hudMethods, onlineMethods, waterMethods, targetBannerMethods, atmosphereMethods]) {
     for (const [name, descriptor] of Object.entries(Object.getOwnPropertyDescriptors(methods))) {
         if (Object.hasOwn(FloorMap.prototype, name)) throw new Error(`FloorMap.${name} is defined twice`);
         Object.defineProperty(FloorMap.prototype, name, { ...descriptor, enumerable: false });

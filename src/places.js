@@ -73,9 +73,10 @@ export const placeMethods = {
         }
         const lit = this.inLitRoom(this.cell.i, this.cell.j) ? 1 : 0;
         this.ambientLit += (lit - this.ambientLit) * Math.min(1, dt * 3);
-        this.ambient.color.lerpColors(AMBIENT_DARK.sky, AMBIENT_LIT.sky, this.ambientLit);
-        this.ambient.groundColor.lerpColors(AMBIENT_DARK.ground, AMBIENT_LIT.ground, this.ambientLit);
-        this.ambient.intensity = THREE.MathUtils.lerp(AMBIENT_DARK.intensity, AMBIENT_LIT.intensity, this.ambientLit);
+        const { dark, lit: bright } = this.bandLight ?? { dark: AMBIENT_DARK, lit: AMBIENT_LIT }; // the depth band's light
+        this.ambient.color.lerpColors(dark.sky, bright.sky, this.ambientLit);
+        this.ambient.groundColor.lerpColors(dark.ground, bright.ground, this.ambientLit);
+        this.ambient.intensity = THREE.MathUtils.lerp(dark.intensity, bright.intensity, this.ambientLit);
         for (const light of this.torchLights) {
             const torch = light.userData.torch;
             light.intensity = torch ? 2.6 + Math.sin(this.time * 9 + torch.phase) * 0.2 + Math.sin(this.time * 23 + torch.phase) * 0.12 : 0;

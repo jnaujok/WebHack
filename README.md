@@ -12,6 +12,11 @@ and served by a small Express server.
 - **NetHack bestiary:** kobolds, jackals, hill orcs, floating eyes, gelatinous cubes, liches and
   more, with stats drawn from NetHack (see [`NethackMonsters.md`](NethackMonsters.md)).
 - **Real-time combat and spells**, caltrops and traps, prayer, and stuns from heavy blows.
+- **Water that fights back:** pools and puddles leave you Wet. The Shock spell (V, learned at the Training
+  Guild) runs through a whole pool and hits everyone standing in it, you included; frost freezes it and fire
+  boils it off.
+- **A target banner** names the monster you're fighting and what it's doing right now (winding up a blow,
+  stunned, wet).
 - **Inventory and hotbar**, eight potion types, loot drops, and a market with five traders.
 - **Character sheet, achievements and save slots** that persist in the browser.
 

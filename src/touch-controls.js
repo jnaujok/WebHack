@@ -33,6 +33,7 @@ const MENU_ACTIONS = [
 const MORE_ACTIONS = [
     ['KeyZ', 'z', 'Bolt', 'Mystic Bolt (Z)'],
     ['KeyX', 'x', 'Flame', 'Flame Spurt (X)'],
+    ['KeyV', 'v', 'Shock', 'Shock (V)'],
     ['KeyH', 'h', 'Heal', 'Healing prayer (H)'],
     ['KeyP', 'p', 'Pray', 'Pray (P)'],
     ['KeyF', 'f', 'Caltrops', 'Throw caltrops (F)'],

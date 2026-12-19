@@ -210,3 +210,139 @@ export function createExplosion(at) {
         },
     };
 }
+
+// A jagged line of light from `a` to `b` (THREE.Vector3s), re-drawn every few frames so it flickers.
+function jaggedPoints(a, b, jitter) {
+    const segments = Math.max(4, Math.round(a.distanceTo(b) / 0.35));
+    const points = [];
+    for (let k = 0; k <= segments; k++) {
+        const p = new THREE.Vector3().lerpVectors(a, b, k / segments);
+        if (k > 0 && k < segments) p.add(new THREE.Vector3((Math.random() - 0.5) * jitter, (Math.random() - 0.5) * jitter * 0.6, (Math.random() - 0.5) * jitter));
+        points.push(p);
+    }
+    return points;
+}
+
+/**
+ * Shock: a forked bolt of lightning from the caster's hand (`from`) to where it struck (`to`), then
+ * arcs racing across the water (`pool`: world positions of each wet square, at the surface) and
+ * up into everyone it reached (`victims`: positions at chest height). White-blue, about half a
+ * second. Each arc is a thin line threaded with glow beads, so it reads from the game camera
+ * (WebGL draws lines one pixel wide however far away they are).
+ */
+export function createLightning(from, to, { pool = [], victims = [] } = {}) {
+    const group = new THREE.Group();
+    const LIFE = 0.55;
+    const arcs = [];
+    const addArc = (a, b, jitter, bright, delay) => {
+        const line = new THREE.Line(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0xf4fbff, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
+        const count = Math.max(3, Math.round(a.distanceTo(b) / 0.22));
+        const beads = Array.from({ length: count }, () => {
+            const bead = glowSprite(bright ? 0xcfeaff : 0x7cc4ff, bright ? 0.42 : 0.3, 0);
+            group.add(bead);
+            return bead;
+        });
+        group.add(line);
+        arcs.push({ a, b, jitter, delay, line, beads, bright });
+    };
+    const shape = (arc) => {
+        const points = jaggedPoints(arc.a, arc.b, arc.jitter);
+        arc.line.geometry.setFromPoints(points);
+        const along = new THREE.CatmullRomCurve3(points, false, 'catmullrom', 0);
+        arc.beads.forEach((bead, k) => bead.position.copy(along.getPoint(arc.beads.length === 1 ? 0.5 : k / (arc.beads.length - 1))));
+    };
+    // The main bolt, doubled with a thinner fork.
+    addArc(from, to, 0.5, true, 0);
+    addArc(from, to, 0.9, false, 0.03);
+    // Across the water: from the strike to each wet square (nearest first), then up into each victim.
+    const sorted = [...pool].sort((p, q) => p.distanceTo(to) - q.distanceTo(to));
+    sorted.forEach((p, k) => {
+        if (k === 0) return;
+        const prev = sorted.slice(0, k).reduce((best, q) => (q.distanceTo(p) < best.distanceTo(p) ? q : best));
+        addArc(prev, p, 0.4, false, 0.04 + k * 0.012);
+    });
+    for (const v of victims) {
+        const ground = sorted.length ? sorted.reduce((best, q) => (q.distanceTo(v) < best.distanceTo(v) ? q : best)) : to;
+        addArc(ground, v, 0.3, true, 0.08);
+    }
+    arcs.forEach(shape);
+    // Glows: a flash where it struck and a shimmer on every wet square.
+    const flash = glowSprite(0xd8f0ff, 2.2, 1);
+    flash.position.copy(to);
+    group.add(flash);
+    const shimmer = pool.map((p) => {
+        const s = glowSprite(0x7cc8ff, 2.2, 0);
+        s.position.copy(p).setY(p.y + 0.08);
+        group.add(s);
+        return s;
+    });
+    let age = 0;
+    let redraw = 0.05;
+    return {
+        group,
+        update(dt) {
+            age += dt;
+            redraw -= dt;
+            const fade = Math.max(0, 1 - age / LIFE);
+            for (const arc of arcs) {
+                if (redraw <= 0) shape(arc);
+                const on = age < arc.delay ? 0 : fade * (0.75 + Math.random() * 0.25);
+                arc.line.material.opacity = on;
+                for (const bead of arc.beads) bead.material.opacity = on * (arc.bright ? 0.9 : 0.7);
+            }
+            if (redraw <= 0) redraw = 0.05;
+            flash.material.opacity = Math.max(0, 1 - age / 0.25);
+            flash.scale.setScalar(2.2 + age * 4);
+            for (const s of shimmer) s.material.opacity = 0.6 * fade * (0.6 + Math.random() * 0.4);
+            if (age >= LIFE) for (const arc of arcs) arc.line.geometry.dispose();
+            return age < LIFE;
+        },
+    };
+}
+
+/** Steam rising off water that fire boiled away (`at`: the water's surface). */
+export function createSteam(at) {
+    const group = new THREE.Group();
+    group.position.copy(at);
+    const puffs = Array.from({ length: 14 }, () => {
+        const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: getGlowTexture(), color: 0xe8eef2, transparent: true, opacity: 0, depthWrite: false }));
+        s.userData = { v: new THREE.Vector3((Math.random() - 0.5) * 0.5, 0.9 + Math.random() * 0.8, (Math.random() - 0.5) * 0.5), delay: Math.random() * 0.6, x: (Math.random() - 0.5) * 1.4, z: (Math.random() - 0.5) * 1.4 };
+        group.add(s);
+        return s;
+    });
+    let age = 0;
+    const LIFE = 1.8;
+    return {
+        group,
+        update(dt) {
+            age += dt;
+            for (const s of puffs) {
+                const d = s.userData;
+                const t = Math.max(0, age - d.delay);
+                s.position.set(d.x + d.v.x * t, d.v.y * t, d.z + d.v.z * t);
+                s.scale.setScalar(0.4 + t * 1.1);
+                s.material.opacity = t > 0 ? 0.45 * Math.max(0, 1 - t / (LIFE - 0.6)) : 0;
+            }
+            return age < LIFE;
+        },
+    };
+}
+
+/** A cold white flash spreading over water as it freezes (`at`: the surface of one square). */
+export function createFrostFlash(at, delay = 0) {
+    const group = new THREE.Group();
+    group.position.copy(at);
+    const glow = glowSprite(0xe0f6ff, 0.4, 0);
+    group.add(glow);
+    let age = -delay;
+    return {
+        group,
+        update(dt) {
+            age += dt;
+            const t = Math.max(0, age) / 0.5;
+            glow.scale.setScalar(0.4 + t * 2.4);
+            glow.material.opacity = age < 0 ? 0 : 0.8 * Math.max(0, 1 - t);
+            return age < 0.5;
+        },
+    };
+}

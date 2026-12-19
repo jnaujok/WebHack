@@ -81,6 +81,7 @@ export const levelMethods = {
         this.parchment = createParchmentMap({ dungeon: this.dungeon, plan: this.plan, squareSize: SQUARE_SIZE, renderer: this.renderer });
         this.parchment.mesh.position.y = lowestFloor(this.heights) - 0.04; // just under every floor
         this.levelGroup.add(this.parchment.mesh);
+        this.setupWater(); // before the decor, which shows the water
         this.createDecor();
         this.createProps();
         this.createSafeWards();
@@ -590,6 +591,7 @@ export const levelMethods = {
             group.rotation.y = placed.turn;
             this.addCellObject(group, [[placed.i, placed.j]], update);
             this.addFadeable(group); // furniture and wall hangings fade like walls when they block the view
+            if (placed.piece === 'puddle') group.traverse((o) => o.isMesh && this.addWaterLook(placed.i, placed.j, o));
         }
         // Almost everything can be searched (inventory.js SEARCHABLE), once; plan.looted keeps
         // the props already searched (by index), so it is saved with the level.
@@ -602,6 +604,7 @@ export const levelMethods = {
             const water = createPoolWater();
             water.group.position.copy(this.cellToWorld(i, j)).add(new THREE.Vector3(0, POOL_DEPTH - 0.06, 0));
             this.addCellObject(water.group, [[i, j]], water.update);
+            this.addWaterLook(i, j, water.group.children[0]);
         }
         this.dungeon.rooms.forEach((r, n) => {
             if (!THEMES[decor.themes[n]]?.drips) return;

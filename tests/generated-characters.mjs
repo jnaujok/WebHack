@@ -1,0 +1,128 @@
+// Characters made by blender-harness: finding the files, checking their shape, and the monster
+// built from one (its own clips plus bone turns for the swing, flinch and fall).
+// Uses tests/fixtures/stand-in-character.glb, a figure in the harness's GLB shape whose bones all
+// have different rolls (see make-stand-in.mjs), served in place of generated/monsters/goblin.glb.
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import * as THREE from 'three';
+
+let fails = 0;
+const check = (label, ok) => {
+    if (!ok) {
+        fails++;
+        console.log('FAIL', label);
+    }
+};
+
+globalThis.ProgressEvent ??= class extends Event {
+    constructor(type, init = {}) {
+        super(type);
+        Object.assign(this, init);
+    }
+};
+// The loaders fetch '/assets/models/...'; Node needs absolute URLs, and the files come from disk.
+const FIXTURE = readFileSync(fileURLToPath(new URL('fixtures/stand-in-character.glb', import.meta.url)));
+const NodeRequest = globalThis.Request;
+globalThis.Request = class extends NodeRequest {
+    constructor(input, init) {
+        super(typeof input === 'string' ? new URL(input, 'http://game.test/') : input, init);
+    }
+};
+globalThis.fetch = async (input) => {
+    const url = new URL(typeof input === 'string' ? input : input.url, 'http://game.test/');
+    if (url.pathname === '/assets/models/generated/monsters/goblin.glb') return new Response(FIXTURE, { status: 200 });
+    if (url.pathname === '/assets/models/generated/monsters/kobold.glb') return new Response('not a glb', { status: 200 });
+    return new Response('', { status: 404 });
+};
+
+const { preloadModels, getModel, getAnimations } = await import('../src/models.js');
+const gen = await import('../src/generated-characters.js');
+const { createMonsterModel } = await import('../src/monsters.js');
+
+// Which files count as generated models.
+const paths = gen.generatedModelPaths({
+    models: {
+        'generated/monsters/goblin.glb': [], 'generated/heroes/mage.glb': [], 'generated/notes.glb': [],
+        'generated/monsters/goblin.gltf': [], 'bestiary/Imp.glb': [],
+    },
+});
+check('finds generated hero and monster GLBs only', paths.join() === 'generated/heroes/mage.glb,generated/monsters/goblin.glb');
+check('no downloads list, no generated models', gen.generatedModelPaths(undefined).length === 0);
+check('paths', gen.generatedMonsterPath('hillOrc') === 'generated/monsters/hillOrc.glb' && gen.generatedHeroPath('cleric') === 'generated/heroes/cleric.glb');
+
+const warn = console.warn;
+const warnings = [];
+console.warn = (...a) => warnings.push(a.join(' '));
+const failed = await preloadModels(['generated/monsters/goblin.glb', 'generated/monsters/kobold.glb']);
+check('a broken file fails to load without stopping the rest', failed.join() === 'generated/monsters/kobold.glb');
+
+// The shape check.
+const scene = getModel('generated/monsters/goblin.glb');
+const clips = getAnimations('generated/monsters/goblin.glb');
+check('the stand-in passes the shape check', gen.checkGeneratedModel(scene, clips).length === 0);
+check('no clips is reported', gen.checkGeneratedModel(scene, []).some((p) => p.includes('Idle')));
+const noHand = getModel('generated/monsters/goblin.glb');
+noHand.getObjectByName('RightHand').name = 'hand_r';
+check('a missing bone is reported', gen.checkGeneratedModel(noHand, clips).some((p) => p.includes('RightHand')));
+check('a plain mesh is reported', gen.checkGeneratedModel(new THREE.Group().add(new THREE.Mesh()), clips).some((p) => p.includes('skinned')));
+check('the stand-in is usable', gen.hasGeneratedModel('generated/monsters/goblin.glb'));
+check('an unloaded file is not', !gen.hasGeneratedModel('generated/monsters/kobold.glb'));
+
+// turnBone turns about the character's own axes, whatever the bone's roll: every bone of the
+// stand-in has a different roll, yet both arms swing forward when turned about -x.
+const rig = gen.createGeneratedRig('generated/monsters/goblin.glb');
+check('rig height is the stand-in height', Math.abs(rig.height - 1.8) < 0.02);
+check('hip height', Math.abs(rig.hipHeight - 0.95) < 0.01);
+const handAt = (side) => gen.restPosition(rig.character, `${side}Hand`);
+const before = { Left: handAt('Left'), Right: handAt('Right') };
+for (const side of ['Left', 'Right']) gen.turnBone(rig.character, rig.bones[`${side}Arm`], gen.AXIS_X, -Math.PI / 2);
+for (const side of ['Left', 'Right']) {
+    const after = handAt(side);
+    check(`${side} hand swings forward (z ${before[side].z.toFixed(2)} -> ${after.z.toFixed(2)})`, after.z > before[side].z + 0.3);
+    check(`${side} hand keeps its side`, Math.sign(after.x) === Math.sign(before[side].x));
+}
+rig.resetPose();
+check('resetPose puts the arm back', handAt('Right').distanceTo(before.Right) < 1e-6);
+
+// A monster from the generated model: it swings, flinches, falls and goes.
+const monster = createMonsterModel('goblin', 0.3);
+const camera = new THREE.PerspectiveCamera();
+const body = monster.group.getObjectByProperty('isSkinnedMesh', true).parent;
+const hand = monster.group.getObjectByName('RightHand');
+const handY = () => {
+    monster.group.updateMatrixWorld(true);
+    return hand.getWorldPosition(new THREE.Vector3()).y;
+};
+check('goblin uses the generated model', !!monster.group.getObjectByName('Hips'));
+for (let k = 0; k < 10; k++) monster.update(1 / 60, camera, true);
+const restHand = handY();
+monster.attack(0.25);
+let highest = -Infinity;
+for (let t = 0; t < 0.25; t += 1 / 60) {
+    monster.update(1 / 60, camera, false);
+    highest = Math.max(highest, handY());
+}
+check(`the wind-up raises the weapon hand (${restHand.toFixed(2)} -> ${highest.toFixed(2)})`, highest > restHand + 0.5);
+for (let t = 0; t < 1; t += 1 / 60) monster.update(1 / 60, camera, false);
+check('the arm comes back after the blow', Math.abs(handY() - restHand) < 0.15);
+monster.hurt(0.5);
+for (let t = 0; t < 0.5; t += 1 / 60) monster.update(1 / 60, camera, false);
+let finite = true;
+monster.group.traverse((o) => o.isBone && !o.quaternion.toArray().every(Number.isFinite) && (finite = false));
+check('poses stay finite', finite);
+monster.die();
+let seconds = 0;
+while (!monster.isGone() && seconds < 10) {
+    monster.update(1 / 30, camera, false);
+    seconds += 1 / 30;
+}
+check(`dies and goes (${seconds.toFixed(1)} s)`, monster.isGone() && seconds < 5);
+void body;
+
+// A type without a generated file still gets its built-in model.
+const kobold = createMonsterModel('kobold', 0.32);
+check('a missing or broken file falls back', !kobold.group.getObjectByName('Hips'));
+console.warn = warn;
+
+console.log(fails ? `${fails} failed` : 'generated characters ok');
+process.exitCode = fails ? 1 : 0;

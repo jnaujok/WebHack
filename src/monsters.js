@@ -1,9 +1,15 @@
 // Monster models with idle, walk, attack, hurt and death animations. Each stands on y = 0 and
-// faces +z, like the warrior. Goblins and trolls use rigged Quaternius characters at their authored
-// (real-world) size, animated with the Universal Animation Library; skeletons and slimes, which the
-// kits don't have, are built from primitives. Rigged models fall back to primitives if not loaded.
+// faces +z, like the warrior. A model made by blender-harness (generated/monsters/<key>.glb, see
+// generated-characters.js) is used first when its file is there. Otherwise goblins and trolls use
+// rigged Quaternius characters at their authored (real-world) size, animated with the Universal
+// Animation Library; skeletons and slimes, which the kits don't have, are built from primitives.
+// Rigged models fall back to primitives if not loaded.
 import * as THREE from 'three';
-import { getModel, isLoaded, characterClips, attachSkinned, trimToBones, ANIMATION_LIBRARY } from './models.js';
+import { getModel, isLoaded, characterClips, attachSkinned, trimToBones, attachAtRest, ANIMATION_LIBRARY } from './models.js';
+import {
+    generatedMonsterPath, hasGeneratedModel, createGeneratedRig, fistPosition, swingPose, flinchPose, applyTurns, FALLEN_TURNS,
+    WALK_SPEED_PER_LEG, RUN_SPEED_PER_LEG,
+} from './generated-characters.js';
 
 const CHEST = 'fantasy-props/Chest_Wood.gltf'; // the large mimic's disguise (1.28 m wide)
 
@@ -623,6 +629,11 @@ const RIGGED = {
         weapon: { path: 'fantasy-props/Sword_Bronze.gltf', bone: 'hand_r' },
     },
 };
+// Weapons for generated models of monsters whose built-in model has none from a kit (their
+// primitive weapon is part of the primitive body).
+const GENERATED_GEAR = {
+    skeleton: { weapon: { path: 'fantasy-props/Sword_Bronze.gltf' } }, // its rusty sword
+};
 const SWORD_IMPACT = 0.45; // seconds into Sword_Attack when the blade comes down (measured from the hand's path)
 const WALK_SPEED = 1.5; // m/s the Walk_Loop clip covers for a human-sized character
 const JOG_SPEED = 3.4; // m/s for Jog_Fwd_Loop
@@ -804,13 +815,133 @@ function createRiggedMonster(spec, stepSeconds) {
     };
 }
 
+// ---- Generated monsters (blender-harness) ----
+
 /**
- * Creates a monster model of the given type ('goblin' | 'skeleton' | 'slime' | 'troll'); `stepSeconds`
- * (time per square) sets the walk cycle speed of rigged models.
+ * A monster from a blender-harness GLB: its own Idle, Walk and Run clips, with the attack, flinch
+ * and death added by turning bones (the harness makes no other clips). It keeps the weapon its
+ * rigged stand-in carries (`spec`, from RIGGED, may be undefined), in its right hand.
+ */
+function createGeneratedMonster(path, spec, stepSeconds) {
+    const group = new THREE.Group();
+    const fall = joint(group, 0, 0, 0); // tipped over and sunk when it dies
+    const rig = createGeneratedRig(path);
+    const { character, mixer, idle } = rig;
+    fall.add(character);
+
+    const flashMaterials = [];
+    character.traverse((o) => {
+        if (!o.isMesh) return;
+        o.material = [o.material].flat().map((m) => {
+            const copy = m.clone();
+            copy.userData.shared = false;
+            if (copy.emissive) flashMaterials.push(copy);
+            return copy;
+        });
+        if (o.material.length === 1) o.material = o.material[0];
+        o.frustumCulled = false; // skinned bounds don't follow the animation
+    });
+
+    if (spec?.weapon) {
+        // Held out of the fist, pointing forward, placed in the rest pose (the bone's own axes
+        // depend on which rigger made it). Giants keep their scaled-up weapon.
+        const weapon = spec.weapon.make === 'club' ? createClub() : getModel(spec.weapon.path);
+        weapon.scale.setScalar(spec.scale ?? 1);
+        attachAtRest(character, 'RightHand', weapon, fistPosition(rig, 'Right'), new THREE.Euler(Math.PI / 2, 0, 0));
+    }
+
+    const { bar, set: setHealth } = healthBar(group, rig.height);
+
+    // Match the clips' ground speed to this monster's pace (time per square), so feet don't slide.
+    const speed = SQUARE / stepSeconds;
+    const walkSpeed = WALK_SPEED_PER_LEG * rig.hipHeight;
+    const runSpeed = RUN_SPEED_PER_LEG * rig.hipHeight;
+    const fast = rig.run !== rig.walk && speed > walkSpeed * 1.6;
+    const walk = fast ? rig.run : rig.walk;
+    if (walk !== rig.walk) rig.walk.setEffectiveWeight(0);
+    if (rig.run !== walk) rig.run.setEffectiveWeight(0);
+    walk.timeScale = Math.min(speed / (fast ? runSpeed : walkSpeed), 2.5);
+
+    let walking = 0;
+    let swing = -1; // 0..1 wind-up, 1..2 blow, -1 idle
+    let windup = 0.3;
+    let hurtTime = -1;
+    let flinch = -1;
+    let deadTime = -1;
+    const BLOW_SECONDS = 0.45;
+    const FLINCH_SECONDS = 0.3;
+    const FALL_SECONDS = 0.6;
+
+    function update(dt, camera, moving) {
+        const dying = deadTime >= 0;
+        walking += ((moving && !dying ? 1 : 0) - walking) * Math.min(1, dt * 10);
+        if (!dying) {
+            rig.resetPose();
+            mixer.update(dt);
+            idle.setEffectiveWeight(1 - walking);
+            walk.setEffectiveWeight(walking);
+            if (swing >= 0) {
+                swing += swing < 1 ? dt / windup : dt / BLOW_SECONDS;
+                if (swing >= 2 || moving) swing = -1;
+            }
+            if (flinch >= 0) {
+                flinch += dt / FLINCH_SECONDS;
+                if (flinch >= 1) flinch = -1;
+            }
+            applyTurns(rig, swingPose(swing));
+            applyTurns(rig, flinchPose(flinch));
+        } else {
+            // It topples backwards where it stood, lies still, then sinks into the floor.
+            deadTime += dt;
+            const p = Math.min(deadTime / FALL_SECONDS, 1);
+            fall.rotation.x = -(Math.PI / 2) * (1 - (1 - p) * (1 - p));
+            const sink = Math.max(0, deadTime - FALL_SECONDS - LIE_SECONDS) / SINK_SECONDS;
+            fall.position.y = -Math.min(sink, 1) * 0.5;
+        }
+
+        if (hurtTime >= 0) {
+            hurtTime += dt;
+            const strength = Math.max(0, 1 - hurtTime / HURT_SECONDS);
+            for (const m of flashMaterials) m.emissive.setRGB(strength * 0.9, 0, 0);
+            if (strength === 0) hurtTime = -1;
+        }
+        bar.quaternion.setFromAxisAngle(UP, -group.rotation.y).multiply(camera.quaternion);
+    }
+
+    return {
+        group,
+        update,
+        attack: (windupSeconds) => {
+            if (deadTime >= 0) return;
+            windup = Math.max(0.05, windupSeconds);
+            swing = 0;
+        },
+        hurt: (hpFraction) => {
+            hurtTime = 0;
+            setHealth(hpFraction);
+            if (swing < 0 && deadTime < 0 && hpFraction > 0) flinch = 0;
+        },
+        die: () => {
+            deadTime = 0;
+            swing = flinch = -1;
+            bar.visible = false;
+            applyTurns(rig, FALLEN_TURNS); // the pose then stays as it is while it falls
+        },
+        isGone: () => deadTime >= FALL_SECONDS + LIE_SECONDS + SINK_SECONDS,
+    };
+}
+
+/**
+ * Creates a monster model of the given type (a MONSTER_TYPES key); `stepSeconds` (time per square)
+ * sets the walk cycle speed of rigged models. Uses, in order: a generated model, a rigged kit model,
+ * primitives.
  * Returns { group, update(dt, camera, moving), attack(windupSeconds), hurt(hpFraction), die(), isGone() }.
  */
 export function createMonsterModel(typeName, stepSeconds = 0.5) {
     const spec = RIGGED[typeName];
+    const generated = generatedMonsterPath(typeName);
+    const gear = spec ?? GENERATED_GEAR[typeName];
+    if (hasGeneratedModel(generated) && (!gear?.weapon?.path || isLoaded(gear.weapon.path))) return createGeneratedMonster(generated, gear, stepSeconds);
     const ready = spec && [...specPaths(spec), ANIMATION_LIBRARY].every(isLoaded);
     return ready ? createRiggedMonster(spec, stepSeconds) : createProceduralMonster(typeName);
 }

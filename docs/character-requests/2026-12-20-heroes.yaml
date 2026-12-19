@@ -1,0 +1,40 @@
+# WebHack heroes: one per class (src/character.js CALLINGS). Run with: bh batch 2026-12-20-heroes.yaml
+# Game-side notes (where each GLB goes, props, extra clips): 2026-12-20-heroes.game.yaml
+- name: WebHack Warrior
+  text: >-
+    A human warrior man of strong, broad-shouldered athletic build. Fair
+    weathered skin, short neatly parted brown hair and a short full brown
+    beard, grey eyes. Fitted dark green padded gambeson to mid-thigh over a
+    brown leather jerkin, a wide brown leather belt with one small pouch,
+    brown leather bracers, close-fitting dark brown trousers, knee-high brown
+    leather boots. A thin leather strap across the chest, nothing on the back.
+    Bare head. Hands empty and open.
+  style: stylised
+  height_mm: 1820
+  budget: 20000
+
+- name: WebHack Mage
+  text: >-
+    A young human mage woman of slim build. Light skin, green eyes, dark hair
+    tucked inside a deep green hood worn up, the hood close around the face.
+    Fitted dark green hooded tunic to mid-thigh with thin silver trim at the
+    hem and cuffs, a brown leather belt with two small pouches and a small
+    closed leather book at the left hip, fingerless brown gloves,
+    close-fitting grey trousers, knee-high soft brown boots. No robe, no cape.
+    Hands empty and open.
+  style: stylised
+  height_mm: 1700
+  budget: 20000
+
+- name: WebHack Cleric
+  text: >-
+    A human cleric man of sturdy, thickset build. Ruddy skin, close-cropped
+    brown hair and a full brown beard, brown eyes. Off-white linen shirt with
+    the sleeves rolled to the elbow under a short sleeveless brown wool tunic
+    to mid-thigh, a plain gold sun emblem stitched on the chest, a rope belt
+    with a small pouch, dark brown trousers, brown leather shoes with cloth
+    wraps up the shins. A thin leather strap across the chest, nothing on the
+    back. Bare head. Hands empty and open.
+  style: stylised
+  height_mm: 1800
+  budget: 20000

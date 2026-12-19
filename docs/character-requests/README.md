@@ -1,0 +1,50 @@
+# Character requests for blender-harness
+
+Request files for Jeffrey's text-to-3D character harness (`bh batch`), written to its user guide as
+of milestone M4 (2026-12-19). Each `*.yaml` is a batch the harness reads; each `*.game.yaml` beside it
+holds the game-side notes (where the result goes, props, what to check) and is never read by the harness.
+None of them set `gpu`: Jeffrey picks the GPU backend per run.
+
+All requests use `style: stylised` and real heights (`height_mm`), so the models match each other and
+stand at the right size with no scaling. Hands are always empty: weapons, shields and the torch are
+attached in the game, as now.
+
+| Batch | Characters | Budget | Rough time |
+|---|---|---|---|
+| `2026-12-20-heroes.yaml` | Warrior, Mage, Cleric | 20000 | 1 to 2 hours |
+| `2026-12-20-monsters-shallow.yaml` | goblin, kobold, skeleton, imp, hill orc, ghoul | 8000 | 2 to 4 hours |
+| `2026-12-20-monsters-deep.yaml` | leprechaun, owlbear, ogre, human mummy, gargoyle, rock troll, vampire, lich, troll boss (20000) | 8000 | 3 to 6 hours |
+
+## Using a result
+
+Copy the job's `out/character.glb` to the `target` in the `.game.yaml`, under
+`public/assets/models/generated/` (`heroes/<class>.glb` or `monsters/<monster key>.glb`), and restart
+the game. It uses a generated model wherever its file is there and falls back to the current model
+wherever it isn't, so the files can arrive one at a time. Check `ok`, `failed` and the pose previews
+first (guide section 4.2): H6 or H7 alone is usually fine for a monster, H2 to H5 means ask again
+with another `seed`.
+
+## Which characters fit now, and which wait for M7
+
+The harness makes humanoids only (two arms, two legs, upright) until milestone M7.
+
+**Humanoid, requested now (18):** the three heroes; goblin, kobold, skeleton, imp, hill orc, ghoul,
+leprechaun, owlbear, ogre, human mummy, gargoyle, rock troll, vampire, lich and the troll boss.
+
+- Asked without the parts the rig can't move yet: the kobold's tail, the imp's wings and tail, and the
+  vampire's and lich's capes and robes. Re-run the imp with `body: winged` after M7 if its wings are wanted.
+- The owlbear, ogre, rock troll and troll boss are squat or very wide, which the guide says rig less
+  well: check `pose_walk_12.png` before using them.
+
+**Waiting for M7 (14):**
+
+- Quadrupeds (`body: quadruped`): jackal, sewer rat, wolf, warg, winter wolf, hell hound pup, hell hound, leocrotta.
+- Winged (`body: winged`): vampire bat.
+- Six or eight legs (body plan to confirm when M7 lands): giant ant, soldier ant, giant beetle, giant spider, scorpion.
+
+**Staying as they are (8):** slime, acid blob, ochre jelly, gelatinous cube, floating eye, yellow
+mold and gas spore have no limbs, so the game's own squash-and-wobble models fit them better than a
+skeleton would. The large mimic is a treasure chest from the Fantasy Props kit.
+
+Not requested yet: the five market traders and other NPCs. They are humanoid, so they can go in a
+later batch with the 2000 or 8000 budget.

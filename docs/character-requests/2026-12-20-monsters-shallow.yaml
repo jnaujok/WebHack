@@ -1,0 +1,67 @@
+# WebHack humanoid monsters of floors 1-4 (src/combat.js MONSTER_TYPES). Run with: bh batch 2026-12-20-monsters-shallow.yaml
+# Game-side notes: 2026-12-20-monsters-shallow.game.yaml
+- name: Goblin
+  text: >-
+    A small, wiry goblin about three feet tall, with a large round head, big
+    pointed ears sticking out sideways, a long hooked nose, glowing yellow
+    eyes and mottled olive-green skin. Thin arms and short bowed legs. A
+    patched brown leather jerkin, a rope belt with one small pouch, ragged
+    brown knee-length shorts, bare arms, bare clawed feet. Hands empty.
+  style: stylised
+  height_mm: 950
+  budget: 8000
+
+- name: Kobold
+  text: >-
+    A small kobold about three feet tall: a lean, reptilian, dog-like
+    humanoid with rust-red scaly skin, a short blunt snout with small pointed
+    teeth, two small curved horns and beady orange eyes. A ragged dirty-brown
+    loincloth and one leather strap across the chest, bare scaly arms and
+    legs, clawed hands and feet. No tail. Standing upright on two legs.
+    Hands empty.
+  style: stylised
+  height_mm: 900
+  budget: 8000
+
+- name: Skeleton
+  text: >-
+    A human skeleton warrior of yellowed old bone, glowing red points in the
+    eye sockets, a dented iron half-helmet, a rusted chainmail shirt to the
+    waist, a torn leather belt, bare bony arms and legs, bony feet. Empty
+    hands.
+  style: stylised
+  height_mm: 1800
+  budget: 8000
+
+- name: Imp
+  text: >-
+    A lean, nimble imp demon of wiry build with deep red skin, a narrow
+    pointed face with a wide toothy grin, glowing yellow eyes, two short
+    curved black horns and long pointed ears. Bare chest, a tattered black
+    loincloth wrapped at the hips, black leather wraps on the wrists and
+    shins, clawed bare feet. No wings, no tail. Hands empty.
+  style: stylised
+  height_mm: 1680
+  budget: 8000
+
+- name: Hill Orc
+  text: >-
+    A muscular hill orc of heavy build with yellowish-green skin, a broad
+    face with a heavy brow, two small lower tusks, small dark eyes and long
+    black hair tied back. A dented iron half-helmet, a short studded brown
+    leather armour shirt to the waist, a wide belt, a short dark fur kilt to
+    the knee, bare muscular arms with leather bracers, crude leather boots.
+    Hands empty.
+  style: stylised
+  height_mm: 1800
+  budget: 8000
+
+- name: Ghoul
+  text: >-
+    A hunched, gaunt ghoul with grey-green mottled skin, long thin arms
+    reaching to the knees, long dark claws, sunken white eyes, a lipless
+    mouth with jagged teeth, a ragged grey loincloth, bare feet with long
+    toes. Wiry, starved build, but standing upright on two legs.
+  style: stylised
+  height_mm: 1600
+  budget: 8000

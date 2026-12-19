@@ -1,0 +1,108 @@
+# WebHack humanoid monsters of floors 5 and below, and the troll boss (src/combat.js MONSTER_TYPES).
+# Run with: bh batch 2026-12-20-monsters-deep.yaml   Game-side notes: 2026-12-20-monsters-deep.game.yaml
+- name: Leprechaun
+  text: >-
+    A small leprechaun about three feet tall: a wiry little old man with a
+    ruddy face, a bushy ginger beard and sideburns, a big round nose and
+    bright green eyes. A short green wool jacket over a cream shirt, a brown
+    leather belt with a large brass buckle, green knee breeches, white
+    stockings, black buckled shoes and a small green brimmed hat. Hands
+    empty.
+  style: stylised
+  height_mm: 900
+  budget: 8000
+
+- name: Owlbear
+  text: >-
+    A huge owlbear standing upright on two thick legs: the massive body of a
+    brown bear with shaggy dark brown fur and the head of a great horned owl
+    with tan and brown feathers, a hooked yellow beak and big round orange
+    eyes ringed with pale feathers. Feathers on the chest and shoulders
+    blending into the fur, thick arms with big clawed paws, short thick legs
+    with clawed feet. Two arms, two legs, no wings, no tail.
+  style: stylised
+  height_mm: 2500
+  budget: 8000
+
+- name: Ogre
+  text: >-
+    A huge ogre of massive, heavy build with a big belly, very broad
+    shoulders and thick arms, tan-brown warty skin, a small head with a heavy
+    brow, a wide underbite with two short tusks, small dark eyes and a
+    shaggy black topknot. A crude brown hide loincloth to the knee held by a
+    rope belt, bare arms and legs, broad bare feet. Two arms, two legs,
+    standing upright. Hands empty.
+  style: stylised
+  height_mm: 2300
+  budget: 8000
+
+- name: Human Mummy
+  text: >-
+    A human mummy of gaunt build, wrapped head to foot in yellowed, dirty
+    linen bandages, a few short torn strips hanging from the forearms, dark
+    gaps in the wrappings showing dried brown skin, faint pale-green glowing
+    eyes in a shadowed face. Bandaged arms and legs clearly separate, no
+    loose cloth below the knees. Hands empty.
+  style: stylised
+  height_mm: 1800
+  budget: 8000
+
+- name: Gargoyle
+  text: >-
+    A gargoyle carved from rough dark grey stone, a hunched muscular build, a
+    grotesque horned head with a snarling fanged mouth, deep-set glowing
+    orange eyes, pointed ears and a heavy brow, chipped and cracked stone
+    skin with small patches of pale lichen. Thick arms with clawed stone
+    hands, legs ending in clawed stone feet. No wings, no tail. Standing
+    upright on two legs.
+  style: stylised
+  height_mm: 1700
+  budget: 8000
+
+- name: Rock Troll
+  text: >-
+    A huge rock troll of tall, heavy build with long arms reaching to the
+    knees, grey-brown skin like weathered granite with rocky ridges on the
+    shoulders, a long drooping nose, small deep-set orange eyes, a heavy jaw
+    with two upward tusks and a few coarse black hairs on the scalp. A
+    ragged hide loincloth with a rope belt, bare arms and legs, big flat bare
+    feet. Two arms, two legs, standing upright. Hands empty.
+  style: stylised
+  height_mm: 2400
+  budget: 8000
+
+- name: Vampire
+  text: >-
+    A pale human vampire nobleman of slim, tall build, grey-white skin, sharp
+    cheekbones, slicked-back black hair, red eyes and two small fangs. A
+    fitted high-collared black doublet with dark red trim and silver
+    buttons, a dark red waistcoat, black gloves, close-fitting black
+    trousers and tall black boots. No cape, no cloak. Hands empty.
+  style: stylised
+  height_mm: 1800
+  budget: 8000
+
+- name: Lich
+  text: >-
+    A lich: a gaunt undead sorcerer with tight dried grey skin over a
+    skeletal body, a bare skull face with glowing icy-blue eyes and a
+    tarnished gold crown. A fitted, tattered deep purple tunic to mid-thigh
+    with frayed edges, a rope belt and a stiff high collar, bony forearms
+    bare below torn sleeves, torn dark leggings, bare bony feet. No long
+    robe, no cape. Hands empty.
+  style: stylised
+  height_mm: 1800
+  budget: 8000
+
+- name: Troll Warlord
+  text: >-
+    A towering troll warlord of massive build with dark mossy-green warty
+    skin, very broad shoulders and long thick arms, a heavy jaw with two
+    large lower tusks, a long crooked nose, small glowing orange eyes and a
+    shaggy mane of black hair. A battered iron collar at the neck, a thick
+    studded leather belt with a bronze buckle, a short ragged brown fur kilt
+    to the knee, iron-banded leather bracers, bare legs, huge bare clawed
+    feet. Hands empty.
+  style: stylised
+  height_mm: 2500
+  budget: 20000

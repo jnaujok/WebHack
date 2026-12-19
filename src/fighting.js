@@ -3,7 +3,7 @@
 // These are FloorMap methods (app.js adds them to the class), so `this` is the game.
 import * as THREE from 'three';
 import { createMonsterModel } from './monsters.js';
-import { createFlameJet, createExplosion } from './effects.js';
+import { createFlameJet, createExplosion, createSparks } from './effects.js';
 import { itemBonus, useRevive } from './loot.js';
 import { randomPotionType } from './potions.js';
 import {
@@ -11,7 +11,10 @@ import {
 } from './combat.js';
 import { runMonsters, revealMonster, canBreatheAt } from './monster-ai.js';
 import { paralyse, hold, recordHit } from './hero-state.js';
-import { heroBlow, monsterBlow, breathDamage, passiveDefence, drainSkill, stealCoins, hideawaySquare } from './combat-rules.js';
+import {
+    heroBlow, monsterBlow, breathDamage, passiveDefence, drainSkill, stealCoins, hideawaySquare,
+    isParrying, parried, takeRiposte, PARRY_WINDOW, PARRY_COOLDOWN,
+} from './combat-rules.js';
 import {
     SKILLS, swingCooldown, rollDamage, shockCheck, formatMoney, markUse, firstAidRecovery,
 } from './character.js';
@@ -75,7 +78,8 @@ export const fightingMethods = {
             const { type } = target;
             target.awake = true;
             this.focusOn(target);
-            const blow = heroBlow(hero, type);
+            const riposte = takeRiposte(this.me, target, this.time);
+            const blow = heroBlow(hero, type, Math.random, { riposte });
             if (!blow.hit) {
                 this.audio.play('whiff');
                 this.log(`You miss the ${type.name} (${blow.roll}${signed(blow.bonus)} vs dodge ${blow.dodge}).`);
@@ -94,7 +98,9 @@ export const fightingMethods = {
             }
             this.audio.play((HIT_SOUNDS[type.key] ?? 'hitFlesh'));
             const flourish = damage.openEnded ? ' A tremendous blow!' : '';
-            this.damageMonster(target, damage.afterArmor, `You hit the ${type.name} for ${damage.afterArmor}.${flourish}`);
+            if (riposte) this.achieve('riposte');
+            const opening = riposte ? `Riposte! You run the ${type.name} through` : `You hit the ${type.name}`;
+            this.damageMonster(target, damage.afterArmor, `${opening} for ${damage.afterArmor}.${flourish}`);
             this.touched(target);
         });
     },
@@ -178,6 +184,10 @@ export const fightingMethods = {
                 this.log(`The ${type.name}'s blow stops dead at the safe room's threshold.`);
                 return;
             }
+            if (isParrying(this.me, this.time)) {
+                parried(this.me, monster, this.time);
+                return this.showParry(monster);
+            }
             const blow = monsterBlow(type, this.hero, this.heroArmor());
             if (blow.outcome === 'dodged') {
                 this.audio.play('dodge');
@@ -192,6 +202,32 @@ export const fightingMethods = {
             this.damagePlayer(blow.damage, type, monster);
             if (!this.dead) this.blowEffects(monster);
         });
+    },
+
+    // B: raise your guard for a moment. A telegraphed blow that lands while it is up is turned aside
+    // (combat-rules.js): the attacker staggers and your next swing at it is a riposte. It turns to
+    // face whoever is winding up a blow at you.
+    raiseGuard() {
+        if (this.dead || this.time < (this.me.parryReadyAt ?? 0) || this.time < this.stunnedUntil) return;
+        this.me.parryReadyAt = this.time + PARRY_COOLDOWN;
+        this.me.parryUntil = this.time + PARRY_WINDOW;
+        const threat = this.monsters.find((m) => !m.dead && m.intent?.what === 'attack' && this.time < m.intent.until && canReach(this.dungeon, this.cell, m));
+        if (threat) this.face(threat.i - this.cell.i, threat.j - this.cell.j);
+        this.warrior.attack();
+        this.audio.play('guard');
+        if (this.net) this.net.sendNow({ t: 'parry' });
+    },
+
+    // A blow turned aside: sparks where the blades met, a ring of steel, and the opening.
+    showParry(monster) {
+        const { type } = monster;
+        monster.model.attack(0.2);
+        this.focusOn(monster);
+        const at = this.player.position.clone().lerp(monster.model.group.position, 0.5).add(new THREE.Vector3(0, 1.2, 0));
+        this.addEffect(createSparks(at));
+        this.audio.play('parry');
+        this.achieve('parry');
+        this.log(`You parry the ${type.name}'s blow! It staggers. Strike now (Space) for a riposte.`, 'good');
     },
 
     // What a monster's blow does besides the wound: venom, numbing claws, draining, theft, a hug.

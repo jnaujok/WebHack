@@ -4,12 +4,41 @@
 // They roll the dice and mark skill uses on the hero; the caller applies damage, sounds and messages.
 import {
     SKILLS, weaponOf, weaponBonus, weaponSkillLevel, brawnDamageBonus, dodgeScore, rollToHit, rollDamage,
-    skillLevel, markUse, divineBonus, isUnholy, armorRank,
+    skillLevel, markUse, divineBonus, isUnholy, armorRank, parryBonus,
 } from './character.js';
 import { itemBonus } from './loot.js';
 import { ROOM } from './dungeon.js';
 
 export const SWORD_IMPACT_SECONDS = 0.18; // delay from pressing attack to the blade landing
+// Parry (GM's call, after Alderford): raise the weapon just before a telegraphed blow lands and it
+// is turned aside, the attacker staggers, and your next swing at it is a riposte: a sure hit that
+// adds your weapon's parry bonus (+2) to the damage.
+export const PARRY_WINDOW = 0.4; // seconds the guard is up
+export const PARRY_COOLDOWN = 1.2; // from raising the guard to the next try
+export const RIPOSTE_SECONDS = 1.5; // how long the staggered attacker stays open
+export const RIPOSTE_EXTRA = 2;
+
+/** Whether a hero state's guard is up at `now` against a blow from `attacker` ({ i, j }) next to it. */
+export function isParrying(state, now) {
+    return now < (state.parryUntil ?? 0);
+}
+
+/** A blow is parried: the attacker staggers and the hero may riposte. Returns the stagger's end. */
+export function parried(state, monster, now) {
+    state.parryUntil = 0; // one blow per guard
+    state.riposteUntil = now + RIPOSTE_SECONDS;
+    state.riposteAt = monster.id;
+    monster.busyUntil = Math.max(monster.busyUntil ?? 0, now + RIPOSTE_SECONDS);
+    monster.staggeredUntil = now + RIPOSTE_SECONDS;
+    return monster.staggeredUntil;
+}
+
+/** Whether the hero's swing at `monster` now is a riposte (and spends it if so). */
+export function takeRiposte(state, monster, now) {
+    if (state.riposteAt !== monster.id || now >= (state.riposteUntil ?? 0)) return false;
+    state.riposteUntil = 0;
+    return true;
+}
 
 /**
  * Another hero as the target of a weapon blow (heroBlow takes a monster type): their dodge against
@@ -24,17 +53,19 @@ export function heroAsTarget(defender, attacker, extraArmor = 0) {
  * A hero's weapon blow at a monster of `type`: d20 + attack bonus must beat its dodge (prayer's
  * divine bonus counts against the unholy), then damage, open-ended by weapon skill, less its armor.
  * Returns { hit: false, roll, bonus, dodge } or { hit: true, damage } (rollDamage's result).
+ * A riposte never misses and adds the weapon's parry bonus + RIPOSTE_EXTRA to the damage.
  */
-export function heroBlow(hero, type, random = Math.random) {
+export function heroBlow(hero, type, random = Math.random, { riposte = false } = {}) {
     const weapon = weaponOf(hero);
     markUse(hero, weapon.skill); // a use of the skill: one check mark
     if (weapon.blade) markUse(hero, 'bladecraft');
     const unholy = isUnholy(type);
     const enchant = hero.enchant ?? 0;
     const bonus = weaponBonus(hero) + enchant + itemBonus(hero, 'toHit') + (unholy ? divineBonus(hero) : 0);
-    const toHit = rollToHit(bonus, type.dodge, random);
+    const toHit = riposte ? { hit: true } : rollToHit(bonus, type.dodge, random);
     if (!toHit.hit) return { hit: false, roll: toHit.roll, bonus, dodge: type.dodge };
-    const damageBonus = weaponBonus(hero) + enchant + brawnDamageBonus(hero.scores.brawn) + itemBonus(hero, 'damage') + (unholy ? itemBonus(hero, 'unholyDamage') : 0);
+    const damageBonus = weaponBonus(hero) + enchant + brawnDamageBonus(hero.scores.brawn) + itemBonus(hero, 'damage') + (unholy ? itemBonus(hero, 'unholyDamage') : 0)
+        + (riposte ? parryBonus(hero) + RIPOSTE_EXTRA : 0);
     const damage = rollDamage({ sides: weapon.sides, bonus: damageBonus, rerolls: weaponSkillLevel(hero) }, type.armor, random);
     return { hit: true, damage };
 }

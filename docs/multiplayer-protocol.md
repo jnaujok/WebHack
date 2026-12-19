@@ -15,6 +15,7 @@ The server runs the monsters for everyone (`src/monster-ai.js`) and settles thei
 | `bump` | `id` | I walked into player `id`, who is next to me. They hear `bumped`. (The browser stops for a 1 s "oof"; pushing again soon after swings at them, except in a safe room.) |
 | `attack` | `di`, `dj` | I swing at the square next to me in this direction. The server rolls the blow when it lands, 0.18 s later. |
 | `cast` | `spell` (`mysticBolt` with `target`, a monster id; or `flameSpurt` or `shock` with `di`, `dj`) | Cast a spell. The server checks the skill, cooldown and fatigue, rolls the cast and the damage, and answers `cast`. |
+| `parry` | | I raised my guard. A monster's blow landing in the next 0.4 s is parried (`missed` with `why: parried`), the monster staggers (`monster` `ev: staggered`), and my next swing at it within 1.5 s is a riposte: a sure hit with my weapon's parry bonus + 2 added (`struck` with `riposte: true`). |
 | `caltrop` | `target`, `di`, `dj` | Hurl a caltrop at the first monster in line. The server rolls it when it lands. |
 | `trap` | | Set a trap on my square. Only I hear when it springs. |
 | `pray` | | Pray to turn the unholy in sight. The server rolls it and answers `prayed`. |
@@ -38,7 +39,7 @@ The server runs the monsters for everyone (`src/monster-ai.js`) and settles thei
 | `moved` | `id`, `i`, `j` | Another player stepped. |
 | `correct` | `i`, `j` | Your step was refused, so go back to this square. |
 | `steps` | `m`: `[[monster id, i, j], ...]` | Monsters that moved this tick, batched 20 times a second. |
-| `monster` | `ev` (`woke`, `attack`, `breath`, `swell`, `reveal`), `id`, `target`? | A monster began something. Draw the wind-up. |
+| `monster` | `ev` (`woke`, `attack`, `breath`, `swell`, `reveal`, `staggered`), `id`, `target`? | A monster began something. Draw the wind-up. |
 | `swing` | `id`, `di`, `dj` | Another player swung. Draw it. |
 | `bumped` | `by` | Another player walked into you. |
 | `struck` | `by`, `monster` or `player`, `hit`, `damage`, `hp`, `source`?, ... | A blow landed. Blows on monsters go to everyone (with the monster's `hp`); misses and blows on players go only to the attacker. `safe` means the target stood in a safe room. `source` (`bolt`, `flame`, `shock`, `caltrop`, `trap`, `thorns`, `blast`) marks a skill, spell or item rather than a weapon; `refused` means a caltrop was not thrown. |
@@ -51,7 +52,7 @@ The server runs the monsters for everyone (`src/monster-ai.js`) and settles thei
 | `surface` | `changes`: `[[i, j, state, seconds], ...]` | Water changed: `ice` (frost) or `dry` (fire) for `seconds`, or back to `water` (ice melted). |
 | `sprung` | `i`, `j`, `refused`? | Your trap went off (its damage follows as `struck`), or it could not be set there. |
 | `prayed` | `answered`, `roll`, `bonus`, `turned` (monster ids), or `refused` | The server's roll for your prayer. Turned monsters flee for 3 s + your Prayer level. |
-| `missed` | `id` (monster) or `player`, `why` (`reach`, `safe`, `dodged`, `absorbed`, `breath`) | An attack on you didn't land. |
+| `missed` | `id` (monster) or `player`, `why` (`reach`, `safe`, `dodged`, `absorbed`, `breath`, `parried`) | An attack on you didn't land. |
 | `died` | `id`, `by` | A monster died. `by` is the player who killed it (null for a blast), and its body (or coin) is for whoever gets there first. |
 | `robbed` | `id`, `amount` | A leprechaun took this much of your coin. Its body has it back. |
 | `blink` | `id`, `i`, `j` | A monster vanished to another square (a thief making off). |

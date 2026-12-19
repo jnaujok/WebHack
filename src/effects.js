@@ -346,3 +346,33 @@ export function createFrostFlash(at, delay = 0) {
         },
     };
 }
+
+/** Sparks where a parried blow met the guard: a white-gold burst that falls away. */
+export function createSparks(at) {
+    const group = new THREE.Group();
+    group.position.copy(at);
+    const flash = glowSprite(0xfff4d0, 0.9, 1);
+    group.add(flash);
+    const sparks = Array.from({ length: 18 }, () => {
+        const s = glowSprite(new THREE.Color().setHSL(0.1 + Math.random() * 0.05, 1, 0.75), 0.16, 1);
+        s.userData.v = new THREE.Vector3((Math.random() - 0.5) * 6, 1 + Math.random() * 3, (Math.random() - 0.5) * 6);
+        group.add(s);
+        return s;
+    });
+    let age = 0;
+    const LIFE = 0.45;
+    return {
+        group,
+        update(dt) {
+            age += dt;
+            flash.material.opacity = Math.max(0, 1 - age / 0.12);
+            flash.scale.setScalar(0.9 + age * 4);
+            for (const s of sparks) {
+                s.userData.v.y -= 12 * dt;
+                s.position.addScaledVector(s.userData.v, dt);
+                s.material.opacity = Math.max(0, 1 - age / LIFE);
+            }
+            return age < LIFE;
+        },
+    };
+}

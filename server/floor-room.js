@@ -11,7 +11,10 @@ import { planFloor } from '../src/floor-plan.js';
 import { roomIndexGrid, canMove } from '../src/dungeon.js';
 import { canReach, rollLoot } from '../src/combat.js';
 import { runMonsters, canBreatheAt, revealMonster } from '../src/monster-ai.js';
-import { monsterBlow, breathDamage, heroBlow, heroAsTarget, stealCoins, hideawaySquare, passiveDefence, SWORD_IMPACT_SECONDS } from '../src/combat-rules.js';
+import {
+    monsterBlow, breathDamage, heroBlow, heroAsTarget, stealCoins, hideawaySquare, passiveDefence, SWORD_IMPACT_SECONDS,
+    isParrying, parried, takeRiposte, PARRY_WINDOW, PARRY_COOLDOWN,
+} from '../src/combat-rules.js';
 import { createHeroState, isBuffed, giveBuff, recordHit, paralyse } from '../src/hero-state.js';
 import { armorRank, rollDamage, swingCooldown } from '../src/character.js';
 import { itemBonus, useRevive } from '../src/loot.js';
@@ -212,6 +215,10 @@ export class FloorRoom {
             const { cell } = target.state;
             if (!canReach(this.dungeon, monster, cell)) return later.push([targetId, { t: 'missed', id: monster.id, why: 'reach' }]);
             if (this.isSafe(cell.i, cell.j)) return later.push([targetId, { t: 'missed', id: monster.id, why: 'safe' }]);
+            if (isParrying(target.state, this.time)) {
+                parried(target.state, monster, this.time);
+                return later.push([targetId, { t: 'missed', id: monster.id, why: 'parried' }], ['all', { t: 'monster', ev: 'staggered', id: monster.id }]);
+            }
             const blow = monsterBlow(monster.type, target.hero, this.armorOf(target));
             if (blow.outcome !== 'hit') return later.push([targetId, { t: 'missed', id: monster.id, why: blow.outcome, total: blow.total, dodge: blow.dodge }]);
             this.hurt(target, blow.damage, { monster, kind: 'blow' }, later);
@@ -267,6 +274,15 @@ export class FloorRoom {
         return [[{ except: id }, { t: 'swing', id, di, dj }]];
     }
 
+    /** A player raised their guard: a monster's blow landing in the next moment is parried. */
+    parry(id) {
+        const player = this.players.get(id);
+        if (!player || player.state.dead || this.time < (player.state.parryReadyAt ?? 0)) return [];
+        player.state.parryReadyAt = this.time + PARRY_COOLDOWN - 0.1;
+        player.state.parryUntil = this.time + PARRY_WINDOW + 0.1; // a little slack for the network
+        return [];
+    }
+
     landBlow(player, di, dj, out) {
         if (player.state.dead || !this.players.has(player.id)) return;
         const { cell } = player.state;
@@ -275,12 +291,14 @@ export class FloorRoom {
         if (monster) {
             if (!canReach(this.dungeon, cell, monster)) return;
             monster.awake = true;
-            const blow = heroBlow(player.hero, monster.type);
+            const riposte = takeRiposte(player.state, monster, this.time);
+            const blow = heroBlow(player.hero, monster.type, Math.random, { riposte });
             if (!blow.hit) return out.push([player.id, { t: 'struck', by: player.id, monster: monster.id, hit: false, roll: blow.roll, bonus: blow.bonus, dodge: blow.dodge }]);
             const { damage } = blow;
             out.push(['all', {
                 t: 'struck', by: player.id, monster: monster.id, hit: true, damage: damage.afterArmor, total: damage.total,
                 armor: monster.type.armor, openEnded: damage.openEnded > 0, hp: Math.max(0, monster.hp - damage.afterArmor),
+                riposte: riposte || undefined,
             }]);
             if (damage.afterArmor > 0) this.woundMonster(monster, damage.afterArmor, player.id, 'weapon', out, false);
             this.passive(player, monster, out);

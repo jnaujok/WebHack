@@ -302,6 +302,7 @@ class FloorMap {
         if (e.code === 'KeyZ') return this.castMysticBolt();
         if (e.code === 'KeyX') return this.castFlameSpurt();
         if (e.code === 'KeyV') return this.castShock();
+        if (e.code === 'KeyB') return this.raiseGuard();
         if (e.code === 'KeyH') return this.layOnHands();
         if (e.code === 'KeyO') return this.openBoxes();
         if (e.code === 'KeyQ') this.drinkPotion();

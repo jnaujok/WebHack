@@ -233,6 +233,13 @@ export function createAudio() {
             tone({ type: 'sawtooth', freq: 120, freqEnd: 70, duration: 0.45, gain: 0.08, filter: { type: 'bandpass', freq: 1400, Q: 2 }, vibrato: { rate: 60, depth: 30 } });
             for (let k = 0; k < 7; k++) noise({ duration: 0.025, gain: 0.18, type: 'bandpass', freq: 2500 + Math.random() * 4000, Q: 3, delay: 0.05 + k * 0.05 + Math.random() * 0.03 });
         },
+        // Raising a guard: a short whoosh. A parry: a bright ring of steel on steel.
+        guard: () => noise({ duration: 0.12, gain: 0.1, type: 'bandpass', freq: 1200, freqEnd: 2600, Q: 1.5, attack: 0.01 }),
+        parry: () => {
+            noise({ duration: 0.05, gain: 0.3, type: 'highpass', freq: 3000, attack: 0.001 });
+            tone({ type: 'triangle', freq: 2100, freqEnd: 2050, duration: 0.6, gain: 0.12 });
+            tone({ type: 'triangle', freq: 3150, freqEnd: 3080, duration: 0.45, gain: 0.07, delay: 0.01 });
+        },
         // Water hissing into steam.
         steam: () => noise({ duration: 0.9, gain: 0.12, type: 'highpass', freq: 3500, freqEnd: 6000, attack: 0.05 }),
         // Water locking into ice: a few glassy creaks.

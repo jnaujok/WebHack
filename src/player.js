@@ -1,9 +1,15 @@
 // The player character: a human warrior with a sword, a shield on the back and an animated torch.
 // It is a Quaternius base character (1.82 m, its own size) in the Ranger outfit, animated with the
 // Universal Animation Library; if those files didn't load, a warrior built from primitives stands
-// in. Units are metres; the model stands on y = 0 and faces +z.
+// in. A class's model made by blender-harness (generated/heroes/<class>.glb, see
+// generated-characters.js) replaces the kit look when its file is there. Units are metres; the model
+// stands on y = 0 and faces +z.
 import * as THREE from 'three';
 import { getModel, isLoaded, attachSkinned, attachAtRest, trimToBones, characterClips, ANIMATION_LIBRARY } from './models.js';
+import {
+    generatedHeroPath, hasGeneratedModel, createGeneratedRig, restPosition, fistPosition, swingPose, flinchPose, applyTurns, FALLEN_TURNS, AXIS_X, AXIS_Z,
+    RUN_SPEED_PER_LEG,
+} from './generated-characters.js';
 
 const MALE = 'base-characters/Superhero_Male_FullBody.gltf';
 const FEMALE = 'base-characters/Superhero_Female_FullBody.gltf';
@@ -222,6 +228,8 @@ export function createTorch({ radius }) {
  * setTorchRadius(metres) }.
  */
 export function createWarrior({ torchRadius, calling = 'warrior', weapon }) {
+    const generated = generatedHeroPath(calling);
+    if (hasGeneratedModel(generated) && [SWORD, SHIELD].every(isLoaded)) return createGeneratedWarrior({ path: generated, torchRadius, calling, weapon });
     return HERO_MODEL_PATHS.every(isLoaded) ? createModelWarrior({ torchRadius, calling, weapon }) : createProceduralWarrior({ torchRadius });
 }
 
@@ -473,6 +481,132 @@ function createModelWarrior({ torchRadius, calling, weapon: carried }) {
             if (oneShot) oneShot.stop();
             oneShot = null;
             torchArm.reset().setEffectiveWeight(1).play();
+        },
+        setTorchRadius: (metres) => torch.setRadius(metres),
+    };
+}
+
+// ---- A hero made by blender-harness ----
+
+// The torch arm: held forward and up, the forearm bent, in the character's own space.
+const TORCH_ARM = [['LeftArm', AXIS_X, -1.05], ['LeftArm', AXIS_Z, -0.35], ['LeftForeArm', AXIS_X, -0.75]];
+// Casting: the right arm thrusts forward, palm out.
+const CAST_SECONDS = 0.55;
+const castPose = (p) => (p <= 0 || p >= 1 ? [] : [['RightArm', AXIS_X, -1.45 * Math.sin(Math.PI * p)], ['Spine1', AXIS_X, 0.12 * Math.sin(Math.PI * p)]]);
+
+/**
+ * The hero from a blender-harness GLB: its own Idle and Run clips, with the torch arm, swings,
+ * spells, flinches and the fall added by turning bones. Same interface as createModelWarrior.
+ */
+function createGeneratedWarrior({ path, torchRadius, calling, weapon: carried }) {
+    const look = LOOKS[calling] ?? LOOKS.warrior;
+    const root = new THREE.Group(); // positioned and turned by the game
+    const fall = joint(root, 0, 0, 0); // tipped over when the hero falls
+    const rig = createGeneratedRig(path);
+    const { character, mixer, idle, run } = rig;
+    fall.add(character);
+    if (run !== rig.walk) rig.walk.setEffectiveWeight(0);
+
+    const flashMaterials = [];
+    character.traverse((o) => {
+        if (!o.isMesh) return;
+        o.frustumCulled = false; // skinned bounds don't follow the animation
+        o.castShadow = false; // the torch is in the hero's own hand
+        o.material = o.material.clone();
+        o.material.userData.shared = false;
+        if (o.material.emissive) flashMaterials.push(o.material);
+    });
+
+    // Gear, placed in the rest pose (the bones' own axes depend on which rigger made them).
+    const held = { longSword: 'sword', staff: 'staff', warHammer: 'warHammer' }[carried] ?? look.weapon;
+    const weapon = { sword: () => getModel(SWORD), staff: createStaff, warHammer: createWarHammer }[held]();
+    attachAtRest(character, 'RightHand', weapon, fistPosition(rig, 'Right'), new THREE.Euler(Math.PI / 2, 0, 0));
+    if (look.shield) {
+        const back = restPosition(character, 'Spine2');
+        attachAtRest(character, 'Spine2', getModel(SHIELD), new THREE.Vector3(0, back.y, back.z - 0.15), new THREE.Euler(0, Math.PI, 0));
+    }
+    const torch = createTorch({ radius: torchRadius });
+    const torchHand = rig.bones.LeftHand;
+    attachAtRest(character, 'LeftHand', torch.group, fistPosition(rig, 'Left'));
+
+    addSilhouettes(root);
+
+    run.timeScale = Math.min(STEP_SPEED / (RUN_SPEED_PER_LEG * rig.hipHeight), 2.2); // capped: past this the legs only blur
+
+    let walking = 0;
+    let swing = -1; // 0..1 wind-up, 1..2 blow
+    let cast = -1;
+    let flinch = -1;
+    let hurtTime = -1;
+    let torchArm = 1;
+    let dying = false;
+    let deadTime = 0;
+    const HURT_SECONDS = 0.25;
+    const WINDUP_SECONDS = 0.12; // the blow lands HERO_IMPACT_SECONDS after the swing starts
+    const BLOW_SECONDS = 0.32;
+    const FLINCH_SECONDS = 0.3;
+    const FALL_SECONDS = 0.7;
+    const upright = new THREE.Quaternion();
+
+    function update(dt, moving) {
+        walking += ((moving && !dying ? 1 : 0) - walking) * Math.min(1, dt * 12);
+        rig.resetPose();
+        mixer.update(dt);
+        idle.setEffectiveWeight(1 - walking);
+        run.setEffectiveWeight(walking);
+        torchArm += ((dying ? 0 : 1) - torchArm) * Math.min(1, dt * 4);
+        applyTurns(rig, TORCH_ARM, torchArm);
+        applyTurns(rig, FALLEN_TURNS, 1 - torchArm);
+        if (swing >= 0) {
+            swing += swing < 1 ? dt / WINDUP_SECONDS : dt / BLOW_SECONDS;
+            if (swing >= 2) swing = -1;
+        }
+        if (cast >= 0 && (cast += dt / CAST_SECONDS) >= 1) cast = -1;
+        if (flinch >= 0 && (flinch += dt / FLINCH_SECONDS) >= 1) flinch = -1;
+        applyTurns(rig, swingPose(swing));
+        applyTurns(rig, castPose(cast));
+        applyTurns(rig, flinchPose(flinch));
+
+        if (dying) {
+            deadTime += dt;
+            const p = Math.min(deadTime / FALL_SECONDS, 1);
+            fall.rotation.x = -(Math.PI / 2) * (1 - (1 - p) * (1 - p));
+        }
+        if (hurtTime >= 0) {
+            hurtTime += dt;
+            const strength = Math.max(0, 1 - hurtTime / HURT_SECONDS);
+            for (const m of flashMaterials) m.emissive.setRGB(strength * 0.8, 0, 0);
+            if (strength === 0) hurtTime = -1;
+        }
+
+        // Keep the torch upright whatever the hand does.
+        root.updateMatrixWorld(true);
+        torchHand.getWorldQuaternion(upright).invert();
+        torch.group.quaternion.copy(upright).multiply(root.getWorldQuaternion(new THREE.Quaternion()));
+        torch.update(dt);
+    }
+
+    return {
+        group: root,
+        update,
+        attack: () => {
+            if (!dying) swing = 0;
+        },
+        cast: () => {
+            if (!dying) cast = 0;
+        },
+        hurt: () => {
+            hurtTime = 0;
+            if (!dying && swing < 0) flinch = 0;
+        },
+        die: () => {
+            dying = true;
+            deadTime = 0;
+            swing = cast = flinch = -1;
+        },
+        revive: () => {
+            dying = false;
+            fall.rotation.x = 0;
         },
         setTorchRadius: (metres) => torch.setRadius(metres),
     };

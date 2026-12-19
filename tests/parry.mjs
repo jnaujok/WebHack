@@ -50,7 +50,7 @@ const state = room.players.get(id).state;
 for (const m of room.monsters) m.dead = true;
 const { i, j } = state.cell;
 const [di, dj] = [[1, 0], [-1, 0], [0, 1], [0, -1]].find(([a, b]) => canMove(room.dungeon, i, j, a, b));
-const orc = { id: room.monsters.length, type: { ...MONSTER_TYPES.hillOrc, attack: 1000, dodge: 1000, armor: 0 }, hp: 500, i: i + di, j: j + dj, awake: true, busyUntil: 1e9, attackReadyAt: 1e9, facing: 0, dead: false };
+const orc = { id: room.monsters.length, type: { ...MONSTER_TYPES.hillOrc, attack: 1000, dodge: 1000, armor: 0, damage: { sides: 6, bonus: 100 } }, hp: 500, i: i + di, j: j + dj, awake: true, busyUntil: 1e9, attackReadyAt: 1e9, facing: 0, dead: false };
 room.monsters.push(orc);
 const run = (seconds) => {
     const out = [];
@@ -61,7 +61,7 @@ const run = (seconds) => {
 const first = [];
 room.windUpBlow(orc, id, first);
 const hit = to(run(orc.type.windup + 0.1), id);
-check(hit.some((m) => m.t === 'hurt' && m.by === orc.id), 'an unguarded blow lands');
+check(hit.some((m) => m.t === 'hurt' && m.by === orc.id), `an unguarded blow lands ${JSON.stringify(hit)}`);
 // Guard raised just before the next one lands: parried, and the orc staggers.
 room.windUpBlow(orc, id, []);
 run(orc.type.windup - 0.2);

@@ -9,6 +9,9 @@ and served by a small Express server.
 
 - **Three classes:** Warrior, Mage and Cleric, each with its own skills, look and gear.
 - **Procedural dungeons** built from modular 3D tiles, with doors, torches, traps and treasure.
+- **Depth bands:** the dungeon changes every few floors. The Upper Halls (1-3) give way to the Crypts
+  (4-6, tombs and fewer torches), the Drowned Caves (7-9, flooded rooms, drips from the roof) and the
+  Sunken Cathedral (10 on, great lit halls), each with its own room mix, light and air.
 - **NetHack bestiary:** kobolds, jackals, hill orcs, floating eyes, gelatinous cubes, liches and
   more, with stats drawn from NetHack (see [`NethackMonsters.md`](NethackMonsters.md)).
 - **Real-time combat and spells**, caltrops and traps, prayer, and stuns from heavy blows.

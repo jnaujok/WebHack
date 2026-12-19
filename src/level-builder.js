@@ -12,13 +12,14 @@ import { createDecorProp, createPoolWater, createDrips } from './props.js';
 import { writeSave } from './save.js';
 import { SEARCHABLE } from './inventory.js';
 import { planFloor, completePlan } from './floor-plan.js';
+import { bandFor, bandByKey, startsBand } from './depth-bands.js';
 import { floorRandom, shuffled } from './random.js';
 import { computeHeights, cornerHeights, isSloped, lowestFloor, POOL_DEPTH } from './terrain.js';
 import { THEMES, PIECES } from './decor.js';
 import {
     SQUARE_SIZE, KIT, WALL_TILE, WALL_COURSES, WALL_HEIGHT, WALL_THICKNESS, FLOOR_THICKNESS,
     DOOR_HEIGHT, DOOR_LEAF, TORCH_HEIGHT, WARM_LAYER, WARM_BUDGET_MS, LIT_SIGHT,
-    FADE_SECONDS, SEE_THROUGH_OPACITY, CAMERA_OFFSET, cellKey, isFinitePoint,
+    FADE_SECONDS, SEE_THROUGH_OPACITY, CAMERA_OFFSET, cellKey, isFinitePoint, bandLight,
 } from './shared.js';
 
 export const levelMethods = {
@@ -59,6 +60,7 @@ export const levelMethods = {
             this.dungeon = { ...saved.dungeon, doorEdges: new Set(saved.dungeon.doorEdges) };
             this.cell = { ...saved.cell };
             this.plan = saved.plan;
+            this.plan.band ??= bandFor(depth).key; // saves from before depth bands
             // Saves from older versions may lack parts of the plan; those are filled in now,
             // kept clear of anything already standing.
             const keep = [...(saved.monsters ?? []), ...(saved.items ?? []), ...(saved.traps ?? [])].map(({ i, j }) => [i, j]);
@@ -68,6 +70,8 @@ export const levelMethods = {
             fresh = planFloor(this.runSeed, depth);
             ({ dungeon: this.dungeon, cell: this.cell, plan: this.plan } = fresh);
         }
+        this.band = bandByKey(this.plan.band);
+        this.bandLight = bandLight(this.band);
         this.roomIndex = roomIndexGrid(this.dungeon);
         const half = (this.dungeon.gridSize * SQUARE_SIZE) / 2;
         this.toWorld = (v) => v * SQUARE_SIZE - half; // vertex units -> world coordinates
@@ -102,6 +106,11 @@ export const levelMethods = {
             }
         }
         this.placeHero();
+        this.setupAtmosphere(); // dust, drips or sparks in the air, by depth band
+        if (!saved && startsBand(depth)) {
+            this.showToast(`Depth ${depth}: ${this.band.name}`, this.band.intro);
+            this.log(`You enter ${this.band.name}.`, 'good');
+        }
         if (this.net && this.creating === false) this.joinFloor(); // the shared dungeon: this floor's room on the server
         this.updateHud();
         this.precompileLevel();

@@ -31,6 +31,7 @@ const MENU_ACTIONS = [
     ['Escape', 'Escape', 'Menu', 'Menu, save and load (Esc)'],
 ];
 const MORE_ACTIONS = [
+    ['KeyB', 'b', 'Parry', 'Parry a blow as it lands (B)'],
     ['KeyZ', 'z', 'Bolt', 'Mystic Bolt (Z)'],
     ['KeyX', 'x', 'Flame', 'Flame Spurt (X)'],
     ['KeyV', 'v', 'Shock', 'Shock (V)'],

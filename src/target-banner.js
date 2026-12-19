@@ -22,6 +22,7 @@ export function monsterStatus(m, now) {
     let doing = 'Hunting';
     if (m.intent && now < m.intent.until) doing = m.intent.what === 'breath' && m.type.breath?.spell ? INTENTS.chant : INTENTS[m.intent.what] ?? doing;
     else if (now < (m.stunnedUntil ?? 0)) doing = 'Stunned';
+    else if (now < (m.staggeredUntil ?? 0)) doing = 'Staggered';
     else if (now < (m.heldUntil ?? 0)) doing = m.heldBy === 'ice' ? 'Frozen in the ice' : 'Held fast';
     else if (now < (m.fleeUntil ?? 0)) doing = 'Fleeing';
     else if (!m.awake) doing = 'Asleep';

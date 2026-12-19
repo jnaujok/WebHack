@@ -615,6 +615,13 @@ export function dodgeScore(hero, attacker = {}) {
     return Math.max(1, agilityBonus(hero.scores.agility) + skill + parry + divine + itemBonus(hero, 'dodge'));
 }
 
+/** The parry bonus of the weapon in hand (Bladecraft's for a blade, if higher): a riposte adds it to the damage. */
+export function parryBonus(hero) {
+    const weapon = weaponOf(hero);
+    const own = tableValue(hero, weapon.skill, 'parry');
+    return weapon.blade ? Math.max(own, tableValue(hero, 'bladecraft', 'parry')) : own;
+}
+
 /** The trap this hero sets with Trap Laying (null if untrained). */
 export function trapFor(hero) {
     const level = skillLevel(hero, 'trapLaying');

@@ -60,6 +60,7 @@ function handle(room, id, message) {
     switch (message?.t) {
         case 'move': return room.move(id, Math.trunc(message.i), Math.trunc(message.j));
         case 'attack': return room.attack(id, Math.trunc(message.di), Math.trunc(message.dj));
+        case 'parry': return room.parry(id);
         case 'health': return room.health(id, message.health);
         case 'sheet': return room.sheet(id, message.hero);
         case 'pickup': return room.pickup(id);

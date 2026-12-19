@@ -223,6 +223,16 @@ export const ACHIEVEMENTS = {
         text: 'You walked into standing water in a dungeon. Whatever lives in there now lives in your boots.',
         reward: null,
     },
+    parry: {
+        title: 'Not Today',
+        text: 'You parried a blow. The monster looks betrayed, as though you had agreed to just stand there.',
+        reward: null,
+    },
+    riposte: {
+        title: 'En Garde',
+        text: 'Parry, then riposte. You have watched exactly one fencing video and it shows.',
+        reward: null,
+    },
     conductor: {
         title: 'Conductor Of The Year',
         text: 'One Shock, three monsters, one puddle. The water did most of the work and you are taking all of the credit.',

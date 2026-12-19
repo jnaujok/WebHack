@@ -10,6 +10,7 @@ import { catchUp } from './catch-up.js';
 import { SKILLS, SPELLS, CALLINGS, formatMoney, lightRadius, markUse, flameSpurt, skillLevel } from './character.js';
 import { spellFatigue, SHOCK_RANGE, SNARE_HOLD_SECONDS } from './ability-rules.js';
 import { SHOCK_STUN_SECONDS, FROZEN_FEET_SECONDS } from './water.js';
+import { RIPOSTE_SECONDS } from './combat-rules.js';
 import { SEARCHABLE } from './inventory.js';
 import { ACHIEVEMENTS } from './achievements.js';
 import { BOX_TYPES, boxName } from './loot.js';
@@ -505,6 +506,8 @@ const SERVER_MESSAGES = {
             m.model.attack(type.windup);
             m.intent = { what: 'swell', until: this.time + type.windup };
             if (m.model.group.visible) this.log(`The ${type.name} swells alarmingly!`, 'bad');
+        } else if (ev === 'staggered') {
+            m.staggeredUntil = this.time + RIPOSTE_SECONDS;
         } else if (ev === 'reveal') {
             m.revealed = true;
             this.showReveal(m);
@@ -537,6 +540,7 @@ const SERVER_MESSAGES = {
         const name = m ? `the ${m.type.name}` : this.others.get(player)?.name ?? 'someone';
         if (why === 'reach') this.log(`You step out of ${name}'s reach.`);
         else if (why === 'safe') this.log(`${capitalise(name)}'s blow stops dead at the safe room's threshold.`);
+        else if (why === 'parried' && m) this.showParry(m);
         else if (why === 'breath') this.log(`You dodge out of the ${m?.type.breath?.element === 'cold' ? 'frost' : 'flames'}!`, 'good');
         else if (why === 'absorbed') {
             this.audio.play('clank');
@@ -582,7 +586,8 @@ const SERVER_MESSAGES = {
             this.log(`Your blow glances off the ${type.name}'s hide (${message.total} vs armor ${message.armor}).`);
         } else {
             this.audio.play(HIT_SOUNDS[type.key] ?? 'hitFlesh');
-            this.log(`You hit the ${type.name} for ${damage}.${message.openEnded ? ' A tremendous blow!' : ''}`);
+            if (message.riposte) this.achieve('riposte');
+            this.log(`${message.riposte ? `Riposte! You run the ${type.name} through` : `You hit the ${type.name}`} for ${damage}.${message.openEnded ? ' A tremendous blow!' : ''}`);
         }
     },
 

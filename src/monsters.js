@@ -847,7 +847,7 @@ function createGeneratedMonster(path, spec, stepSeconds) {
         // depend on which rigger made it). Giants keep their scaled-up weapon.
         const weapon = spec.weapon.make === 'club' ? createClub() : getModel(spec.weapon.path);
         weapon.scale.setScalar(spec.scale ?? 1);
-        attachAtRest(character, 'RightHand', weapon, fistPosition(rig, 'Right'), new THREE.Euler(Math.PI / 2, 0, 0));
+        attachAtRest(character, 'RightHand', weapon, fistPosition(rig, 'Right'), new THREE.Euler(Math.PI / 2 - 0.5, 0, 0)); // forward and up
     }
 
     const { bar, set: setHealth } = healthBar(group, rig.height);

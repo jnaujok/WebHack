@@ -88,7 +88,7 @@ export const AXIS_X = new THREE.Vector3(1, 0, 0); // pitch: + leans forward / sw
 export const AXIS_Y = new THREE.Vector3(0, 1, 0);
 export const AXIS_Z = new THREE.Vector3(0, 0, 1);
 
-/** Where a bone is in the character's space at rest (+z forward, metres). */
+/** Where a bone is in the character's space in its current pose (+z forward, metres). */
 export function restPosition(character, boneName) {
     character.updateMatrixWorld(true);
     const bone = character.getObjectByName(boneName);
@@ -96,7 +96,7 @@ export function restPosition(character, boneName) {
 }
 
 /**
- * Where the middle of a fist is at rest (character space): a little past the wrist (the hand
+ * Where the middle of a fist is in the current pose (character space): a little past the wrist (the hand
  * bone's origin), along the forearm, scaled to the character's size. `side` is 'Left' or 'Right'.
  */
 export function fistPosition(rig, side) {
@@ -131,6 +131,10 @@ export function createGeneratedRig(path) {
         loop.play();
         if (loop !== idle) loop.setEffectiveWeight(0);
     }
+    // Stand in the idle pose from the start, so gear placed now (attachAtRest, fistPosition) sits
+    // where it should for the pose seen most: Idle lowers the arms from the rest A-pose, which would
+    // otherwise tilt a held staff outwards.
+    mixer.update(0);
     return {
         character,
         mixer,
@@ -179,6 +183,32 @@ export function swingPose(p) {
         ['RightArm', AXIS_X, arm],
         ['RightForeArm', AXIS_X, arm * 0.25],
         ['RightHand', AXIS_X, wrist],
+    ];
+}
+
+/**
+ * A staff thrust, for a staff held level at its middle: the arm draws back, then drives forward,
+ * while the wrist keeps the staff level, so it jabs straight out at the foe. `p` runs as in swingPose.
+ */
+export function staffPose(p) {
+    if (p <= 0 || p >= 2) return [];
+    let arm;
+    let lean;
+    if (p < 1) {
+        const e = Math.sin((p * Math.PI) / 2);
+        arm = 0.35 * e; // drawn back
+        lean = -0.05 * e;
+    } else {
+        const q = p - 1;
+        const strike = Math.min(q / 0.35, 1);
+        const back = Math.max(0, (q - 0.35) / 0.65);
+        arm = THREE.MathUtils.lerp(0.35, -0.8, strike) * (1 - back);
+        lean = THREE.MathUtils.lerp(-0.05, 0.2, strike) * (1 - back);
+    }
+    return [
+        ['Spine1', AXIS_X, lean],
+        ['RightArm', AXIS_X, arm],
+        ['RightHand', AXIS_X, -arm - lean], // undo the arm's and body's tilt: the staff stays level
     ];
 }
 

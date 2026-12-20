@@ -7,7 +7,7 @@
 import * as THREE from 'three';
 import { getModel, isLoaded, characterClips, attachSkinned, trimToBones, attachAtRest, ANIMATION_LIBRARY } from './models.js';
 import {
-    generatedMonsterPath, hasGeneratedModel, createGeneratedRig, fistPosition, swingPose, flinchPose, applyTurns, FALLEN_TURNS,
+    generatedMonsterPaths, hasGeneratedModel, createGeneratedRig, fistPosition, swingPose, bitePose, flinchPose, applyTurns, FALLEN_TURNS,
     WALK_SPEED_PER_LEG, RUN_SPEED_PER_LEG,
 } from './generated-characters.js';
 
@@ -842,7 +842,7 @@ function createGeneratedMonster(path, spec, stepSeconds) {
         o.frustumCulled = false; // skinned bounds don't follow the animation
     });
 
-    if (spec?.weapon) {
+    if (spec?.weapon && !rig.creature) {
         // Held out of the fist, pointing forward, placed in the rest pose (the bone's own axes
         // depend on which rigger made it). Giants keep their scaled-up weapon.
         const weapon = spec.weapon.make === 'club' ? createClub() : getModel(spec.weapon.path);
@@ -888,13 +888,23 @@ function createGeneratedMonster(path, spec, stepSeconds) {
                 flinch += dt / FLINCH_SECONDS;
                 if (flinch >= 1) flinch = -1;
             }
-            applyTurns(rig, swingPose(swing));
+            if (rig.creature) {
+                // Four legs bite instead of swinging; the front legs are the arm bones.
+                const bite = bitePose(swing);
+                applyTurns(rig, bite.turns);
+                character.position.z = bite.lunge * rig.hipHeight;
+            } else {
+                applyTurns(rig, swingPose(swing));
+            }
             applyTurns(rig, flinchPose(flinch));
         } else {
-            // It topples backwards where it stood, lies still, then sinks into the floor.
+            // A biped topples backwards where it stood, a creature rolls onto its side; it lies
+            // still, then sinks into the floor.
             deadTime += dt;
             const p = Math.min(deadTime / FALL_SECONDS, 1);
-            fall.rotation.x = -(Math.PI / 2) * (1 - (1 - p) * (1 - p));
+            const fallen = (Math.PI / 2) * (1 - (1 - p) * (1 - p));
+            if (rig.creature) fall.rotation.z = fallen;
+            else fall.rotation.x = -fallen;
             const sink = Math.max(0, deadTime - FALL_SECONDS - LIE_SECONDS) / SINK_SECONDS;
             fall.position.y = -Math.min(sink, 1) * 0.5;
         }
@@ -925,7 +935,8 @@ function createGeneratedMonster(path, spec, stepSeconds) {
             deadTime = 0;
             swing = flinch = -1;
             bar.visible = false;
-            applyTurns(rig, FALLEN_TURNS); // the pose then stays as it is while it falls
+            character.position.z = 0;
+            if (!rig.creature) applyTurns(rig, FALLEN_TURNS); // the pose then stays as it is while it falls
         },
         isGone: () => deadTime >= FALL_SECONDS + LIE_SECONDS + SINK_SECONDS,
     };
@@ -939,9 +950,9 @@ function createGeneratedMonster(path, spec, stepSeconds) {
  */
 export function createMonsterModel(typeName, stepSeconds = 0.5) {
     const spec = RIGGED[typeName];
-    const generated = generatedMonsterPath(typeName);
+    const generated = generatedMonsterPaths(typeName).find(hasGeneratedModel);
     const gear = spec ?? GENERATED_GEAR[typeName];
-    if (hasGeneratedModel(generated) && (!gear?.weapon?.path || isLoaded(gear.weapon.path))) return createGeneratedMonster(generated, gear, stepSeconds);
+    if (generated && (!gear?.weapon?.path || isLoaded(gear.weapon.path))) return createGeneratedMonster(generated, gear, stepSeconds);
     const ready = spec && [...specPaths(spec), ANIMATION_LIBRARY].every(isLoaded);
     return ready ? createRiggedMonster(spec, stepSeconds) : createProceduralMonster(typeName);
 }

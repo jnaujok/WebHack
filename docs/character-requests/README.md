@@ -1,19 +1,23 @@
 # Character requests for blender-harness
 
-Request files for Jeffrey's text-to-3D character harness (`bh batch`), written to its user guide as
-of milestone M4 (2026-12-19). Each `*.yaml` is a batch the harness reads; each `*.game.yaml` beside it
+Request files for Jeffrey's text-to-3D character harness (`bh batch`), written to its user guide
+(`docs/CHARACTER-REQUESTS.md` in the harness repo; checked against M6, 2026-12-20). Each `*.yaml` is a batch the harness reads; each `*.game.yaml` beside it
 holds the game-side notes (where the result goes, props, what to check) and is never read by the harness.
-None of them set `gpu`: Jeffrey picks the GPU backend per run.
+None of them set `gpu`: Jeffrey picks the GPU backend per run. Since M5 the same items can also go to
+the harness's HTTP API (`POST /v1/batches`, on Jeffrey's local network), but a run still waits for
+his confirmation, so these stay files he runs.
 
 All requests use `style: stylised` and real heights (`height_mm`), so the models match each other and
 stand at the right size with no scaling. Hands are always empty: weapons, shields and the torch are
 attached in the game, as now.
 
-| Batch | Characters | Budget | Rough time |
+| Batch | Characters | Budget | Machine time |
 |---|---|---|---|
-| `2026-12-20-heroes.yaml` | Warrior, Mage, Cleric | 20000 | 1 to 2 hours |
-| `2026-12-20-monsters-shallow.yaml` | goblin, kobold, skeleton, imp, hill orc, ghoul | 8000 | 2 to 4 hours |
-| `2026-12-20-monsters-deep.yaml` | leprechaun, owlbear, ogre, human mummy, gargoyle, rock troll, vampire, lich, troll boss (20000) | 8000 | 3 to 6 hours |
+| `2026-12-20-heroes.yaml` | Warrior, Mage, Cleric | 20000 | about 20 minutes (done 2026-12-20) |
+| `2026-12-20-monsters-shallow.yaml` | goblin, kobold, skeleton, imp, hill orc, ghoul | 8000 | 30 to 90 minutes |
+| `2026-12-20-monsters-deep.yaml` | leprechaun, owlbear, ogre, human mummy, gargoyle, rock troll, vampire, lich, troll boss (20000) | 8000 | 45 minutes to 2 hours |
+
+Times are the guide's 5 to 15 minutes per character once a GPU window opens, plus the wait for one.
 
 ## Using a result
 

@@ -1,0 +1,7 @@
+# Game-side notes for 2026-12-20-lich-robe.yaml. blender-harness never reads this file.
+- name: Lich
+  id: lich
+  target: public/assets/models/generated/monsters/lich.glb
+  role: undead caster with a cold spell, floor 11+
+  replaces: the tunic lich from 2026-12-20-monsters-deep.yaml (use whichever looks better)
+  check: pose_walk_12.png and pose_step_left.png first; H7 alone (pinching at the hips) is fine for a monster

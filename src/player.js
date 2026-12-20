@@ -7,7 +7,7 @@
 import * as THREE from 'three';
 import { getModel, isLoaded, attachSkinned, attachAtRest, trimToBones, characterClips, ANIMATION_LIBRARY } from './models.js';
 import {
-    generatedHeroPath, hasGeneratedModel, createGeneratedRig, restPosition, fistPosition, swingPose, flinchPose, applyTurns, FALLEN_TURNS, AXIS_X, AXIS_Z,
+    generatedHeroPath, hasGeneratedModel, createGeneratedRig, restPosition, fistPosition, swingPose, staffPose, flinchPose, applyTurns, FALLEN_TURNS, AXIS_X, AXIS_Z,
     RUN_SPEED_PER_LEG,
 } from './generated-characters.js';
 
@@ -520,7 +520,10 @@ function createGeneratedWarrior({ path, torchRadius, calling, weapon: carried })
     // Gear, placed in the rest pose (the bones' own axes depend on which rigger made them).
     const held = { longSword: 'sword', staff: 'staff', warHammer: 'warHammer' }[carried] ?? look.weapon;
     const weapon = { sword: () => getModel(SWORD), staff: createStaff, warHammer: createWarHammer }[held]();
-    attachAtRest(character, 'RightHand', weapon, fistPosition(rig, 'Right'), new THREE.Euler(Math.PI / 2, 0, 0));
+    // The staff stands upright beside the hero, tip a little forward; a sword or hammer points
+    // forward and up out of the fist.
+    const tilt = held === 'staff' ? 0.2 : Math.PI / 2 - 0.5;
+    attachAtRest(character, 'RightHand', weapon, fistPosition(rig, 'Right'), new THREE.Euler(tilt, 0, 0));
     if (look.shield) {
         const back = restPosition(character, 'Spine2');
         attachAtRest(character, 'Spine2', getModel(SHIELD), new THREE.Vector3(0, back.y, back.z - 0.15), new THREE.Euler(0, Math.PI, 0));
@@ -563,7 +566,7 @@ function createGeneratedWarrior({ path, torchRadius, calling, weapon: carried })
         }
         if (cast >= 0 && (cast += dt / CAST_SECONDS) >= 1) cast = -1;
         if (flinch >= 0 && (flinch += dt / FLINCH_SECONDS) >= 1) flinch = -1;
-        applyTurns(rig, swingPose(swing));
+        applyTurns(rig, (held === 'staff' ? staffPose : swingPose)(swing));
         applyTurns(rig, castPose(cast));
         applyTurns(rig, flinchPose(flinch));
 

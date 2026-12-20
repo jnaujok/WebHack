@@ -88,7 +88,7 @@ export const AXIS_X = new THREE.Vector3(1, 0, 0); // pitch: + leans forward / sw
 export const AXIS_Y = new THREE.Vector3(0, 1, 0);
 export const AXIS_Z = new THREE.Vector3(0, 0, 1);
 
-/** Where a bone is in the character's space at rest (+z forward, metres). */
+/** Where a bone is in the character's space in its current pose (+z forward, metres). */
 export function restPosition(character, boneName) {
     character.updateMatrixWorld(true);
     const bone = character.getObjectByName(boneName);
@@ -96,7 +96,7 @@ export function restPosition(character, boneName) {
 }
 
 /**
- * Where the middle of a fist is at rest (character space): a little past the wrist (the hand
+ * Where the middle of a fist is in the current pose (character space): a little past the wrist (the hand
  * bone's origin), along the forearm, scaled to the character's size. `side` is 'Left' or 'Right'.
  */
 export function fistPosition(rig, side) {
@@ -131,6 +131,10 @@ export function createGeneratedRig(path) {
         loop.play();
         if (loop !== idle) loop.setEffectiveWeight(0);
     }
+    // Stand in the idle pose from the start, so gear placed now (attachAtRest, fistPosition) sits
+    // where it should for the pose seen most: Idle lowers the arms from the rest A-pose, which would
+    // otherwise tilt a held staff outwards.
+    mixer.update(0);
     return {
         character,
         mixer,
@@ -178,6 +182,35 @@ export function swingPose(p) {
         ['Spine1', AXIS_X, lean],
         ['RightArm', AXIS_X, arm],
         ['RightForeArm', AXIS_X, arm * 0.25],
+        ['RightHand', AXIS_X, wrist],
+    ];
+}
+
+/**
+ * A staff blow, as swingPose but for an upright staff: an overhead arm would turn it upside down,
+ * so the arm only comes forward while the wrist brings the staff's tip down onto the foe.
+ */
+export function staffPose(p) {
+    if (p <= 0 || p >= 2) return [];
+    let arm;
+    let wrist;
+    let lean;
+    if (p < 1) {
+        const e = Math.sin((p * Math.PI) / 2);
+        arm = -0.5 * e;
+        wrist = -0.5 * e; // tip back
+        lean = -0.08 * e;
+    } else {
+        const q = p - 1;
+        const strike = Math.min(q / 0.35, 1);
+        const back = Math.max(0, (q - 0.35) / 0.65);
+        arm = THREE.MathUtils.lerp(-0.5, -1.1, strike) * (1 - back);
+        wrist = THREE.MathUtils.lerp(-0.5, 1.5, strike) * (1 - back); // tip down and forward
+        lean = THREE.MathUtils.lerp(-0.08, 0.2, strike) * (1 - back);
+    }
+    return [
+        ['Spine1', AXIS_X, lean],
+        ['RightArm', AXIS_X, arm],
         ['RightHand', AXIS_X, wrist],
     ];
 }

@@ -105,19 +105,52 @@ export function restPosition(character, boneName) {
 
 /**
  * Where the middle of a fist is in the current pose (character space): a little past the wrist (the hand
- * bone's origin), along the forearm, and in from the hand bone toward the body's midline, where the
- * palm is when the arms hang (the bone runs nearer the back of the hand). Scaled to the character's
- * size. `side` is 'Left' or 'Right'.
+ * bone's origin), along the forearm, and just inside the palm, so a held handle sits where curled
+ * fingers would close round it rather than through the hand. The palm is found from the hand's own
+ * mesh: the side of the hand nearest the body's centreline, where the palm faces when the arms hang.
+ * `side` is 'Left' or 'Right'.
  */
 export function fistPosition(rig, side) {
     const scale = rig.height / 1.8;
     const wrist = restPosition(rig.character, `${side}Hand`);
     const elbow = restPosition(rig.character, `${side}ForeArm`);
     const fist = wrist.clone().add(wrist.clone().sub(elbow).normalize().multiplyScalar(0.07 * scale));
-    fist.x += (side === 'Right' ? 1 : -1) * PALM_INSET * scale; // +x is the character's left
+    const inward = side === 'Right' ? 1 : -1; // toward the centreline (+x is the character's left)
+    const palm = palmSurface(rig, side, fist);
+    fist.x = palm === null ? fist.x + inward * PALM_INSET * scale : palm + inward * GRIP_RADIUS * scale;
     return fist;
 }
-const PALM_INSET = 0.03; // metres, for a character 1.8 m tall
+const PALM_INSET = 0.03; // metres, for a character 1.8 m tall: used when the hand's mesh can't be measured
+const GRIP_RADIUS = 0.015; // a handle's centre sits this far in from the palm (1.8 m tall)
+
+const _vertex = new THREE.Vector3();
+/**
+ * The x (character space) of the palm side of a hand, at the height of `fist`: the hand's vertices
+ * there that lie nearest the centreline. null if the mesh has no vertices skinned to that hand.
+ */
+function palmSurface(rig, side, fist) {
+    const { character } = rig;
+    const scale = rig.height / 1.8;
+    const inward = side === 'Right' ? 1 : -1;
+    let best = null;
+    character.updateMatrixWorld(true);
+    character.traverse((mesh) => {
+        if (!mesh.isSkinnedMesh) return;
+        const bone = mesh.skeleton.bones.findIndex((b) => b.name === `${side}Hand`);
+        const { skinIndex, skinWeight } = mesh.geometry.attributes;
+        if (bone < 0 || !skinIndex) return;
+        for (let i = 0; i < skinIndex.count; i++) {
+            let weight = 0;
+            for (let k = 0; k < 4; k++) if (skinIndex.getComponent(i, k) === bone) weight += skinWeight.getComponent(i, k);
+            if (weight < 0.5) continue;
+            mesh.getVertexPosition(i, _vertex);
+            character.worldToLocal(mesh.localToWorld(_vertex));
+            if (Math.abs(_vertex.y - fist.y) > 0.02 * scale || _vertex.distanceTo(fist) > 0.09 * scale) continue;
+            if (best === null || _vertex.x * inward > best * inward) best = _vertex.x;
+        }
+    });
+    return best;
+}
 
 /**
  * Sets up a copy of a generated model: { character, mixer, idle, walk, run, bones, height, hipHeight,

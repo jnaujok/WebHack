@@ -488,6 +488,7 @@ function createModelWarrior({ torchRadius, calling, weapon: carried }) {
 
 // ---- A hero made by blender-harness ----
 
+const STAFF_GRIP_SHIFT = 0.45; // from createStaff's grip to the staff's middle (m)
 // The torch arm: held forward and up, the forearm bent, in the character's own space.
 const TORCH_ARM = [['LeftArm', AXIS_X, -1.05], ['LeftArm', AXIS_Z, -0.35], ['LeftForeArm', AXIS_X, -0.75]];
 // Casting: the right arm thrusts forward, palm out.
@@ -520,9 +521,11 @@ function createGeneratedWarrior({ path, torchRadius, calling, weapon: carried })
     // Gear, placed in the rest pose (the bones' own axes depend on which rigger made them).
     const held = { longSword: 'sword', staff: 'staff', warHammer: 'warHammer' }[carried] ?? look.weapon;
     const weapon = { sword: () => getModel(SWORD), staff: createStaff, warHammer: createWarHammer }[held]();
-    // The staff stands upright beside the hero, tip a little forward; a sword or hammer points
-    // forward and up out of the fist.
-    const tilt = held === 'staff' ? 0.2 : Math.PI / 2 - 0.5;
+    // A sword or hammer points forward and up out of the fist. The staff is gripped at its middle
+    // (createStaff grips it lower down, for the kit hero's two-handed moves) and held near level,
+    // pointing forward, jewel first.
+    if (held === 'staff') for (const piece of weapon.children) piece.position.y -= STAFF_GRIP_SHIFT;
+    const tilt = held === 'staff' ? Math.PI / 2 - 0.12 : Math.PI / 2 - 0.5;
     attachAtRest(character, 'RightHand', weapon, fistPosition(rig, 'Right'), new THREE.Euler(tilt, 0, 0));
     if (look.shield) {
         const back = restPosition(character, 'Spine2');

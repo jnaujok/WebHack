@@ -187,31 +187,28 @@ export function swingPose(p) {
 }
 
 /**
- * A staff blow, as swingPose but for an upright staff: an overhead arm would turn it upside down,
- * so the arm only comes forward while the wrist brings the staff's tip down onto the foe.
+ * A staff thrust, for a staff held level at its middle: the arm draws back, then drives forward,
+ * while the wrist keeps the staff level, so it jabs straight out at the foe. `p` runs as in swingPose.
  */
 export function staffPose(p) {
     if (p <= 0 || p >= 2) return [];
     let arm;
-    let wrist;
     let lean;
     if (p < 1) {
         const e = Math.sin((p * Math.PI) / 2);
-        arm = -0.5 * e;
-        wrist = -0.5 * e; // tip back
-        lean = -0.08 * e;
+        arm = 0.35 * e; // drawn back
+        lean = -0.05 * e;
     } else {
         const q = p - 1;
         const strike = Math.min(q / 0.35, 1);
         const back = Math.max(0, (q - 0.35) / 0.65);
-        arm = THREE.MathUtils.lerp(-0.5, -1.1, strike) * (1 - back);
-        wrist = THREE.MathUtils.lerp(-0.5, 1.5, strike) * (1 - back); // tip down and forward
-        lean = THREE.MathUtils.lerp(-0.08, 0.2, strike) * (1 - back);
+        arm = THREE.MathUtils.lerp(0.35, -0.8, strike) * (1 - back);
+        lean = THREE.MathUtils.lerp(-0.05, 0.2, strike) * (1 - back);
     }
     return [
         ['Spine1', AXIS_X, lean],
         ['RightArm', AXIS_X, arm],
-        ['RightHand', AXIS_X, wrist],
+        ['RightHand', AXIS_X, -arm - lean], // undo the arm's and body's tilt: the staff stays level
     ];
 }
 

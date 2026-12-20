@@ -17,6 +17,14 @@ import { getModel, getAnimations, isLoaded } from './models.js';
 export const GENERATED_FOLDER = 'generated/';
 export const generatedHeroPath = (calling) => `${GENERATED_FOLDER}heroes/${calling}.glb`;
 export const generatedMonsterPath = (key) => `${GENERATED_FOLDER}monsters/${key}.glb`;
+/**
+ * The file names a monster's model may have: its MONSTER_TYPES key (hillOrc.glb) or that key in
+ * kebab case (hill-orc.glb), as the harness names its output files from the cast id.
+ */
+export function generatedMonsterPaths(key) {
+    const kebab = key.replace(/([a-z0-9])([A-Z])/g, '$1-$2').toLowerCase();
+    return [...new Set([key, kebab])].map(generatedMonsterPath);
+}
 
 /** The bones every generated character has (the harness guide, section 4.4). */
 export const GENERATED_BONES = [
@@ -97,13 +105,19 @@ export function restPosition(character, boneName) {
 
 /**
  * Where the middle of a fist is in the current pose (character space): a little past the wrist (the hand
- * bone's origin), along the forearm, scaled to the character's size. `side` is 'Left' or 'Right'.
+ * bone's origin), along the forearm, and in from the hand bone toward the body's midline, where the
+ * palm is when the arms hang (the bone runs nearer the back of the hand). Scaled to the character's
+ * size. `side` is 'Left' or 'Right'.
  */
 export function fistPosition(rig, side) {
+    const scale = rig.height / 1.8;
     const wrist = restPosition(rig.character, `${side}Hand`);
     const elbow = restPosition(rig.character, `${side}ForeArm`);
-    return wrist.clone().add(wrist.clone().sub(elbow).normalize().multiplyScalar(0.07 * (rig.height / 1.8)));
+    const fist = wrist.clone().add(wrist.clone().sub(elbow).normalize().multiplyScalar(0.07 * scale));
+    fist.x += (side === 'Right' ? 1 : -1) * PALM_INSET * scale; // +x is the character's left
+    return fist;
 }
+const PALM_INSET = 0.03; // metres, for a character 1.8 m tall
 
 /**
  * Sets up a copy of a generated model: { character, mixer, idle, walk, run, bones, height, hipHeight,
@@ -117,6 +131,8 @@ export function createGeneratedRig(path) {
     const clip = (name) => THREE.AnimationClip.findByName(animations, name);
     const bones = Object.fromEntries(GENERATED_BONES.map((name) => [name, character.getObjectByName(name)]));
     const rest = GENERATED_BONES.map((name) => [bones[name], bones[name].quaternion.clone()]);
+    // A four-legged creature (the harness guide's M7 rig) has a tail; its front legs are the arm bones.
+    const creature = !!character.getObjectByName('Tail');
 
     character.updateMatrixWorld(true);
     const height = new THREE.Box3().setFromObject(character).max.y;
@@ -144,6 +160,7 @@ export function createGeneratedRig(path) {
         bones,
         height,
         hipHeight,
+        creature,
         resetPose: () => {
             for (const [bone, q] of rest) bone.quaternion.copy(q);
         },
@@ -212,6 +229,36 @@ export function staffPose(p) {
     ];
 }
 
+/**
+ * A bite, for a four-legged creature: the head draws up and back, then snaps forward and down while
+ * the body lunges. `p` runs as in swingPose. Returns { turns, lunge }, lunge being how far forward
+ * the body is, per metre of hip height.
+ */
+export function bitePose(p) {
+    if (p <= 0 || p >= 2) return { turns: [], lunge: 0 };
+    let head;
+    let lunge;
+    if (p < 1) {
+        const e = Math.sin((p * Math.PI) / 2);
+        head = -e; // reared back
+        lunge = -0.1 * e;
+    } else {
+        const q = p - 1;
+        const strike = Math.min(q / 0.35, 1);
+        const back = Math.max(0, (q - 0.35) / 0.65);
+        head = THREE.MathUtils.lerp(-1, 1, strike) * (1 - back);
+        lunge = THREE.MathUtils.lerp(-0.1, 0.45, strike) * (1 - back);
+    }
+    return {
+        turns: [
+            ['Spine2', AXIS_X, 0.15 * head],
+            ['Neck', AXIS_X, 0.35 * head],
+            ['Head', AXIS_X, 0.3 * head],
+        ],
+        lunge,
+    };
+}
+
 /** A flinch, for `p` from 0 to 1: the upper body and head jerk back and recover. */
 export function flinchPose(p) {
     if (p <= 0 || p >= 1) return [];
@@ -224,7 +271,7 @@ export function flinchPose(p) {
 }
 
 /** Lying dead: the weapon hand turns so the weapon lies along the body instead of standing up. */
-export const FALLEN_TURNS = [['RightHand', AXIS_X, 1.3]];
+export const FALLEN_TURNS = [['RightHand', AXIS_X, 2.0]];
 
 /** Applies turns from swingPose/flinchPose (or any [[boneName, axis, angle]] list) to a rig, `weight` 0..1. */
 export function applyTurns(rig, turns, weight = 1) {

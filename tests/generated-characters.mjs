@@ -49,6 +49,15 @@ const paths = gen.generatedModelPaths({
 check('finds generated hero and monster GLBs only', paths.join() === 'generated/heroes/mage.glb,generated/monsters/goblin.glb');
 check('no downloads list, no generated models', gen.generatedModelPaths(undefined).length === 0);
 check('paths', gen.generatedMonsterPath('hillOrc') === 'generated/monsters/hillOrc.glb' && gen.generatedHeroPath('cleric') === 'generated/heroes/cleric.glb');
+check('monster files may be named in kebab case', gen.generatedMonsterPaths('hillOrc').join() === 'generated/monsters/hillOrc.glb,generated/monsters/hill-orc.glb'
+    && gen.generatedMonsterPaths('goblin').join() === 'generated/monsters/goblin.glb');
+{
+    const rest = gen.bitePose(0);
+    const reared = gen.bitePose(0.99);
+    const bitten = gen.bitePose(1.35);
+    const head = (pose) => pose.turns.find(([bone]) => bone === 'Head')[2];
+    check('bite: rears back, then snaps forward with a lunge', rest.turns.length === 0 && head(reared) < 0 && head(bitten) > 0 && bitten.lunge > 0.3 && gen.bitePose(2).lunge === 0);
+}
 
 const warn = console.warn;
 const warnings = [];

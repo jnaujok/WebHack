@@ -17,6 +17,8 @@ attached in the game, as now.
 | `2026-12-20-monsters-shallow.yaml` | goblin, kobold, skeleton, imp, hill orc, ghoul | 8000 | 30 to 90 minutes |
 | `2026-12-20-monsters-deep.yaml` | leprechaun, owlbear, ogre, human mummy, gargoyle, rock troll, vampire, lich, troll boss (20000) | 8000 | 45 minutes to 2 hours |
 
+| `2026-12-20-lich-robe.yaml` | the lich again, in a long robe (M6 robes no longer tear in the walk) | 8000 | 5 to 15 minutes |
+
 Times are the guide's 5 to 15 minutes per character once a GPU window opens, plus the wait for one.
 
 ## Using a result
@@ -36,7 +38,8 @@ The harness makes humanoids only (two arms, two legs, upright) until milestone M
 leprechaun, owlbear, ogre, human mummy, gargoyle, rock troll, vampire, lich and the troll boss.
 
 - Asked without the parts the rig can't move yet: the kobold's tail, the imp's wings and tail, and the
-  vampire's and lich's capes and robes. Re-run the imp with `body: winged` after M7 if its wings are wanted.
+  vampire's and lich's capes and robes. Since M6 robes hold up in the walk, so the lich has a second
+  request in a long robe (`2026-12-20-lich-robe.yaml`). Re-run the imp with `body: winged` after M7 if its wings are wanted.
 - The owlbear, ogre, rock troll and troll boss are squat or very wide, which the guide says rig less
   well: check `pose_walk_12.png` before using them.
 

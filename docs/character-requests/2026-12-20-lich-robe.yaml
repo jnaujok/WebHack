@@ -1,0 +1,16 @@
+# The lich again, in a proper robe: the M6 guide says skirts and robes no longer tear in the walk
+# (heavy cloth may still pinch at the hips, H7). Replaces the tunic lich of 2026-12-20-monsters-deep.yaml.
+# Run with: bh batch 2026-12-20-lich-robe.yaml   Game-side notes: 2026-12-20-lich-robe.game.yaml
+- name: Lich
+  text: >-
+    A lich: a gaunt undead sorcerer with tight dried grey skin over a
+    skeletal body, a bare skull face with glowing icy-blue eyes and a
+    tarnished gold crown. A tattered deep purple robe with frayed edges,
+    fitted at the chest and waist with a rope belt, falling to just above
+    the ankles and split at the front from the knees down so the legs show
+    when it walks, a stiff high collar, wide torn sleeves ending at the
+    elbows, bony bare forearms, bare bony feet. No cape, no hood. Hands
+    empty.
+  style: stylised
+  height_mm: 1800
+  budget: 8000

@@ -124,15 +124,11 @@ const PALM_INSET = 0.03; // metres, for a character 1.8 m tall: used when the ha
 const GRIP_RADIUS = 0.015; // a handle's centre sits this far in from the palm (1.8 m tall)
 
 const _vertex = new THREE.Vector3();
-/**
- * The x (character space) of the palm side of a hand, at the height of `fist`: the hand's vertices
- * there that lie nearest the centreline. null if the mesh has no vertices skinned to that hand.
- */
-function palmSurface(rig, side, fist) {
+/** The hand's vertices (character space) within `radius` metres of `fist` (for a character 1.8 m tall). */
+function handVertices(rig, side, fist, radius) {
     const { character } = rig;
     const scale = rig.height / 1.8;
-    const inward = side === 'Right' ? 1 : -1;
-    let best = null;
+    const found = [];
     character.updateMatrixWorld(true);
     character.traverse((mesh) => {
         if (!mesh.isSkinnedMesh) return;
@@ -145,12 +141,74 @@ function palmSurface(rig, side, fist) {
             if (weight < 0.5) continue;
             mesh.getVertexPosition(i, _vertex);
             character.worldToLocal(mesh.localToWorld(_vertex));
-            if (Math.abs(_vertex.y - fist.y) > 0.02 * scale || _vertex.distanceTo(fist) > 0.09 * scale) continue;
-            if (best === null || _vertex.x * inward > best * inward) best = _vertex.x;
+            if (_vertex.distanceTo(fist) <= radius * scale) found.push(_vertex.clone());
         }
     });
-    return best;
+    return found;
 }
+
+/**
+ * The x (character space) of the palm side of a hand, at the height of `fist`: the hand's vertices
+ * there that lie nearest the centreline. null if the mesh has no vertices skinned to that hand.
+ */
+function palmSurface(rig, side, fist) {
+    const inward = side === 'Right' ? 1 : -1;
+    const band = handVertices(rig, side, fist, 0.09).filter((v) => Math.abs(v.y - fist.y) <= 0.02 * (rig.height / 1.8));
+    return band.length ? Math.max(...band.map((v) => v.x * inward)) * inward : null;
+}
+
+/**
+ * Where a weapon's crossguard starts, in the weapon's own units up its +y from the grip (its
+ * origin): the first slice above the grip at least 2.5 times as wide as the grip. null if it has
+ * none within 30 cm (a club, a hammer, a staff). Also returns the bottom of the weapon (the pommel).
+ */
+export function findGuard(weapon) {
+    weapon.updateMatrixWorld(true);
+    const toWeapon = weapon.matrixWorld.clone().invert();
+    const slices = new Map(); // 1 cm slices of y: [min x, max x]
+    let bottom = 0;
+    const v = new THREE.Vector3();
+    weapon.traverse((mesh) => {
+        if (!mesh.isMesh) return;
+        const toLocal = toWeapon.clone().multiply(mesh.matrixWorld);
+        const position = mesh.geometry.attributes.position;
+        for (let i = 0; i < position.count; i++) {
+            v.fromBufferAttribute(position, i).applyMatrix4(toLocal);
+            const key = Math.round(v.y * 100);
+            const slice = slices.get(key) ?? [Infinity, -Infinity];
+            slices.set(key, [Math.min(slice[0], v.x), Math.max(slice[1], v.x)]);
+            bottom = Math.min(bottom, v.y);
+        }
+    });
+    const width = (key) => (slices.has(key) ? slices.get(key)[1] - slices.get(key)[0] : 0);
+    // The grip's width: the median of the slices around the origin (a low-poly grip leaves gaps).
+    const around = [];
+    for (let key = -10; key <= 2; key++) if (width(key) > 0) around.push(width(key));
+    if (!around.length) return null;
+    const grip = around.sort((a, b) => a - b)[Math.floor(around.length / 2)];
+    for (let key = 1; key <= 30; key++) if (width(key) > 2.5 * grip) return { guard: (key - 0.5) / 100, bottom };
+    return null;
+}
+
+/**
+ * Slides a held weapon (already attached at `fist`, pointing along `rotation`'s +y) up through
+ * the hand until its crossguard clears the top of the fist, so the fingers and thumb close round
+ * the grip below the guard. Does nothing for a weapon without a guard, or a hand that can't be
+ * measured. Never slides it past the middle of the grip.
+ */
+export function seatBelowGuard(rig, side, weapon, fist, rotation) {
+    const found = findGuard(weapon);
+    if (!found) return;
+    const hand = handVertices(rig, side, fist, Infinity); // the whole hand
+    if (!hand.length) return;
+    const along = new THREE.Vector3(0, 1, 0).applyEuler(rotation);
+    const reach = Math.max(...hand.map((v) => v.clone().sub(fist).dot(along))); // how far the fist reaches up the blade
+    const unit = weapon.getWorldScale(new THREE.Vector3()).y / rig.character.getWorldScale(new THREE.Vector3()).y; // metres per weapon unit
+    const wanted = (reach + GUARD_GAP * (rig.height / 1.8)) / unit - found.guard;
+    const shift = Math.min(Math.max(0, wanted), (found.guard - found.bottom) / 2);
+    for (const piece of weapon.children) piece.position.y += shift; // the hand moves down the grip, toward the pommel
+}
+const GUARD_GAP = 0.005; // between the top of the fist and the guard (1.8 m tall)
 
 /**
  * Sets up a copy of a generated model: { character, mixer, idle, walk, run, bones, height, hipHeight,

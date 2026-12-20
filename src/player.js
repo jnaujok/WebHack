@@ -7,7 +7,7 @@
 import * as THREE from 'three';
 import { getModel, isLoaded, attachSkinned, attachAtRest, trimToBones, characterClips, ANIMATION_LIBRARY } from './models.js';
 import {
-    generatedHeroPath, hasGeneratedModel, createGeneratedRig, restPosition, fistPosition, swingPose, staffPose, flinchPose, applyTurns, FALLEN_TURNS, AXIS_X, AXIS_Z,
+    generatedHeroPath, hasGeneratedModel, createGeneratedRig, restPosition, fistPosition, seatBelowGuard, swingPose, staffPose, flinchPose, applyTurns, FALLEN_TURNS, AXIS_X, AXIS_Z,
     RUN_SPEED_PER_LEG,
 } from './generated-characters.js';
 
@@ -526,7 +526,9 @@ function createGeneratedWarrior({ path, torchRadius, calling, weapon: carried })
     // pointing forward, jewel first.
     if (held === 'staff') for (const piece of weapon.children) piece.position.y -= STAFF_GRIP_SHIFT;
     const tilt = held === 'staff' ? Math.PI / 2 - 0.12 : Math.PI / 2 - 0.5;
-    attachAtRest(character, 'RightHand', weapon, fistPosition(rig, 'Right'), new THREE.Euler(tilt, 0, 0));
+    const fist = fistPosition(rig, 'Right');
+    attachAtRest(character, 'RightHand', weapon, fist, new THREE.Euler(tilt, 0, 0));
+    if (held !== 'staff') seatBelowGuard(rig, 'Right', weapon, fist, new THREE.Euler(tilt, 0, 0)); // a sword's guard clears the fist
     if (look.shield) {
         const back = restPosition(character, 'Spine2');
         attachAtRest(character, 'Spine2', getModel(SHIELD), new THREE.Vector3(0, back.y, back.z - 0.15), new THREE.Euler(0, Math.PI, 0));

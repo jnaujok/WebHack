@@ -7,7 +7,7 @@
 import * as THREE from 'three';
 import { getModel, isLoaded, characterClips, attachSkinned, trimToBones, attachAtRest, ANIMATION_LIBRARY } from './models.js';
 import {
-    generatedMonsterPaths, hasGeneratedModel, createGeneratedRig, fistPosition, swingPose, bitePose, flinchPose, applyTurns, FALLEN_TURNS,
+    generatedMonsterPaths, hasGeneratedModel, createGeneratedRig, fistPosition, seatBelowGuard, swingPose, bitePose, flinchPose, applyTurns, FALLEN_TURNS,
     WALK_SPEED_PER_LEG, RUN_SPEED_PER_LEG,
 } from './generated-characters.js';
 
@@ -847,7 +847,10 @@ function createGeneratedMonster(path, spec, stepSeconds) {
         // depend on which rigger made it). Giants keep their scaled-up weapon.
         const weapon = spec.weapon.make === 'club' ? createClub() : getModel(spec.weapon.path);
         weapon.scale.setScalar(spec.scale ?? 1);
-        attachAtRest(character, 'RightHand', weapon, fistPosition(rig, 'Right'), new THREE.Euler(Math.PI / 2 - 0.5, 0, 0)); // forward and up
+        const fist = fistPosition(rig, 'Right');
+        const aim = new THREE.Euler(Math.PI / 2 - 0.5, 0, 0); // forward and up
+        attachAtRest(character, 'RightHand', weapon, fist, aim);
+        seatBelowGuard(rig, 'Right', weapon, fist, aim);
     }
 
     const { bar, set: setHealth } = healthBar(group, rig.height);

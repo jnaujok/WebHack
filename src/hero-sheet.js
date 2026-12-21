@@ -9,7 +9,7 @@ import {
     ABILITIES, SKILLS, ARMORS, LIGHTS, CALLINGS, FATIGUE, weaponOf, weaponBonus, rollCharacter,
     lightRadius, skillSlots, brawnDamageBonus, staminaHealthBonus, agilityBonus, thoughtInitiativeBonus,
     dodgeScore, swingCooldown, missingPrerequisites, formatMoney, raiseBlocker, pointsLeft,
-    categorySpent, categoryCap, skillState, skillLevel, slotsUsed,
+    categorySpent, categoryCap, skillState, skillLevel, slotsUsed, HERO_BODIES, defaultBody,
 } from './character.js';
 import { itemIcon, potionIcon, boxIcon } from './icons.js';
 import { normalizeInventory, hotbarKeyOf } from './inventory.js';
@@ -29,8 +29,8 @@ export const heroSheetMethods = {
     },
 
     // A freshly rolled DragonSpawn character, plus the game's own state (current health, draughts).
-    newHero(calling = 'warrior') {
-        const hero = rollCharacter(Math.random, calling);
+    newHero(calling = 'warrior', body) {
+        const hero = rollCharacter(Math.random, calling, body);
         hero.health = hero.maxHealth;
         hero.potions = 1; // caltrops and rope come with the class (setCalling)
         return this.normalizeHero(hero);
@@ -39,7 +39,7 @@ export const heroSheetMethods = {
     // (Re)builds the hero's 3D model for the current class, keeping its place in the world.
     setHeroModel() {
         const old = this.player;
-        this.warrior = createWarrior({ torchRadius: lightRadius(this.hero) * SQUARE_SIZE, calling: this.hero.calling, weapon: this.hero.weapon });
+        this.warrior = createWarrior({ torchRadius: lightRadius(this.hero) * SQUARE_SIZE, calling: this.hero.calling, weapon: this.hero.weapon, body: this.hero.body });
         this.player = this.warrior.group;
         if (old) {
             this.player.position.copy(old.position);
@@ -53,6 +53,7 @@ export const heroSheetMethods = {
     normalizeHero(hero) {
         hero.calling ??= 'warrior';
         hero.weapon ??= CALLINGS[hero.calling].weapon;
+        hero.body ??= defaultBody(hero.calling); // saves from before heroes came in both bodies
         hero.fatigue ??= FATIGUE.rested;
         hero.casts ??= {};
         hero.achievements ??= {};
@@ -129,18 +130,29 @@ export const heroSheetMethods = {
         classes.append(
             el('p', 'class-note', 'DragonSpawn has no classes: this only chooses what you start trained in. Anyone can learn the rest at the Training Guild later.')
         );
+        const bodies = el('div', 'class-picker body-picker');
+        bodies.append(el('span', 'class-label', 'Body'));
+        for (const key of HERO_BODIES) {
+            const button = el('button', `class-option${key === hero.body ? ' chosen' : ''}`);
+            button.dataset.action = 'body';
+            button.dataset.key = key;
+            button.dataset.focus = `body-${key}`;
+            button.setAttribute('aria-pressed', String(key === hero.body));
+            button.append(el('strong', '', key === 'male' ? 'Male' : 'Female'));
+            bodies.append(button);
+        }
         const missingStart = calling.skills
             .filter((key) => skillLevel(hero, key) === 0)
             .map((key) => `${SKILLS[key].short} (needs ${missingPrerequisites(SKILLS[key], 1, hero.scores, hero).join(', ')})`);
         if (missingStart.length) classes.append(el('p', 'points-warning', `Not yet trained: ${missingStart.join('; ')}. Raise those scores, or roll again.`));
 
-        this.dom.creationBody.replaceChildren(intro, classes, summary, this.characterSheet({ showBase: true, allocate: true }));
+        this.dom.creationBody.replaceChildren(intro, classes, bodies, summary, this.characterSheet({ showBase: true, allocate: true }));
         // Keep keyboard focus on the button that was pressed (the panel is rebuilt on every change).
         if (focus) this.dom.creationBody.querySelector(`[data-focus="${focus}"]`)?.focus();
     },
 
     rerollHero() {
-        this.hero = this.newHero(this.hero.calling);
+        this.hero = this.newHero(this.hero.calling, this.hero.body);
         this.audio.play('coin');
         this.renderCreation();
         this.updateHud();

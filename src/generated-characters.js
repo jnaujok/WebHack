@@ -3,8 +3,8 @@
 // in an A-pose, and three in-place clips: Idle, Walk and Run. It is in metres at its true height,
 // with its feet on y = 0, facing +z, so it is used at scale 1 like the Quaternius kits.
 //
-// A generated model goes in public/assets/models/generated/ (heroes/<class>.glb or
-// monsters/<monster key>.glb). The game preloads whichever of those files exist (the server's
+// A generated model goes in public/assets/models/generated/ (heroes/<class>-<male|female>.glb, or
+// monsters/<monster key>.glb, with -male or -female after the key for monsters made in both). The game preloads whichever of those files exist (the server's
 // /model-downloads.json lists them) and uses one wherever it is there and has the right shape; a
 // missing or malformed file falls back to the current kit or primitive model.
 //
@@ -17,13 +17,28 @@ import { getModel, getAnimations, isLoaded, attachAtRest } from './models.js';
 export const GENERATED_FOLDER = 'generated/';
 export const generatedHeroPath = (calling) => `${GENERATED_FOLDER}heroes/${calling}.glb`;
 export const generatedMonsterPath = (key) => `${GENERATED_FOLDER}monsters/${key}.glb`;
+const OTHER_BODY = { male: 'female', female: 'male' };
 /**
- * The file names a monster's model may have: its MONSTER_TYPES key (hillOrc.glb) or that key in
- * kebab case (hill-orc.glb), as the harness names its output files from the cast id.
+ * The files a hero's model may be in, best first: heroes/<class>-<body>.glb, then (for the body the
+ * class had before heroes came in both, `usualBody`) the older heroes/<class>.glb.
  */
-export function generatedMonsterPaths(key) {
+export function generatedHeroPaths(calling, body, usualBody = body) {
+    const paths = [generatedHeroPath(`${calling}-${body}`)];
+    if (body === usualBody) paths.push(generatedHeroPath(calling));
+    return paths;
+}
+/**
+ * The files a monster's model may be in, best first. Each name is its MONSTER_TYPES key (hillOrc)
+ * or that key in kebab case (hill-orc), as the harness names its output files from the cast id.
+ * Humanoids come in a male and a female version (hill-orc-female.glb): `body` picks one, and the
+ * other one, then the plain file, stand in when it is missing.
+ */
+export function generatedMonsterPaths(key, body = 'male') {
     const kebab = key.replace(/([a-z0-9])([A-Z])/g, '$1-$2').toLowerCase();
-    return [...new Set([key, kebab])].map(generatedMonsterPath);
+    const names = [key, kebab];
+    const bodies = OTHER_BODY[body] ? [body, OTHER_BODY[body]] : ['male', 'female'];
+    const named = [...bodies.flatMap((b) => names.map((n) => `${n}-${b}`)), ...names];
+    return [...new Set(named)].map(generatedMonsterPath);
 }
 
 /** The bones every generated character has (the harness guide, section 4.4). */
@@ -210,7 +225,7 @@ export function seatBelowGuard(rig, side, weapon, fist, rotation) {
 }
 const GUARD_GAP = 0.005; // between the top of the fist and the guard (1.8 m tall)
 
-const FINGER_TRACK = /Hand(Thumb|Index)\d*\./; // the thumb and fingers bones' tracks
+const FINGER_TRACK = /Hand(Thumb|Index|Middle|Ring)\d*\./; // the thumb and finger joints' tracks (guide 5.4: three joints each)
 /** A copy of `clip` with only its thumb and finger tracks (`keep` true) or only the rest. */
 export function fingersOnly(clip, keep) {
     const copy = clip.clone();

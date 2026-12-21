@@ -2,7 +2,7 @@
 // powers, wounds, deaths and loot.
 // These are FloorMap methods (app.js adds them to the class), so `this` is the game.
 import * as THREE from 'three';
-import { createMonsterModel } from './monsters.js';
+import { createMonsterModel, monsterBody } from './monsters.js';
 import { createFlameJet, createExplosion, createSparks, createHitSpray } from './effects.js';
 import { hitResponse, sprayCount } from './hit-responses.js';
 import { itemBonus, useRevive } from './loot.js';
@@ -38,7 +38,7 @@ export const fightingMethods = {
     // id is the one floor-plan.js gave them, which the shared dungeon's server uses too.
     spawnMonster(planned, n) {
         const m = typeof planned.type === 'string' ? { ...planned, id: planned.id ?? n, type: scaleMonsterType(monsterType(planned.type), this.depth) } : planned;
-        const model = createMonsterModel(m.type.key, m.type.stepSeconds);
+        const model = createMonsterModel(m.type.key, m.type.stepSeconds, monsterBody(m.id));
         model.group.position.copy(this.cellToWorld(m.i, m.j));
         model.group.rotation.y = Math.random() * Math.PI * 2;
         model.group.visible = false;

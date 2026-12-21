@@ -49,8 +49,18 @@ const paths = gen.generatedModelPaths({
 check('finds generated hero and monster GLBs only', paths.join() === 'generated/heroes/mage.glb,generated/monsters/goblin.glb');
 check('no downloads list, no generated models', gen.generatedModelPaths(undefined).length === 0);
 check('paths', gen.generatedMonsterPath('hillOrc') === 'generated/monsters/hillOrc.glb' && gen.generatedHeroPath('cleric') === 'generated/heroes/cleric.glb');
-check('monster files may be named in kebab case', gen.generatedMonsterPaths('hillOrc').join() === 'generated/monsters/hillOrc.glb,generated/monsters/hill-orc.glb'
-    && gen.generatedMonsterPaths('goblin').join() === 'generated/monsters/goblin.glb');
+const M = 'generated/monsters/';
+check('monster files may be named in kebab case, with a body', gen.generatedMonsterPaths('hillOrc', 'female').join() === [
+    'hillOrc-female', 'hill-orc-female', 'hillOrc-male', 'hill-orc-male', 'hillOrc', 'hill-orc'].map((n) => `${M}${n}.glb`).join()
+    && gen.generatedMonsterPaths('goblin').join() === ['goblin-male', 'goblin-female', 'goblin'].map((n) => `${M}${n}.glb`).join());
+check('hero files: the body, then the old one-body file for the class\'s usual body',
+    gen.generatedHeroPaths('mage', 'female', 'female').join() === 'generated/heroes/mage-female.glb,generated/heroes/mage.glb'
+    && gen.generatedHeroPaths('mage', 'male', 'female').join() === 'generated/heroes/mage-male.glb');
+{
+    const { monsterBody } = await import('../src/monsters.js');
+    const bodies = new Set(Array.from({ length: 20 }, (_, n) => monsterBody(n)));
+    check('monsters come in both bodies, fixed by id', bodies.size === 2 && monsterBody(7) === monsterBody(7) && monsterBody('a7') === monsterBody('a7'));
+}
 {
     const rest = gen.bitePose(0);
     const reared = gen.bitePose(0.99);
@@ -134,9 +144,11 @@ void body;
     const clip = new THREE.AnimationClip('Grip', 0.04, [
         new THREE.QuaternionKeyframeTrack('RightHandThumb1.quaternion', [0], [0, 0, 0, 1]),
         new THREE.QuaternionKeyframeTrack('RightHandIndex1.quaternion', [0], [0, 0, 0, 1]),
+        new THREE.QuaternionKeyframeTrack('RightHandMiddle2.quaternion', [0], [0, 0, 0, 1]),
+        new THREE.QuaternionKeyframeTrack('LeftHandRing3.quaternion', [0], [0, 0, 0, 1]),
         new THREE.QuaternionKeyframeTrack('RightArm.quaternion', [0], [0, 0, 0, 1]),
     ]);
-    check('Grip keeps only the thumb and finger tracks', gen.fingersOnly(clip, true).tracks.map((t) => t.name).join() === 'RightHandThumb1.quaternion,RightHandIndex1.quaternion');
+    check('Grip keeps only the thumb and finger tracks', gen.fingersOnly(clip, true).tracks.map((t) => t.name).join() === 'RightHandThumb1.quaternion,RightHandIndex1.quaternion,RightHandMiddle2.quaternion,LeftHandRing3.quaternion');
     check('the loops leave the fingers to Grip', gen.fingersOnly(clip, false).tracks.map((t) => t.name).join() === 'RightArm.quaternion');
 
     const held = gen.createGeneratedRig('generated/monsters/goblin.glb');

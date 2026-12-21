@@ -1,0 +1,24 @@
+# Game-side notes for 2026-12-21-winged.yaml. blender-harness never reads this file.
+# Copy each job's out/character.glb to `target`. The game picks the file up on its next start and
+# falls back to its current model while a file is missing.
+# The game sees the Fly clip: it flies at head height using Idle and Fly, bites, and falls belly-down
+# on death. The vampire bat replaces today's vampire-bat.glb (the guide's sample giant bat).
+- name: Bat
+  id: bat
+  target: public/assets/models/generated/monsters/bat.glb
+  role: erratic, packs, floors 1-5 (new)
+
+- name: Giant Bat
+  id: giantBat
+  target: public/assets/models/generated/monsters/giant-bat.glb
+  role: erratic, floors 2+ (new)
+
+- name: Vampire Bat
+  id: vampireBat
+  target: public/assets/models/generated/monsters/vampire-bat.glb
+  role: poison bite, floors 5+
+
+- name: Raven
+  id: raven
+  target: public/assets/models/generated/monsters/raven.glb
+  role: swoops at your eyes, floors 4+ (new)

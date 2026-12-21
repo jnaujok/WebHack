@@ -1,57 +1,61 @@
 # Character requests for blender-harness
 
 Request files for Jeffrey's text-to-3D character harness (`bh batch`), written to its user guide
-(`docs/CHARACTER-REQUESTS.md` in the harness repo; checked against M6, 2026-12-20). Each `*.yaml` is a batch the harness reads; each `*.game.yaml` beside it
-holds the game-side notes (where the result goes, props, what to check) and is never read by the harness.
-None of them set `gpu`: Jeffrey picks the GPU backend per run. Since M5 the same items can also go to
-the harness's HTTP API (`POST /v1/batches`, on Jeffrey's local network), but a run still waits for
-his confirmation, so these stay files he runs.
+(`docs/CHARACTER-REQUESTS.md` in the harness repo; checked against the 2026-12-21 guide). Each
+`*.yaml` is a batch the harness reads; each `*.game.yaml` beside it holds the game-side notes (where
+the result goes, props, what to check) and is never read by the harness. None of them set `gpu`:
+Jeffrey picks the GPU backend per run.
+
+This is the complete set, written 2026-12-21. It replaces the 2026-12-20 heroes, monsters and lich
+requests and the rogue request (still in git history).
 
 All requests use `style: stylised` and real heights (`height_mm`), so the models match each other and
-stand at the right size with no scaling. Hands are always empty: weapons, shields and the torch are
-attached in the game, as now.
+stand at the right size with no scaling. Hands are always empty and asked open with the thumb and
+fingers apart, as the guide's concept pictures now want: weapons, shields and the torch are attached
+in the game at the grip points.
 
-| Batch | Characters | Budget | Machine time |
-|---|---|---|---|
-| `2026-12-20-heroes.yaml` | Warrior, Mage, Cleric | 20000 | about 20 minutes (done 2026-12-20) |
-| `2026-12-20-monsters-shallow.yaml` | goblin, kobold, skeleton, imp, hill orc, ghoul | 8000 | 30 to 90 minutes |
-| `2026-12-20-monsters-deep.yaml` | leprechaun, owlbear, ogre, human mummy, gargoyle, rock troll, vampire, lich, troll boss (20000) | 8000 | 45 minutes to 2 hours |
+| Batch | Characters | Budget |
+|---|---|---|
+| `2026-12-21-heroes.yaml` | warrior, mage, cleric, rogue: a male and a female of each (8) | 20000 |
+| `2026-12-21-humanoids-shallow.yaml` | goblin, kobold, skeleton, imp, hill orc, ghoul: male and female (12) | 8000 |
+| `2026-12-21-humanoids-deep.yaml` | leprechaun, owlbear, ogre, human mummy, gargoyle, rock troll, vampire, lich (in a robe), troll boss (20000): male and female (18) | 8000 |
+| `2026-12-21-quadrupeds.yaml` | every four-legged monster, old and new (22) | 8000 |
+| `2026-12-21-winged.yaml` | bat, giant bat, vampire bat, raven (4) | 8000 |
 
-| `2026-12-20-lich-robe.yaml` | the lich again, in a long robe (M6 robes no longer tear in the walk) | 8000 | 5 to 15 minutes |
-
-Times are the guide's 5 to 15 minutes per character once a GPU window opens, plus the wait for one.
+64 characters in all; at the guide's 5 to 15 minutes each, about 5 to 16 hours of machine time.
 
 ## Using a result
 
 Copy the job's `out/character.glb` to the `target` in the `.game.yaml`, under
-`public/assets/models/generated/` (`heroes/<class>.glb` or `monsters/<monster key>.glb`), and restart
-the game. It uses a generated model wherever its file is there and falls back to the current model
-wherever it isn't, so the files can arrive one at a time. Check `ok`, `failed` and the pose previews
-first (guide section 4.2): H6 or H7 alone is usually fine for a monster, H2 to H5 means ask again
-with another `seed`.
+`public/assets/models/generated/`, and restart the game:
+
+- Heroes: `heroes/<class>-male.glb` and `heroes/<class>-female.glb`. The player picks the body when
+  making a hero. Until the new files exist, the older `warrior.glb`, `mage.glb` and `cleric.glb` stand
+  in for the body each class had before (male warrior and cleric, female mage), and the other bodies
+  use the kit look.
+- Humanoid monsters: `monsters/<key in kebab case>-male.glb` and `-female.glb`. Each monster is drawn
+  as one or the other, fixed by its id so everyone in a shared dungeon sees the same; if only one of
+  the pair exists it is used for both, and the older one-body file (`hill-orc.glb`) after that.
+- Creatures: `monsters/<key in kebab case>.glb`.
+
+Check `ok`, `failed` and the pose previews first (guide section 4.2): H6 or H7 alone is usually fine
+for a monster, H2 to H5 means ask again with another `seed`.
 
 ## Which characters fit now
 
-The harness makes humanoids and, since milestone M7, four-legged (`body: quadruped`) and winged
-(`body: winged`) creatures. Since M7 humanoids also have a thumb and a fingers bone on each hand,
-grip points (`RightHandGrip`, `LeftHandGrip`) and a Grip pose: the game holds weapons and the torch
-at the grip points and closes the hands when a model has them (`holdInHand` in
-`src/generated-characters.js`), so re-running the heroes and humanoid monsters gives them real fists.
-
-**Humanoid (18):** the three heroes; goblin, kobold, skeleton, imp, hill orc, ghoul,
-leprechaun, owlbear, ogre, human mummy, gargoyle, rock troll, vampire, lich and the troll boss.
+Humanoids have 46 bones: three-joint thumb, index, middle and ring fingers on each hand (the ring
+finger carries the little finger too), grip points (`RightHandGrip`, `LeftHandGrip`) and a Grip pose:
+the game holds weapons and the torch at the grip points and closes every finger joint round them
+(`holdInHand` in `src/generated-characters.js`). Four-legged (`body: quadruped`, 25 bones with a tail)
+and winged (`body: winged`, 43 bones) creatures came with milestone M7.
 
 - Asked without the parts the rig can't move yet: the kobold's tail, the imp's wings and tail, and the
-  vampire's and lich's capes and robes. Since M6 robes hold up in the walk, so the lich has a second
-  request in a long robe (`2026-12-20-lich-robe.yaml`). Re-run the imp with `body: winged` if its wings are wanted.
+  vampire's cape. The imp keeps its arms, since it fights with a mace.
 - The owlbear, ogre, rock troll and troll boss are squat or very wide, which the guide says rig less
   well: check `pose_walk_12.png` before using them.
-
-**Creatures (M7):**
-
-- In the game (2026-12-20 casts): sewer rat (the harness's giant rat) and vampire bat (its giant bat).
-- Four-legged, requested in `2026-12-21-quadrupeds.yaml`: jackal, wolf, warg, winter wolf, hell hound
-  pup, hell hound, leocrotta.
+- New in the game with this set (stand-in models until theirs arrive): bat, giant bat, raven, fox,
+  coyote, dingo, large dog, jaguar, lynx, panther, tiger, rothe, pony, horse, warhorse, gray unicorn
+  and titanothere, all from NetHack's monster list.
 - Still refused by the harness (six or eight legs): giant ant, soldier ant, giant beetle, giant
   spider, scorpion. They keep the game's own models.
 
@@ -60,4 +64,4 @@ mold and gas spore have no limbs, so the game's own squash-and-wobble models fit
 skeleton would. The large mimic is a treasure chest from the Fantasy Props kit.
 
 Not requested yet: the five market traders and other NPCs. They are humanoid, so they can go in a
-later batch with the 2000 or 8000 budget.
+later batch.

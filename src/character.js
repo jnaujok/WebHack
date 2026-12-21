@@ -151,19 +151,36 @@ export function distributePoints(base, points, priority = WARRIOR_PRIORITY, targ
     return scores;
 }
 
-const NAMES = ['Rarg', 'Thorian', 'Pevrath', 'Garvan', 'Brannoc', 'Aldric', 'Kael', 'Torvin', 'Halvard', 'Dunstan', 'Evrik', 'Corwen'];
+const NAMES = {
+    male: ['Rarg', 'Thorian', 'Pevrath', 'Garvan', 'Brannoc', 'Aldric', 'Kael', 'Torvin', 'Halvard', 'Dunstan', 'Evrik', 'Corwen'],
+    female: ['Brenna', 'Isolde', 'Maren', 'Sigrid', 'Ysolt', 'Edda', 'Rowena', 'Kestrel', 'Alwen', 'Hild', 'Morwen', 'Tamsin'],
+};
+
+/** A hero is drawn in a male or a female body (only the model and the name differ). */
+export const HERO_BODIES = ['male', 'female'];
+// Each class's body before heroes came in both (its old one-body model fits that body).
+const USUAL_BODY = { warrior: 'male', mage: 'female', cleric: 'male', rogue: 'female' };
+export const defaultBody = (calling) => USUAL_BODY[calling] ?? 'male';
+
+/** Gives a character a body and a new name to go with it. */
+export function setBody(hero, body, random = Math.random) {
+    hero.body = HERO_BODIES.includes(body) ? body : 'male';
+    hero.name = NAMES[hero.body][Math.floor(random() * NAMES[hero.body].length)];
+    return hero;
+}
 
 /**
  * Rolls a new human warrior: 1d6 + 6 for every score and the Additional Points (left for the
  * player to spend, see raiseScore / lowerScore), health of 1d12 + 6 (+ stamina bonus, fixed for
  * life once the adventure starts), and starting money by social class.
  */
-export function rollCharacter(random = Math.random, calling = 'warrior') {
+export function rollCharacter(random = Math.random, calling = 'warrior', body = defaultBody(calling)) {
+    const named = setBody({}, body, random); // the name is rolled first, as it always was
     const base = Object.fromEntries(ABILITIES.map((a) => [a.key, d(6, random) + 6]));
     const additionalPoints = rollAdditionalPoints(random);
     const klass = socialClass(additionalPoints);
     const hero = {
-        name: NAMES[Math.floor(random() * NAMES.length)],
+        ...named,
         base,
         scores: { ...base },
         additionalPoints,

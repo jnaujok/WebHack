@@ -5,7 +5,7 @@ import { MONSTER_MODEL_PATHS } from './monsters.js';
 import { preloadModels } from './models.js';
 import { generatedModelPaths } from './generated-characters.js';
 import { POTION_MODEL_PATHS } from './potions.js';
-import { setCalling, raiseScore, lowerScore, applyClassBuild, clearPoints } from './character.js';
+import { setCalling, setBody, raiseScore, lowerScore, applyClassBuild, clearPoints } from './character.js';
 import { ITEM_MODEL_PATHS } from './items.js';
 import { PROP_MODEL_PATHS } from './props.js';
 import { offerIndex } from './shop.js';
@@ -210,6 +210,11 @@ class FloorMap {
             if (action === 'build') changed = !!applyClassBuild(this.hero);
             if (action === 'calling' && key !== this.hero.calling) {
                 setCalling(this.hero, key);
+                this.setHeroModel();
+                changed = true;
+            }
+            if (action === 'body' && key !== this.hero.body) {
+                setBody(this.hero, key); // and a name to match
                 this.setHeroModel();
                 changed = true;
             }

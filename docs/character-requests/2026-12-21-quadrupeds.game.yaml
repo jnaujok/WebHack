@@ -1,40 +1,114 @@
 # Game-side notes for 2026-12-21-quadrupeds.yaml. blender-harness never reads this file.
-# Copy each job's out/character.glb to `target` (the key, or the key in kebab case). The game sees
-# the Tail bone and uses the creature moves: Idle, Walk and Run from the harness; a bite and lunge,
-# a flinch and a roll onto the side on death made game-side. No weapon. Falls back to the game's
-# own four-legged model while the file is missing.
+# Copy each job's out/character.glb to `target`. The game picks the file up on its next start and
+# falls back to its current model while a file is missing.
+# The game sees the Tail bone and uses the creature moves: Idle, Walk and Run from the harness; a bite
+# and lunge, a flinch and a roll onto the side on death made game-side. No weapon.
+- name: Sewer Rat
+  id: sewerRat
+  target: public/assets/models/generated/monsters/sewer-rat.glb
+  role: weak, packs, floors 1+
+
 - name: Jackal
   id: jackal
   target: public/assets/models/generated/monsters/jackal.glb
-  role: weak, fast, comes in packs; floors 1+
-  replaces: procedural quadruped, 45 cm at the shoulder
+  role: weak, fast, packs, floors 1+
+
+- name: Fox
+  id: fox
+  target: public/assets/models/generated/monsters/fox.glb
+  role: weak and quick, floors 1-5 (new)
+
+- name: Coyote
+  id: coyote
+  target: public/assets/models/generated/monsters/coyote.glb
+  role: packs, floors 1-11 (new)
+
+- name: Dingo
+  id: dingo
+  target: public/assets/models/generated/monsters/dingo.glb
+  role: packs, floors 4+ (new)
 
 - name: Wolf
   id: wolf
   target: public/assets/models/generated/monsters/wolf.glb
-  role: melee, packs; replaces a procedural quadruped, 80 cm at the shoulder
+  role: packs, floors 5+
 
-- name: Warg
-  id: warg
-  target: public/assets/models/generated/monsters/warg.glb
-  role: deep floors; replaces a procedural quadruped, 1.1 m at the shoulder
+- name: Large Dog
+  id: largeDog
+  target: public/assets/models/generated/monsters/large-dog.glb
+  role: floors 6+ (new)
+
+- name: Jaguar
+  id: jaguar
+  target: public/assets/models/generated/monsters/jaguar.glb
+  role: floors 4+ (new)
+
+- name: Lynx
+  id: lynx
+  target: public/assets/models/generated/monsters/lynx.glb
+  role: floors 5+ (new)
+
+- name: Panther
+  id: panther
+  target: public/assets/models/generated/monsters/panther.glb
+  role: floors 5+ (new)
+
+- name: Tiger
+  id: tiger
+  target: public/assets/models/generated/monsters/tiger.glb
+  role: floors 6+ (new)
+
+- name: Rothe
+  id: rothe
+  target: public/assets/models/generated/monsters/rothe.glb
+  role: herds, floors 2+ (new)
+
+- name: Pony
+  id: pony
+  target: public/assets/models/generated/monsters/pony.glb
+  role: floors 3+ (new)
+
+- name: Horse
+  id: horse
+  target: public/assets/models/generated/monsters/horse.glb
+  role: floors 5+ (new)
+
+- name: Warhorse
+  id: warhorse
+  target: public/assets/models/generated/monsters/warhorse.glb
+  role: floors 7+ (new)
+
+- name: Gray Unicorn
+  id: grayUnicorn
+  target: public/assets/models/generated/monsters/gray-unicorn.glb
+  role: very fast, floors 4+ (new)
 
 - name: Winter Wolf
   id: winterWolf
   target: public/assets/models/generated/monsters/winter-wolf.glb
-  role: deep floors; replaces a procedural quadruped, 95 cm at the shoulder
+  role: cold breath, floors 7+
 
 - name: Hell Hound Pup
   id: hellHoundPup
   target: public/assets/models/generated/monsters/hell-hound-pup.glb
-  role: replaces a procedural quadruped, 70 cm at the shoulder
-
-- name: Hell Hound
-  id: hellHound
-  target: public/assets/models/generated/monsters/hell-hound.glb
-  role: deep floors; replaces a procedural quadruped, 1.05 m at the shoulder
+  role: fire breath, floors 7+
 
 - name: Leocrotta
   id: leocrotta
   target: public/assets/models/generated/monsters/leocrotta.glb
-  role: deep floors; replaces a procedural quadruped, 1.1 m at the shoulder
+  role: floors 6+
+
+- name: Warg
+  id: warg
+  target: public/assets/models/generated/monsters/warg.glb
+  role: packs, floors 7+
+
+- name: Hell Hound
+  id: hellHound
+  target: public/assets/models/generated/monsters/hell-hound.glb
+  role: fire breath, floors 12+
+
+- name: Titanothere
+  id: titanothere
+  target: public/assets/models/generated/monsters/titanothere.glb
+  role: crushing blows, floors 12+ (new)

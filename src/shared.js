@@ -57,6 +57,10 @@ export const DEATH_SOUNDS = {
     humanMummy: 'skeletonDie', gargoyle: 'hitBone', gelatinousCube: 'slimeDie', leocrotta: 'beastDie',
     ochreJelly: 'slimeDie', warg: 'beastDie', winterWolf: 'beastDie', hellHoundPup: 'beastDie', largeMimic: 'trollDie',
     rockTroll: 'trollDie', vampire: 'impDie', lich: 'skeletonDie', hellHound: 'beastDie',
+    bat: 'ratDie', giantBat: 'ratDie', raven: 'ratDie', fox: 'beastDie', coyote: 'beastDie', dingo: 'beastDie',
+    largeDog: 'beastDie', jaguar: 'beastDie', lynx: 'beastDie', panther: 'beastDie', tiger: 'beastDie',
+    rothe: 'beastDie', pony: 'beastDie', horse: 'beastDie', warhorse: 'beastDie', grayUnicorn: 'beastDie',
+    titanothere: 'trollDie',
 };
 export const HIT_SOUNDS = {
     skeleton: 'hitBone', slime: 'hitSlime', acidBlob: 'hitSlime', floatingEye: 'hitSlime', yellowMold: 'hitSlime',

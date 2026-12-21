@@ -40,4 +40,13 @@ if (!learnMagic) fail('warrior cannot learn magecraft');
 if (!learnFire || learnFire.available || !/Magecraft/.test(learnFire.reason ?? '')) fail(`fire should need magecraft: ${learnFire?.reason}`);
 // Builds never overspend
 for (let k = 0; k < 500; k++) for (const c of ['warrior','mage','cleric','rogue']) { const h = C.rollCharacter(Math.random, c); C.applyClassBuild(h); if (C.pointsLeft(h) < 0) fail('overspent'); }
+// Male and female heroes: each class has its usual body (its old one-body model), and either can be picked.
+{
+  if (C.rollCharacter(Math.random, 'mage').body !== 'female' || C.rollCharacter(Math.random, 'warrior').body !== 'male') fail('usual bodies');
+  const h = C.rollCharacter(Math.random, 'warrior', 'female');
+  if (h.body !== 'female' || !h.name) fail('a female warrior');
+  C.setBody(h, 'male', () => 0);
+  if (h.body !== 'male' || h.name !== 'Rarg') fail('setBody names to match');
+  if (C.setBody({}, 'robot').body !== 'male') fail('unknown body');
+}
 console.log(process.exitCode ? 'some failed' : 'all class checks passed');

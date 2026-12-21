@@ -1,0 +1,263 @@
+# WebHack humanoid monsters of floors 5 and below, and the troll boss (src/combat.js MONSTER_TYPES), each a male and a female.
+# Run with: bh batch 2026-12-21-humanoids-deep.yaml   Game-side notes: 2026-12-21-humanoids-deep.game.yaml
+# Written for the harness guide of 2026-12-21 (46-bone humanoids with three-joint fingers, grip points
+# and a Grip clip; 25-bone quadrupeds; 43-bone winged creatures). Hands are asked open with the
+# fingers apart, as the concept pictures now want. No gpu key: the harness picks it.
+- name: Leprechaun Male
+  text: >-
+    A small leprechaun about three feet tall: a wiry little old man with a
+    ruddy face, a bushy ginger beard and sideburns, a big round nose and
+    bright green eyes. A short green wool jacket over a cream shirt, a
+    brown leather belt with a large brass buckle, green knee breeches,
+    white stockings, black buckled shoes and a small green brimmed hat.
+    Both hands open and empty, palms facing the thighs, the thumb and
+    every finger held slightly apart so each one is separate.
+  style: stylised
+  height_mm: 900
+  budget: 8000
+
+- name: Leprechaun Female
+  text: >-
+    A small leprechaun about three feet tall: a wiry little old woman with
+    a ruddy freckled face, curly ginger hair in two short braids, a big
+    round nose and bright green eyes. A short green wool jacket over a
+    cream blouse, a brown leather belt with a large brass buckle, a green
+    knee-length skirt, white stockings, black buckled shoes and a small
+    green brimmed hat. Both hands open and empty, palms facing the thighs,
+    the thumb and every finger held slightly apart so each one is
+    separate.
+  style: stylised
+  height_mm: 860
+  budget: 8000
+
+- name: Owlbear Male
+  text: >-
+    A huge male owlbear standing upright on two thick legs: the massive
+    body of a brown bear with shaggy dark brown fur and the head of a
+    great horned owl with tan and brown feathers, tall ear tufts, a hooked
+    yellow beak and big round orange eyes ringed with pale feathers.
+    Feathers on the chest and shoulders blending into the fur, thick arms
+    with big clawed paws, short thick legs with clawed feet. Two arms, two
+    legs, no wings, no tail. Both big clawed paws open and empty, palms
+    facing the thighs, the thumb and every clawed finger held slightly
+    apart so each one is separate.
+  style: stylised
+  height_mm: 2500
+  budget: 8000
+
+- name: Owlbear Female
+  text: >-
+    A big female owlbear standing upright on two thick legs, a little
+    smaller and leaner than the male: the body of a brown bear with shaggy
+    reddish-brown fur and the head of a barred owl with mottled grey and
+    brown feathers, a hooked yellow beak and big round orange eyes ringed
+    with pale feathers. Feathers on the chest and shoulders blending into
+    the fur, thick arms with big clawed paws, short thick legs with clawed
+    feet. Two arms, two legs, no wings, no tail. Both big clawed paws open
+    and empty, palms facing the thighs, the thumb and every clawed finger
+    held slightly apart so each one is separate.
+  style: stylised
+  height_mm: 2350
+  budget: 8000
+
+- name: Ogre Male
+  text: >-
+    A huge male ogre of massive, heavy build with a big belly, very broad
+    shoulders and thick arms, tan-brown warty skin, a small head with a
+    heavy brow, a wide underbite with two short tusks, small dark eyes and
+    a shaggy black topknot. A crude brown hide loincloth to the knee held
+    by a rope belt, bare arms and legs, broad bare feet. Two arms, two
+    legs, standing upright. Both hands open and empty, palms facing the
+    thighs, the thumb and every finger held slightly apart so each one is
+    separate.
+  style: stylised
+  height_mm: 2300
+  budget: 8000
+
+- name: Ogre Female
+  text: >-
+    A huge female ogre of massive, heavy build with broad shoulders and
+    thick arms, tan-brown warty skin, a small head with a heavy brow, a
+    wide underbite with two short tusks, small dark eyes and two thick
+    black braids. A crude brown hide wrap round the chest and a hide skirt
+    to the knee held by a rope belt, bare arms and legs, broad bare feet.
+    Two arms, two legs, standing upright. Both hands open and empty, palms
+    facing the thighs, the thumb and every finger held slightly apart so
+    each one is separate.
+  style: stylised
+  height_mm: 2200
+  budget: 8000
+
+- name: Human Mummy Male
+  text: >-
+    The mummy of a tall man, of gaunt build, wrapped head to foot in
+    yellowed, dirty linen bandages, a few short torn strips hanging from
+    the forearms, dark gaps in the wrappings showing dried brown skin, a
+    tarnished gold collar at the neck, faint pale-green glowing eyes in a
+    shadowed face. Bandaged arms and legs clearly separate, no loose cloth
+    below the knees. Both bandaged hands open and empty, palms facing the
+    thighs, the thumb and every finger wrapped separately and held
+    slightly apart.
+  style: stylised
+  height_mm: 1800
+  budget: 8000
+
+- name: Human Mummy Female
+  text: >-
+    The mummy of a slender woman, wrapped head to foot in yellowed, dirty
+    linen bandages, a few short torn strips hanging from the forearms,
+    dark gaps in the wrappings showing dried brown skin, a faded
+    blue-and-gold beaded collar at the neck, faint pale-green glowing eyes
+    in a shadowed face. Bandaged arms and legs clearly separate, no loose
+    cloth below the knees. Both bandaged hands open and empty, palms
+    facing the thighs, the thumb and every finger wrapped separately and
+    held slightly apart.
+  style: stylised
+  height_mm: 1700
+  budget: 8000
+
+- name: Gargoyle Male
+  text: >-
+    A male gargoyle carved from rough dark grey stone, a hunched muscular
+    build, a grotesque horned head with a snarling fanged mouth and a
+    jutting stone beard, deep-set glowing orange eyes, pointed ears and a
+    heavy brow, chipped and cracked stone skin with small patches of pale
+    lichen. Thick arms, legs ending in clawed stone feet. No wings, no
+    tail. Standing upright on two legs. Both clawed stone hands open and
+    empty, palms facing the thighs, the thumb and every clawed finger held
+    slightly apart so each one is separate.
+  style: stylised
+  height_mm: 1700
+  budget: 8000
+
+- name: Gargoyle Female
+  text: >-
+    A female gargoyle carved from rough pale grey stone, a lean, hunched
+    build, a grotesque head with long swept-back horns, a snarling fanged
+    mouth, deep-set glowing orange eyes, pointed ears, carved stone locks
+    of hair to the shoulders, chipped and cracked stone skin with small
+    patches of pale lichen. Lean arms, legs ending in clawed stone feet.
+    No wings, no tail. Standing upright on two legs. Both clawed stone
+    hands open and empty, palms facing the thighs, the thumb and every
+    clawed finger held slightly apart so each one is separate.
+  style: stylised
+  height_mm: 1650
+  budget: 8000
+
+- name: Rock Troll Male
+  text: >-
+    A huge male rock troll of tall, heavy build with long arms reaching to
+    the knees, grey-brown skin like weathered granite with rocky ridges on
+    the shoulders, a long drooping nose, small deep-set orange eyes, a
+    heavy jaw with two upward tusks and a few coarse black hairs on the
+    scalp. A ragged hide loincloth with a rope belt, bare arms and legs,
+    big flat bare feet. Two arms, two legs, standing upright. Both hands
+    open and empty, palms facing the thighs, the thumb and every finger
+    held slightly apart so each one is separate.
+  style: stylised
+  height_mm: 2400
+  budget: 8000
+
+- name: Rock Troll Female
+  text: >-
+    A huge female rock troll of tall, heavy build with long arms reaching
+    to the knees, grey-brown skin like weathered granite with rocky ridges
+    on the shoulders, a long drooping nose, small deep-set orange eyes, a
+    heavy jaw with two upward tusks and a mane of coarse black hair. A
+    ragged hide wrap round the chest and a hide skirt to the knee with a
+    rope belt, bare arms and legs, big flat bare feet. Two arms, two legs,
+    standing upright. Both hands open and empty, palms facing the thighs,
+    the thumb and every finger held slightly apart so each one is
+    separate.
+  style: stylised
+  height_mm: 2300
+  budget: 8000
+
+- name: Vampire Male
+  text: >-
+    A pale human vampire nobleman of slim, tall build, grey-white skin,
+    sharp cheekbones, slicked-back black hair, red eyes and two small
+    fangs. A fitted high-collared black doublet with dark red trim and
+    silver buttons, a dark red waistcoat, close-fitting black trousers and
+    tall black boots. No cape, no cloak, no gloves. Both hands open and
+    empty, palms facing the thighs, the thumb and every finger held
+    slightly apart so each one is separate.
+  style: stylised
+  height_mm: 1800
+  budget: 8000
+
+- name: Vampire Female
+  text: >-
+    A pale human vampire noblewoman of slim, tall build, grey-white skin,
+    sharp cheekbones, long straight black hair to the shoulder blades, red
+    eyes and two small fangs. A fitted high-collared black bodice with
+    dark red trim and silver buttons, a black and dark red riding coat to
+    mid-thigh, close-fitting black trousers and tall black boots. No cape,
+    no cloak, no gloves. Both hands open and empty, palms facing the
+    thighs, the thumb and every finger held slightly apart so each one is
+    separate.
+  style: stylised
+  height_mm: 1720
+  budget: 8000
+
+- name: Lich Male
+  text: >-
+    A lich: a gaunt undead sorcerer, once a man, with tight dried grey
+    skin over a skeletal body, a bare skull face with glowing icy-blue
+    eyes and a tarnished gold crown. A tattered deep purple robe with
+    frayed edges, fitted at the chest and waist with a rope belt, falling
+    to just above the ankles and split at the front from the knees down so
+    the legs show when it walks, a stiff high collar, wide torn sleeves
+    ending at the elbows, bony bare forearms, bare bony feet. No cape, no
+    hood. Both bony hands open and empty, palms facing the thighs, the
+    thumb and every finger held slightly apart so each one is separate.
+  style: stylised
+  height_mm: 1800
+  budget: 8000
+
+- name: Lich Female
+  text: >-
+    A lich: a gaunt undead sorceress, once a woman, with tight dried grey
+    skin over a skeletal body, a bare skull face with glowing icy-blue
+    eyes, long brittle white hair and a tarnished silver circlet. A
+    tattered deep purple robe with frayed edges, fitted at the chest and
+    waist with a rope belt, falling to just above the ankles and split at
+    the front from the knees down so the legs show when it walks, a stiff
+    high collar, wide torn sleeves ending at the elbows, bony bare
+    forearms, bare bony feet. No cape, no hood. Both bony hands open and
+    empty, palms facing the thighs, the thumb and every finger held
+    slightly apart so each one is separate.
+  style: stylised
+  height_mm: 1720
+  budget: 8000
+
+- name: Troll Warlord Male
+  text: >-
+    A towering male troll warlord of massive build with dark mossy-green
+    warty skin, very broad shoulders and long thick arms, a heavy jaw with
+    two large lower tusks, a long crooked nose, small glowing orange eyes
+    and a shaggy mane of black hair. A battered iron collar at the neck, a
+    thick studded leather belt with a bronze buckle, a short ragged brown
+    fur kilt to the knee, iron-banded leather bracers, bare legs, huge
+    bare clawed feet. Both clawed hands open and empty, palms facing the
+    thighs, the thumb and every clawed finger held slightly apart so each
+    one is separate.
+  style: stylised
+  height_mm: 2500
+  budget: 20000
+
+- name: Troll Warlord Female
+  text: >-
+    A towering female troll warlord of massive build with dark mossy-green
+    warty skin, very broad shoulders and long thick arms, a heavy jaw with
+    two large lower tusks, a long crooked nose, small glowing orange eyes
+    and long black hair in thick ropes, bone rings in the ears. A battered
+    iron collar at the neck, a fur wrap round the chest, a thick studded
+    leather belt with a bronze buckle, a short ragged brown fur kilt to
+    the knee, iron-banded leather bracers, bare legs, huge bare clawed
+    feet. Both clawed hands open and empty, palms facing the thighs, the
+    thumb and every clawed finger held slightly apart so each one is
+    separate.
+  style: stylised
+  height_mm: 2400
+  budget: 20000

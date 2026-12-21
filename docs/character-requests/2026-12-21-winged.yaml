@@ -1,0 +1,49 @@
+# Every winged WebHack monster (src/combat.js MONSTER_TYPES), for the winged template. height_mm is
+# the ground to the top with the wings spread (guide 1.2).
+# Run with: bh batch 2026-12-21-winged.yaml   Game-side notes: 2026-12-21-winged.game.yaml
+# Written for the harness guide of 2026-12-21 (46-bone humanoids with three-joint fingers, grip points
+# and a Grip clip; 25-bone quadrupeds; 43-bone winged creatures). Hands are asked open with the
+# fingers apart, as the concept pictures now want. No gpu key: the harness picks it.
+- name: Bat
+  text: >-
+    A small brown cave bat with a wingspan like an outstretched arm: a
+    small furry brown body, a pug-like snout with tiny fangs, large
+    pointed ears, thin leathery dark brown wings with thin finger bones,
+    small clawed feet.
+  body: winged
+  style: stylised
+  height_mm: 250
+  budget: 8000
+
+- name: Giant Bat
+  text: >-
+    A giant cave bat with a wingspan as wide as a man is tall: a small
+    furry dark brown body, pug-like snout with small fangs, large pointed
+    ears, wide leathery dark grey wings with thin finger bones, small
+    clawed feet.
+  body: winged
+  style: stylised
+  height_mm: 600
+  budget: 8000
+
+- name: Vampire Bat
+  text: >-
+    A vampire bat with a wingspan wider than a man's arms: a small furry
+    black-brown body, a flat leaf-shaped nose, sharp white fangs, large
+    pointed ears, glowing red eyes, wide leathery black wings with dark
+    red veins and thin finger bones, small clawed feet.
+  body: winged
+  style: stylised
+  height_mm: 500
+  budget: 8000
+
+- name: Raven
+  text: >-
+    A large black raven with its wings spread wide: glossy blue-black
+    feathers, long fingered black wing feathers, a heavy curved black
+    beak, shaggy throat feathers, bright yellow eyes, black scaly legs and
+    a wedge-shaped tail.
+  body: winged
+  style: stylised
+  height_mm: 500
+  budget: 8000

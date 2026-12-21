@@ -1,0 +1,68 @@
+# Game-side notes for 2026-12-21-heroes.yaml. blender-harness never reads this file.
+# Copy each job's out/character.glb to `target`. The game picks the file up on its next start and
+# falls back to its current model while a file is missing.
+# Replaces the 2026-12-20 heroes and the rogue request; the old warrior.glb, mage.glb and cleric.glb
+# stay in use for any body whose new file is missing.
+- name: WebHack Warrior Male
+  id: hero_warrior_male
+  target: public/assets/models/generated/heroes/warrior-male.glb
+  role: player character, Warrior class (long sword and Dodge); chosen when the player picks a male warrior
+  needs_clips: [Idle, Walk, Run, Grip]   # Attack, Cast, Hit and Death are made game-side
+  weapon: bronze long sword at RightHandGrip
+  props: wooden shield on the back (Spine2), lit torch at LeftHandGrip
+
+- name: WebHack Warrior Female
+  id: hero_warrior_female
+  target: public/assets/models/generated/heroes/warrior-female.glb
+  role: player character, Warrior class (long sword and Dodge); chosen when the player picks a female warrior
+  needs_clips: [Idle, Walk, Run, Grip]   # Attack, Cast, Hit and Death are made game-side
+  weapon: bronze long sword at RightHandGrip
+  props: wooden shield on the back (Spine2), lit torch at LeftHandGrip
+
+- name: WebHack Mage Female
+  id: hero_mage_female
+  target: public/assets/models/generated/heroes/mage-female.glb
+  role: player character, Mage class (Magecraft, Fire, staff); chosen when the player picks a female mage
+  needs_clips: [Idle, Walk, Run, Grip]   # Attack, Cast, Hit and Death are made game-side
+  weapon: 1.83 m staff at RightHandGrip, held near its middle
+  props: lit torch at LeftHandGrip
+
+- name: WebHack Mage Male
+  id: hero_mage_male
+  target: public/assets/models/generated/heroes/mage-male.glb
+  role: player character, Mage class (Magecraft, Fire, staff); chosen when the player picks a male mage
+  needs_clips: [Idle, Walk, Run, Grip]   # Attack, Cast, Hit and Death are made game-side
+  weapon: 1.83 m staff at RightHandGrip, held near its middle
+  props: lit torch at LeftHandGrip
+
+- name: WebHack Cleric Male
+  id: hero_cleric_male
+  target: public/assets/models/generated/heroes/cleric-male.glb
+  role: player character, Cleric class (Prayer, Healing, war hammer); chosen when the player picks a male cleric
+  needs_clips: [Idle, Walk, Run, Grip]   # Attack, Cast, Hit and Death are made game-side
+  weapon: war hammer at RightHandGrip
+  props: wooden shield on the back (Spine2), lit torch at LeftHandGrip
+
+- name: WebHack Cleric Female
+  id: hero_cleric_female
+  target: public/assets/models/generated/heroes/cleric-female.glb
+  role: player character, Cleric class (Prayer, Healing, war hammer); chosen when the player picks a female cleric
+  needs_clips: [Idle, Walk, Run, Grip]   # Attack, Cast, Hit and Death are made game-side
+  weapon: war hammer at RightHandGrip
+  props: wooden shield on the back (Spine2), lit torch at LeftHandGrip
+
+- name: WebHack Rogue Female
+  id: hero_rogue_female
+  target: public/assets/models/generated/heroes/rogue-female.glb
+  role: player character, Rogue class (short sword, Bladecraft, Caltrops, Trap Laying, Lock Picking); chosen when the player picks a female rogue
+  needs_clips: [Idle, Walk, Run, Grip]   # Attack, Cast, Hit and Death are made game-side
+  weapon: short sword at RightHandGrip
+  props: lit torch at LeftHandGrip; no shield
+
+- name: WebHack Rogue Male
+  id: hero_rogue_male
+  target: public/assets/models/generated/heroes/rogue-male.glb
+  role: player character, Rogue class (short sword, Bladecraft, Caltrops, Trap Laying, Lock Picking); chosen when the player picks a male rogue
+  needs_clips: [Idle, Walk, Run, Grip]   # Attack, Cast, Hit and Death are made game-side
+  weapon: short sword at RightHandGrip
+  props: lit torch at LeftHandGrip; no shield

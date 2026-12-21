@@ -186,6 +186,75 @@ export const MONSTER_TYPES = {
         breath: { count: 3, sides: 6, range: 5, element: 'fire', cooldown: 4 },
         money: [0, 100], potionChance: 0.2, stepSeconds: 0.18, windup: 0.25, attackCooldown: 0.9, weight: 1, level: 12,
     },
+    // ---- NetHack beasts and fliers added for the 3D generator's four-legged and winged shapes ----
+    bat: { // erratic and quick, but barely hurts
+        name: 'bat', maxHp: 3, dodge: 5, attack: 1, damage: { sides: 4, bonus: 0 }, armor: 0,
+        money: [0, 3], potionChance: 0.02, stepSeconds: 0.16, windup: 0.15, attackCooldown: 0.7, weight: 1, level: 0, pack: [1, 3],
+    },
+    fox: {
+        name: 'fox', maxHp: 3, dodge: 4, attack: 1, damage: { sides: 3, bonus: 0 }, armor: 0,
+        money: [0, 4], potionChance: 0.02, stepSeconds: 0.22, windup: 0.18, attackCooldown: 0.8, weight: 1, level: 0,
+    },
+    coyote: { // a pack hunter a little stronger than a jackal
+        name: 'coyote', maxHp: 5, dodge: 3, attack: 1, damage: { sides: 4, bonus: 0 }, armor: 0,
+        money: [0, 6], potionChance: 0.03, stepSeconds: 0.24, windup: 0.2, attackCooldown: 0.8, weight: 1, level: 1, pack: [2, 3],
+    },
+    giantBat: {
+        name: 'giant bat', maxHp: 8, dodge: 6, attack: 2, damage: { sides: 6, bonus: 0 }, armor: 0,
+        money: [0, 10], potionChance: 0.04, stepSeconds: 0.16, windup: 0.16, attackCooldown: 0.75, weight: 2, level: 2, pack: [1, 2],
+    },
+    rothe: { // a shaggy herd beast that comes in groups
+        name: 'rothe', maxHp: 10, dodge: 2, attack: 2, damage: { count: 2, sides: 3, bonus: 0 }, armor: 2,
+        money: [0, 10], potionChance: 0.05, stepSeconds: 0.3, windup: 0.3, attackCooldown: 1.0, weight: 2, level: 2, pack: [2, 3],
+    },
+    pony: { // kicks and bites
+        name: 'pony', maxHp: 12, dodge: 3, attack: 2, damage: { sides: 6, bonus: 0 }, armor: 2,
+        money: [0, 10], potionChance: 0.05, stepSeconds: 0.2, windup: 0.3, attackCooldown: 1.1, weight: 1, level: 3,
+    },
+    raven: { // swoops at your eyes
+        name: 'raven', maxHp: 11, dodge: 6, attack: 3, damage: { sides: 6, bonus: 0 }, armor: 1,
+        money: [0, 15], potionChance: 0.05, stepSeconds: 0.17, windup: 0.18, attackCooldown: 0.8, weight: 2, level: 4,
+    },
+    dingo: {
+        name: 'dingo', maxHp: 12, dodge: 4, attack: 3, damage: { sides: 6, bonus: 0 }, armor: 1,
+        money: [0, 10], potionChance: 0.05, stepSeconds: 0.22, windup: 0.24, attackCooldown: 0.9, weight: 2, level: 4, pack: [1, 3],
+    },
+    jaguar: { // a bite and two claws
+        name: 'jaguar', maxHp: 13, dodge: 5, attack: 3, damage: { count: 2, sides: 4, bonus: 0 }, armor: 2,
+        money: [0, 15], potionChance: 0.06, stepSeconds: 0.22, windup: 0.24, attackCooldown: 0.9, weight: 1, level: 4,
+    },
+    grayUnicorn: { // very fast, and its horn makes a good draught likely
+        name: 'gray unicorn', maxHp: 14, dodge: 7, attack: 4, damage: { sides: 12, bonus: 0 }, armor: 2,
+        money: [0, 0], potionChance: 0.6, stepSeconds: 0.14, windup: 0.3, attackCooldown: 1.1, weight: 1, level: 4,
+    },
+    lynx: {
+        name: 'lynx', maxHp: 15, dodge: 6, attack: 4, damage: { count: 2, sides: 3, bonus: 1 }, armor: 2,
+        money: [0, 15], potionChance: 0.06, stepSeconds: 0.22, windup: 0.22, attackCooldown: 0.9, weight: 1, level: 5,
+    },
+    panther: {
+        name: 'panther', maxHp: 17, dodge: 5, attack: 4, damage: { count: 3, sides: 4, bonus: 0 }, armor: 2,
+        money: [0, 20], potionChance: 0.07, stepSeconds: 0.22, windup: 0.24, attackCooldown: 0.9, weight: 1, level: 5,
+    },
+    horse: {
+        name: 'horse', maxHp: 18, dodge: 3, attack: 3, damage: { sides: 8, bonus: 1 }, armor: 3,
+        money: [0, 15], potionChance: 0.06, stepSeconds: 0.18, windup: 0.32, attackCooldown: 1.1, weight: 1, level: 5,
+    },
+    largeDog: { // a war-hound
+        name: 'large dog', maxHp: 20, dodge: 4, attack: 4, damage: { count: 2, sides: 4, bonus: 0 }, armor: 2,
+        money: [0, 20], potionChance: 0.06, stepSeconds: 0.2, windup: 0.24, attackCooldown: 0.9, weight: 1, level: 6, pack: [1, 2],
+    },
+    tiger: {
+        name: 'tiger', maxHp: 24, dodge: 4, attack: 5, damage: { count: 3, sides: 6, bonus: 0 }, armor: 3,
+        money: [0, 30], potionChance: 0.08, stepSeconds: 0.22, windup: 0.3, attackCooldown: 1.0, weight: 1, level: 6,
+    },
+    warhorse: {
+        name: 'warhorse', maxHp: 28, dodge: 3, attack: 5, damage: { sides: 10, bonus: 2 }, armor: 4,
+        money: [0, 30], potionChance: 0.08, stepSeconds: 0.16, windup: 0.34, attackCooldown: 1.1, weight: 1, level: 7,
+    },
+    titanothere: { // a prehistoric rhinoceros: slow to turn, crushing when it lands a blow
+        name: 'titanothere', maxHp: 50, dodge: 1, attack: 8, damage: { count: 4, sides: 8, bonus: 0 }, armor: 7,
+        money: [0, 60], potionChance: 0.15, stepSeconds: 0.45, windup: 0.6, attackCooldown: 1.6, weight: 1, level: 12,
+    },
     troll: { // boss only
         name: 'troll', maxHp: 30, dodge: 2, attack: 2, damage: { sides: 8, bonus: 3 }, armor: 5,
         money: [300, 900], potionChance: 1, stepSeconds: 0.55, windup: 0.7, attackCooldown: 2.2, weight: 0,

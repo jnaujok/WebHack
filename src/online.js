@@ -2,6 +2,7 @@
 // browser draws them, moves its own hero and reports its steps. Other players appear as heroes of
 // their own. Single player never calls any of this.
 // These are FloorMap methods (app.js adds them to the class), so `this` is the game.
+import { cleanColours } from './tint.js';
 import * as THREE from 'three';
 import { createWarrior } from './player.js';
 import { createFlameJet } from './effects.js';
@@ -251,9 +252,9 @@ export const onlineMethods = {
 
     // ---- Other players ----
 
-    addOther({ id, name, i, j, dead, calling, weapon, body }) {
+    addOther({ id, name, i, j, dead, calling, weapon, body, colours }) {
         if (this.others.has(id)) return;
-        const warrior = createWarrior({ torchRadius: 1, calling, weapon, body });
+        const warrior = createWarrior({ torchRadius: 1, calling, weapon, body, colours: cleanColours(colours) });
         // Only our own torch casts light: more lights would recompile every shader in the scene.
         const lights = [];
         warrior.group.traverse((object) => object.isLight && lights.push(object));

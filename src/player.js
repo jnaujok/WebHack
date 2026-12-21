@@ -11,6 +11,7 @@ import {
     RUN_SPEED_PER_LEG,
 } from './generated-characters.js';
 import { defaultBody } from './character.js';
+import { tintCharacter, setTint, tintRegions } from './tint.js';
 
 const MALE = 'base-characters/Superhero_Male_FullBody.gltf';
 const FEMALE = 'base-characters/Superhero_Female_FullBody.gltf';
@@ -162,6 +163,8 @@ function joint(parent, x, y, z) {
  * Torch with a flickering flame, rising embers and a shadow-casting point light.
  * `radius` is how far (in metres) the light reaches before fading to nothing.
  */
+const TORCH_HANDLE_MIDDLE = 0.12; // the torch's handle runs from 0.105 m below its origin to 0.345 m above
+
 export function createTorch({ radius }) {
     const group = new THREE.Group();
     part(group, new THREE.CylinderGeometry(0.025, 0.03, 0.45, 8), MATERIALS.wood, 0, 0.12, 0);
@@ -250,12 +253,19 @@ export function createTorch({ radius }) {
 
 /**
  * Creates the warrior, holding `weapon` (a WEAPONS key; the class's own if omitted). Returns { group, update(dt, moving), attack(), hurt(), die(), revive(),
- * setTorchRadius(metres) }. `body` is 'male' or 'female' (the class's usual one if omitted).
+ * setTorchRadius(metres), setColours(colours), colourRegions }. `body` is 'male' or 'female' (the class's
+ * usual one if omitted); `colours` recolours a generated hero's skin, hair and clothes ({ skin, hair,
+ * cloth, cloth2 } as '#rrggbb', tint.js), and colourRegions holds the ones it has, with their own colours.
  */
-export function createWarrior({ torchRadius, calling = 'warrior', weapon, body = defaultBody(calling) }) {
+export function createWarrior({ torchRadius, calling = 'warrior', weapon, body = defaultBody(calling), colours }) {
     const generated = generatedHeroPaths(calling, body, defaultBody(calling)).find(hasGeneratedModel);
-    if (generated && [SWORD, SHIELD].every(isLoaded)) return createGeneratedWarrior({ path: generated, torchRadius, calling, weapon, body });
-    return HERO_MODEL_PATHS.every(isLoaded) ? createModelWarrior({ torchRadius, calling, weapon, body }) : createProceduralWarrior({ torchRadius });
+    const hero = generated && [SWORD, SHIELD].every(isLoaded)
+        ? createGeneratedWarrior({ path: generated, torchRadius, calling, weapon, body })
+        : HERO_MODEL_PATHS.every(isLoaded) ? createModelWarrior({ torchRadius, calling, weapon, body }) : createProceduralWarrior({ torchRadius });
+    hero.setColours ??= () => {}; // only generated heroes with a tint mask can be recoloured
+    hero.colourRegions ??= {};
+    hero.setColours(colours);
+    return hero;
 }
 
 // Gives every solid mesh a see-through-walls silhouette twin (see SILHOUETTE above).
@@ -482,8 +492,9 @@ function createModelWarrior({ torchRadius, calling, weapon: carried, body }) {
 
         // Keep the torch upright whatever the hand does.
         root.updateMatrixWorld(true);
-        torchHand.getWorldQuaternion(upright).invert();
+        torch.group.parent.getWorldQuaternion(upright).invert(); // the hand, or its grip point
         torch.group.quaternion.copy(upright).multiply(root.getWorldQuaternion(new THREE.Quaternion()));
+        if (gripped) torch.group.position.set(0, -TORCH_HANDLE_MIDDLE, 0).applyQuaternion(torch.group.quaternion); // handle middle in the fist
         torch.update(dt);
     }
 
@@ -543,6 +554,7 @@ function createGeneratedWarrior({ path, torchRadius, calling, weapon: carried, b
         o.material.userData.shared = false;
         if (o.material.emissive) flashMaterials.push(o.material);
     });
+    const tints = tintCharacter(character); // skin, hair and clothing colours (tint.js)
 
     // Gear, placed in the rest pose (the bones' own axes depend on which rigger made them).
     const weaponKey = MAKE_WEAPON[carried] ? carried : look.weapon;
@@ -559,8 +571,9 @@ function createGeneratedWarrior({ path, torchRadius, calling, weapon: carried, b
         attachAtRest(character, 'Spine2', getModel(SHIELD), new THREE.Vector3(0, back.y, back.z - 0.15), new THREE.Euler(0, Math.PI, 0));
     }
     const torch = createTorch({ radius: torchRadius });
-    const torchHand = rig.bones.LeftHand;
     holdInHand(rig, 'Left', torch.group);
+    // A grip point holds the middle of a handle (the harness guide): the torch's handle middle is 12 cm up from its origin.
+    const gripped = torch.group.parent?.name === 'LeftHandGrip';
 
     addSilhouettes(root);
 
@@ -614,8 +627,9 @@ function createGeneratedWarrior({ path, torchRadius, calling, weapon: carried, b
 
         // Keep the torch upright whatever the hand does.
         root.updateMatrixWorld(true);
-        torchHand.getWorldQuaternion(upright).invert();
+        torch.group.parent.getWorldQuaternion(upright).invert(); // the hand, or its grip point
         torch.group.quaternion.copy(upright).multiply(root.getWorldQuaternion(new THREE.Quaternion()));
+        if (gripped) torch.group.position.set(0, -TORCH_HANDLE_MIDDLE, 0).applyQuaternion(torch.group.quaternion); // handle middle in the fist
         torch.update(dt);
     }
 
@@ -641,6 +655,8 @@ function createGeneratedWarrior({ path, torchRadius, calling, weapon: carried, b
             dying = false;
             fall.rotation.x = 0;
         },
+        setColours: (colours) => setTint(tints, colours),
+        colourRegions: tintRegions(tints),
         setTorchRadius: (metres) => torch.setRadius(metres),
     };
 }

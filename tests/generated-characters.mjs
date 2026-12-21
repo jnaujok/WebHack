@@ -57,6 +57,13 @@ check('hero files: the body, then the old one-body file for the class\'s usual b
     gen.generatedHeroPaths('mage', 'female', 'female').join() === 'generated/heroes/mage-female.glb,generated/heroes/mage.glb'
     && gen.generatedHeroPaths('mage', 'male', 'female').join() === 'generated/heroes/mage-male.glb');
 {
+    const { cleanColours, setTint, tintRegions } = await import('../src/tint.js');
+    check('colours are cleaned for saves and the network', JSON.stringify(cleanColours({ skin: '#AABBCC', hair: 'red', cloth: '#123456', x: '#000000' })) === '{"skin":"#aabbcc","cloth":"#123456"}');
+    const fake = { info: { ref: { skin: [0.5, 0.25, 0.1], cloth: [0, 0, 0] } }, uniforms: { bhTintColor: { value: [0, 1, 2, 3].map(() => new THREE.Vector3()) }, bhTintAmount: { value: [0, 0, 0, 0] } } };
+    setTint([fake], { skin: '#ffffff', hair: '#ffffff', cloth: null });
+    check('a tint sets only the regions the mask has', fake.uniforms.bhTintAmount.value.join() === '1,0,0,0' && Object.keys(tintRegions([fake])).join() === 'skin,cloth');
+}
+{
     const { monsterBody } = await import('../src/monsters.js');
     const bodies = new Set(Array.from({ length: 20 }, (_, n) => monsterBody(n)));
     check('monsters come in both bodies, fixed by id', bodies.size === 2 && monsterBody(7) === monsterBody(7) && monsterBody('a7') === monsterBody('a7'));

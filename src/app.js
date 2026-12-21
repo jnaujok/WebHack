@@ -218,12 +218,24 @@ class FloorMap {
                 this.setHeroModel();
                 changed = true;
             }
+            if (action === 'colours-reset') {
+                this.hero.colours = {};
+                this.warrior.setColours(this.hero.colours);
+                changed = true;
+            }
             if (action === 'clear') changed = !!clearPoints(this.hero);
             this.audio.play(changed ? 'step' : 'denied');
             this.hero.health = this.hero.maxHealth; // stamina changes max health while creating
             this.unspentWarned = false;
             this.renderCreation(button.dataset.focus);
             this.updateHud();
+        });
+        // Colour pickers recolour the hero as they move, without rebuilding the panel.
+        this.dom.creationBody.addEventListener('input', (e) => {
+            const region = e.target.dataset?.colour;
+            if (!region) return;
+            this.hero.colours = { ...this.hero.colours, [region]: e.target.value };
+            this.warrior.setColours(this.hero.colours);
         });
         document.getElementById('creation-load').addEventListener('click', () => this.toggleMenu(true));
         document.getElementById('menu-resume').addEventListener('click', () => this.toggleMenu(false));

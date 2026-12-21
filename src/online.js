@@ -251,9 +251,9 @@ export const onlineMethods = {
 
     // ---- Other players ----
 
-    addOther({ id, name, i, j, dead, calling, weapon }) {
+    addOther({ id, name, i, j, dead, calling, weapon, body }) {
         if (this.others.has(id)) return;
-        const warrior = createWarrior({ torchRadius: 1, calling, weapon });
+        const warrior = createWarrior({ torchRadius: 1, calling, weapon, body });
         // Only our own torch casts light: more lights would recompile every shader in the scene.
         const lights = [];
         warrior.group.traverse((object) => object.isLight && lights.push(object));

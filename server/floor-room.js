@@ -583,7 +583,7 @@ export class FloorRoom {
         const { hero, state } = player;
         return {
             id: player.id, name: player.name, i: state.cell.i, j: state.cell.j, dead: state.dead,
-            calling: text(hero.calling, 'warrior'), weapon: text(hero.weapon, undefined),
+            calling: text(hero.calling, 'warrior'), weapon: text(hero.weapon, undefined), body: text(hero.body, undefined),
         };
     }
 

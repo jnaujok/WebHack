@@ -1,0 +1,125 @@
+# WebHack heroes, a male and a female for each class (src/character.js CALLINGS).
+# Run with: bh batch 2026-12-21-heroes.yaml   Game-side notes: 2026-12-21-heroes.game.yaml
+# Written for the harness guide of 2026-12-21 (46-bone humanoids with three-joint fingers, grip points
+# and a Grip clip; 25-bone quadrupeds; 43-bone winged creatures). Hands are asked open with the
+# fingers apart, as the concept pictures now want. No gpu key: the harness picks it.
+- name: WebHack Warrior Male
+  text: >-
+    A human warrior man of strong, broad-shouldered athletic build. Fair
+    weathered skin, short neatly parted brown hair and a short full brown
+    beard, grey eyes. Fitted dark green padded gambeson to mid-thigh over
+    a brown leather jerkin, a wide brown leather belt with one small
+    pouch, brown leather bracers, close-fitting dark brown trousers,
+    knee-high brown leather boots. A thin leather strap across the chest,
+    nothing on the back. Bare head. Both hands open and empty, palms
+    facing the thighs, the thumb and every finger held slightly apart so
+    each one is separate.
+  style: stylised
+  height_mm: 1820
+  budget: 20000
+
+- name: WebHack Warrior Female
+  text: >-
+    A human warrior woman of strong, athletic build with broad shoulders.
+    Fair weathered skin, a thin scar on the chin, auburn hair in a tight
+    braid down the back of the neck to the shoulders, grey eyes. Fitted
+    dark green padded gambeson to mid-thigh over a brown leather jerkin, a
+    wide brown leather belt with one small pouch, brown leather bracers,
+    close-fitting dark brown trousers, knee-high brown leather boots. A
+    thin leather strap across the chest, nothing on the back. Bare head.
+    Both hands open and empty, palms facing the thighs, the thumb and
+    every finger held slightly apart so each one is separate.
+  style: stylised
+  height_mm: 1740
+  budget: 20000
+
+- name: WebHack Mage Female
+  text: >-
+    A young human mage woman of slim build. Light skin, green eyes, dark
+    hair tucked inside a deep green hood worn up, the hood close around
+    the face. Fitted dark green hooded tunic to mid-thigh with thin silver
+    trim at the hem and cuffs, a brown leather belt with two small pouches
+    and a small closed leather book at the left hip, close-fitting grey
+    trousers, knee-high soft brown boots. No robe, no cape, no gloves.
+    Both hands open and empty, palms facing the thighs, the thumb and
+    every finger held slightly apart so each one is separate.
+  style: stylised
+  height_mm: 1700
+  budget: 20000
+
+- name: WebHack Mage Male
+  text: >-
+    A young human mage man of lean build. Light skin, green eyes, a short
+    trimmed dark beard, dark hair tucked inside a deep green hood worn up,
+    the hood close around the face. Fitted dark green hooded tunic to
+    mid-thigh with thin silver trim at the hem and cuffs, a brown leather
+    belt with two small pouches and a small closed leather book at the
+    left hip, close-fitting grey trousers, knee-high soft brown boots. No
+    robe, no cape, no gloves. Both hands open and empty, palms facing the
+    thighs, the thumb and every finger held slightly apart so each one is
+    separate.
+  style: stylised
+  height_mm: 1780
+  budget: 20000
+
+- name: WebHack Cleric Male
+  text: >-
+    A human cleric man of sturdy, thickset build. Ruddy skin,
+    close-cropped brown hair and a full brown beard, brown eyes. Off-white
+    linen shirt with the sleeves rolled to the elbow under a short
+    sleeveless brown wool tunic to mid-thigh, a plain gold sun emblem
+    stitched on the chest, a rope belt with a small pouch, dark brown
+    trousers, brown leather shoes with cloth wraps up the shins. A thin
+    leather strap across the chest, nothing on the back. Bare head. Both
+    hands open and empty, palms facing the thighs, the thumb and every
+    finger held slightly apart so each one is separate.
+  style: stylised
+  height_mm: 1800
+  budget: 20000
+
+- name: WebHack Cleric Female
+  text: >-
+    A human cleric woman of sturdy, strong build. Ruddy skin, brown hair
+    pulled back into a short low bun, brown eyes. Off-white linen shirt
+    with the sleeves rolled to the elbow under a short sleeveless brown
+    wool tunic to mid-thigh, a plain gold sun emblem stitched on the
+    chest, a rope belt with a small pouch, dark brown trousers, brown
+    leather shoes with cloth wraps up the shins. A thin leather strap
+    across the chest, nothing on the back. Bare head. Both hands open and
+    empty, palms facing the thighs, the thumb and every finger held
+    slightly apart so each one is separate.
+  style: stylised
+  height_mm: 1700
+  budget: 20000
+
+- name: WebHack Rogue Female
+  text: >-
+    A young human rogue woman of lean, wiry build. Olive skin, sharp dark
+    eyes, black hair cut short at the jaw, a thin pale scar across one
+    eyebrow. Fitted charcoal-grey leather jerkin to the hip over a dark
+    burgundy shirt, a black cloth hood lying down on the shoulders, a wide
+    black belt with three small pouches and an empty dagger sheath at the
+    right hip, dark leather bracers, close-fitting black trousers, soft
+    black knee-high boots. A thin leather strap across the chest, nothing
+    on the back. Bare head. Both hands open and empty, palms facing the
+    thighs, the thumb and every finger held slightly apart so each one is
+    separate.
+  style: stylised
+  height_mm: 1700
+  budget: 20000
+
+- name: WebHack Rogue Male
+  text: >-
+    A young human rogue man of lean, wiry build. Olive skin, sharp dark
+    eyes, short black hair and dark stubble, a thin pale scar across one
+    eyebrow. Fitted charcoal-grey leather jerkin to the hip over a dark
+    burgundy shirt, a black cloth hood lying down on the shoulders, a wide
+    black belt with three small pouches and an empty dagger sheath at the
+    right hip, dark leather bracers, close-fitting black trousers, soft
+    black knee-high boots. A thin leather strap across the chest, nothing
+    on the back. Bare head. Both hands open and empty, palms facing the
+    thighs, the thumb and every finger held slightly apart so each one is
+    separate.
+  style: stylised
+  height_mm: 1770
+  budget: 20000

@@ -48,6 +48,23 @@ export const HIT_RESPONSES = {
     vampire: { kind: 'blood', colors: DARK_RED },
     lich: { kind: 'dust', colors: [0x361949, 0x713898, 0xaf76d8] },
     hellHound: { kind: 'blood', colors: EMBER },
+    bat: { kind: 'blood', colors: DARK_RED },
+    fox: { kind: 'blood', colors: RED },
+    coyote: { kind: 'blood', colors: RED },
+    giantBat: { kind: 'blood', colors: DARK_RED },
+    rothe: { kind: 'blood', colors: RED },
+    pony: { kind: 'blood', colors: RED },
+    raven: { kind: 'blood', colors: [0x3a0510, 0x701020, 0x202028] }, // blood and black feathers
+    dingo: { kind: 'blood', colors: RED },
+    jaguar: { kind: 'blood', colors: RED },
+    grayUnicorn: { kind: 'blood', colors: [0x6a5a80, 0xa898c8, 0xf0ecff] }, // pearly, faintly violet
+    lynx: { kind: 'blood', colors: RED },
+    panther: { kind: 'blood', colors: RED },
+    horse: { kind: 'blood', colors: RED },
+    largeDog: { kind: 'blood', colors: RED },
+    tiger: { kind: 'blood', colors: RED },
+    warhorse: { kind: 'blood', colors: RED },
+    titanothere: { kind: 'blood', colors: RED },
     troll: { kind: 'blood', colors: TROLL },
 };
 

@@ -7,49 +7,53 @@
 import * as THREE from 'three';
 import { getModel, isLoaded, attachSkinned, attachAtRest, trimToBones, characterClips, ANIMATION_LIBRARY } from './models.js';
 import {
-    generatedHeroPath, hasGeneratedModel, createGeneratedRig, restPosition, holdInHand, swingPose, staffPose, flinchPose, applyTurns, FALLEN_TURNS, AXIS_X, AXIS_Z,
+    generatedHeroPaths, hasGeneratedModel, createGeneratedRig, restPosition, holdInHand, swingPose, staffPose, flinchPose, applyTurns, FALLEN_TURNS, AXIS_X, AXIS_Z,
     RUN_SPEED_PER_LEG,
 } from './generated-characters.js';
+import { defaultBody } from './character.js';
 
 const MALE = 'base-characters/Superhero_Male_FullBody.gltf';
 const FEMALE = 'base-characters/Superhero_Female_FullBody.gltf';
 const SHIELD = 'fantasy-props/Shield_Wooden.gltf'; // 0.62 m across
 
-// What each class looks like. Every body keeps only its own head (the outfit supplies the rest).
+// What each class looks like, in a male and a female body (character.js HERO_BODIES). Every body
+// keeps only its own head (the outfit supplies the rest).
+const HAIR = 'base-characters/hair/';
+const OUTFIT = 'character-outfits/outfits/';
+const MALE_KIT = { body: MALE, head: 'SuperHero_Male' };
+const FEMALE_KIT = { body: FEMALE, head: 'Superhero_Female' };
 const LOOKS = {
     warrior: {
-        body: MALE,
-        head: 'SuperHero_Male',
-        clothes: ['character-outfits/outfits/Male_Ranger.gltf', 'base-characters/hair/Hair_SimpleParted.gltf', 'base-characters/hair/Hair_Beard.gltf'],
-        hide: ['Male_Ranger_Head_Hood'], // bare-headed, with hair
+        male: { ...MALE_KIT, clothes: [`${OUTFIT}Male_Ranger.gltf`, `${HAIR}Hair_SimpleParted.gltf`, `${HAIR}Hair_Beard.gltf`], hide: ['Male_Ranger_Head_Hood'] }, // bare-headed
+        female: { ...FEMALE_KIT, clothes: [`${OUTFIT}Female_Ranger.gltf`, `${HAIR}Hair_Buns.gltf`], hide: ['Female_Ranger_Head_Hood'] },
         weapon: 'longSword',
         shield: true,
     },
     mage: {
-        body: FEMALE,
-        head: 'Superhero_Female',
-        clothes: ['character-outfits/outfits/Female_Ranger.gltf'], // hooded
-        hide: ['Female_Ranger_Acc_Pauldrons'],
+        male: { ...MALE_KIT, clothes: [`${OUTFIT}Male_Ranger.gltf`], hide: ['Male_Ranger_Acc_Pauldron'] }, // hooded
+        female: { ...FEMALE_KIT, clothes: [`${OUTFIT}Female_Ranger.gltf`], hide: ['Female_Ranger_Acc_Pauldrons'] },
         weapon: 'staff',
         shield: false,
     },
     cleric: {
-        body: MALE,
-        head: 'SuperHero_Male',
-        clothes: ['character-outfits/outfits/Male_Peasant.gltf', 'base-characters/hair/Hair_Buzzed.gltf', 'base-characters/hair/Hair_Beard.gltf'],
-        hide: [],
+        male: { ...MALE_KIT, clothes: [`${OUTFIT}Male_Peasant.gltf`, `${HAIR}Hair_Buzzed.gltf`, `${HAIR}Hair_Beard.gltf`], hide: [] },
+        female: { ...FEMALE_KIT, clothes: [`${OUTFIT}Female_Peasant.gltf`, `${HAIR}Hair_Long.gltf`], hide: [] },
         weapon: 'warHammer',
         shield: true,
     },
     rogue: {
-        body: FEMALE,
-        head: 'Superhero_Female',
-        clothes: ['character-outfits/outfits/Female_Peasant.gltf', 'base-characters/hair/Hair_BuzzedFemale.gltf'],
-        hide: [],
+        male: { ...MALE_KIT, clothes: [`${OUTFIT}Male_Peasant.gltf`, `${HAIR}Hair_SimpleParted.gltf`], hide: [] },
+        female: { ...FEMALE_KIT, clothes: [`${OUTFIT}Female_Peasant.gltf`, `${HAIR}Hair_BuzzedFemale.gltf`], hide: [] },
         weapon: 'shortSword',
         shield: false,
     },
 };
+/** A class's look in a body: { body, head, clothes, hide, weapon, shield }. */
+function lookFor(calling, body) {
+    const looks = LOOKS[calling] ?? LOOKS.warrior;
+    const { weapon, shield } = looks;
+    return { ...(looks[body] ?? looks[defaultBody(calling)] ?? looks.male), weapon, shield };
+}
 const SWORD = 'fantasy-props/Sword_Bronze.gltf'; // 1.13 m
 // The RPG Items pack isn't to scale (its double hammer is 2.53 m long), so this one is scaled
 // down to the book's war hammer, "about two and a half feet long" (0.76 m): see createWarHammer.
@@ -59,7 +63,7 @@ const WAR_HAMMER_MODEL = { length: 2.527, bottom: -0.826 }; // its shaft, pommel
 
 /** The files the hero needs (every class's look), for preloading. */
 export const HERO_MODEL_PATHS = [
-    ...new Set([ANIMATION_LIBRARY, SWORD, SHIELD, WAR_HAMMER, ...Object.values(LOOKS).flatMap((look) => [look.body, ...look.clothes])]),
+    ...new Set([ANIMATION_LIBRARY, SWORD, SHIELD, WAR_HAMMER, ...Object.values(LOOKS).flatMap((looks) => [looks.male, looks.female]).flatMap((look) => [look.body, ...look.clothes])]),
 ];
 
 // The kits have no staff, so it is built to the book's 72" (1.83 m). The war hammer is the RPG
@@ -246,12 +250,12 @@ export function createTorch({ radius }) {
 
 /**
  * Creates the warrior, holding `weapon` (a WEAPONS key; the class's own if omitted). Returns { group, update(dt, moving), attack(), hurt(), die(), revive(),
- * setTorchRadius(metres) }.
+ * setTorchRadius(metres) }. `body` is 'male' or 'female' (the class's usual one if omitted).
  */
-export function createWarrior({ torchRadius, calling = 'warrior', weapon }) {
-    const generated = generatedHeroPath(calling);
-    if (hasGeneratedModel(generated) && [SWORD, SHIELD].every(isLoaded)) return createGeneratedWarrior({ path: generated, torchRadius, calling, weapon });
-    return HERO_MODEL_PATHS.every(isLoaded) ? createModelWarrior({ torchRadius, calling, weapon }) : createProceduralWarrior({ torchRadius });
+export function createWarrior({ torchRadius, calling = 'warrior', weapon, body = defaultBody(calling) }) {
+    const generated = generatedHeroPaths(calling, body, defaultBody(calling)).find(hasGeneratedModel);
+    if (generated && [SWORD, SHIELD].every(isLoaded)) return createGeneratedWarrior({ path: generated, torchRadius, calling, weapon, body });
+    return HERO_MODEL_PATHS.every(isLoaded) ? createModelWarrior({ torchRadius, calling, weapon, body }) : createProceduralWarrior({ torchRadius });
 }
 
 // Gives every solid mesh a see-through-walls silhouette twin (see SILHOUETTE above).
@@ -371,8 +375,8 @@ function poseClip(name, character, idle, { duration, keys }) {
 const HERO_IMPACT_SECONDS = 0.18; // the game lands the blow this long after the swing starts
 const LEFT_ARM = /^(clavicle|upperarm|lowerarm|hand|index_\d+|middle_\d+|ring_\d+|pinky_\d+|thumb_\d+)(_leaf)?_l$/;
 
-function createModelWarrior({ torchRadius, calling, weapon: carried }) {
-    const look = LOOKS[calling] ?? LOOKS.warrior;
+function createModelWarrior({ torchRadius, calling, weapon: carried, body }) {
+    const look = lookFor(calling, body);
     const root = new THREE.Group(); // positioned and turned by the game
     const character = getModel(look.body);
     root.add(character);
@@ -521,8 +525,8 @@ const castPose = (p) => (p <= 0 || p >= 1 ? [] : [['RightArm', AXIS_X, -1.45 * M
  * The hero from a blender-harness GLB: its own Idle and Run clips, with the torch arm, swings,
  * spells, flinches and the fall added by turning bones. Same interface as createModelWarrior.
  */
-function createGeneratedWarrior({ path, torchRadius, calling, weapon: carried }) {
-    const look = LOOKS[calling] ?? LOOKS.warrior;
+function createGeneratedWarrior({ path, torchRadius, calling, weapon: carried, body }) {
+    const look = lookFor(calling, body);
     const root = new THREE.Group(); // positioned and turned by the game
     const fall = joint(root, 0, 0, 0); // tipped over when the hero falls
     const rig = createGeneratedRig(path);

@@ -176,7 +176,8 @@ const BUILDERS = {
 
 // A four-legged animal: `shoulder` is its height at the shoulder (m). Legs swing while it walks;
 // the head is the "weapon" (it lunges and bites).
-function quadruped(body, { shoulder, length, fur, belly = fur, snout = 0.6, ears = 'pointed', tail = 0.6, eyes = 0xffd040 }) {
+// horn: a unicorn's spiral horn on the brow, or a rhino's on the nose ({ length, color, nose }).
+function quadruped(body, { shoulder, length, fur, belly = fur, snout = 0.6, ears = 'pointed', tail = 0.6, eyes = 0xffd040, horn = null, earColor = 0xd8a0a0 }) {
     const coat = lambert(fur);
     const under = lambert(belly);
     const s = shoulder;
@@ -198,11 +199,16 @@ function quadruped(body, { shoulder, length, fur, belly = fur, snout = 0.6, ears
             const ear = part(neck, new THREE.ConeGeometry(s * 0.06, s * 0.18, 6), coat, side * s * 0.09, s * 0.18, s * 0.05);
             ear.rotation.z = -side * 0.25;
         } else {
-            part(neck, new THREE.SphereGeometry(s * 0.07, 8, 6), lambert(0xd8a0a0), side * s * 0.12, s * 0.12, 0);
+            part(neck, new THREE.SphereGeometry(s * 0.07, 8, 6), lambert(earColor), side * s * 0.12, s * 0.12, 0);
         }
         part(neck, new THREE.SphereGeometry(s * 0.025, 6, 4), glow(eyes), side * s * 0.07, s * 0.06, s * 0.22);
     });
     void head;
+    if (horn) {
+        const spike = part(neck, new THREE.ConeGeometry(s * 0.035 * (horn.nose ? 2 : 1), s * horn.length, 8), lambert(horn.color ?? 0xe8dcc0),
+            0, s * (horn.nose ? 0.06 : 0.2), s * (horn.nose ? 0.22 + snout * 0.7 : 0.16));
+        spike.rotation.x = horn.nose ? 0.5 : 0.9; // a nose horn stands up, a brow horn points forward
+    }
     const tailPivot = joint(body, 0, s * 0.85, -length * 0.45);
     part(tailPivot, new THREE.CapsuleGeometry(s * 0.04, s * tail, 4, 6), coat, 0, -s * tail * 0.4, -s * tail * 0.25).rotation.x = -0.6;
     let phase = 0;
@@ -214,6 +220,38 @@ function quadruped(body, { shoulder, length, fur, belly = fur, snout = 0.6, ears
             for (const leg of legs) leg.hip.rotation.x = Math.sin(phase + leg.phase) * 0.7 * walk;
             tailPivot.rotation.y = Math.sin(t * 6) * 0.4;
             neck.rotation.y = Math.sin(t * 0.9) * 0.3 * (1 - walk);
+        },
+    };
+}
+
+// A bat or a bird flitting at head height: `span` metres of wings that flap, glowing eyes; `beak`
+// makes it a bird (a beak in place of the ears).
+function flier(body, { span, hide, wing: wingColor, eyes, beak = null }) {
+    const k = span; // everything scales with the wingspan (1 m for the vampire bat)
+    const skin = lambert(hide);
+    const bat = joint(body, 0, 1.5, 0);
+    part(bat, new THREE.SphereGeometry(0.1 * k, 10, 8), skin).scale.set(1, 1.2, 1.4);
+    part(bat, new THREE.SphereGeometry(0.07 * k, 10, 8), skin, 0, 0.08 * k, 0.12 * k);
+    if (beak) part(bat, new THREE.ConeGeometry(0.025 * k, 0.1 * k, 6).rotateX(Math.PI / 2), lambert(beak), 0, 0.07 * k, 0.22 * k);
+    [-1, 1].forEach((side) => {
+        if (!beak) part(bat, new THREE.ConeGeometry(0.03 * k, 0.08 * k, 4), skin, side * 0.04 * k, 0.16 * k, 0.1 * k);
+        part(bat, new THREE.SphereGeometry(0.015 * k, 6, 4), glow(eyes), side * 0.03 * k, 0.1 * k, 0.18 * k);
+    });
+    const wings = [-1, 1].map((side) => {
+        const shoulder = joint(bat, side * 0.08 * k, 0.02 * k, 0);
+        const wing = part(shoulder, new THREE.PlaneGeometry(0.45 * k, 0.28 * k).translate(side * 0.22 * k, 0, 0), new THREE.MeshLambertMaterial({ color: wingColor, side: THREE.DoubleSide }));
+        wing.rotation.x = -Math.PI / 2;
+        return { shoulder, side };
+    });
+    const beat = beak ? 12 : 22; // birds beat their wings slower than bats
+    return {
+        height: 1.8,
+        weapon: bat,
+        idle: (t) => {
+            const flap = Math.sin(t * beat);
+            for (const w of wings) w.shoulder.rotation.z = w.side * flap * 0.8;
+            bat.position.y = 1.5 + Math.sin(t * 3.1) * 0.15;
+            bat.position.x = Math.sin(t * 1.7) * 0.15;
         },
     };
 }
@@ -410,32 +448,7 @@ Object.assign(BUILDERS, {
         return model;
     },
     // Vampire bat: a metre of wingspan, flitting at head height.
-    vampireBat(body) {
-        const hide = lambert(0x2a1a22);
-        const bat = joint(body, 0, 1.5, 0);
-        part(bat, new THREE.SphereGeometry(0.1, 10, 8), hide).scale.set(1, 1.2, 1.4);
-        part(bat, new THREE.SphereGeometry(0.07, 10, 8), hide, 0, 0.08, 0.12);
-        [-1, 1].forEach((side) => {
-            part(bat, new THREE.ConeGeometry(0.03, 0.08, 4), hide, side * 0.04, 0.16, 0.1);
-            part(bat, new THREE.SphereGeometry(0.015, 6, 4), glow(0xff2030), side * 0.03, 0.1, 0.18);
-        });
-        const wings = [-1, 1].map((side) => {
-            const shoulder = joint(bat, side * 0.08, 0.02, 0);
-            const wing = part(shoulder, new THREE.PlaneGeometry(0.45, 0.28).translate(side * 0.22, 0, 0), new THREE.MeshLambertMaterial({ color: 0x3a2028, side: THREE.DoubleSide }));
-            wing.rotation.x = -Math.PI / 2;
-            return { shoulder, side };
-        });
-        return {
-            height: 1.8,
-            weapon: bat,
-            idle: (t) => {
-                const flap = Math.sin(t * 22);
-                for (const w of wings) w.shoulder.rotation.z = w.side * flap * 0.8;
-                bat.position.y = 1.5 + Math.sin(t * 3.1) * 0.15;
-                bat.position.x = Math.sin(t * 1.7) * 0.15;
-            },
-        };
-    },
+    vampireBat: (body) => flier(body, { span: 1, hide: 0x2a1a22, wing: 0x3a2028, eyes: 0xff2030 }),
     // Gelatinous cube: nearly fills a 2 m corridor, with an unlucky adventurer's leftovers inside.
     gelatinousCube(body) {
         const jelly = new THREE.MeshPhongMaterial({ color: 0x70e0c0, transparent: true, opacity: 0.45, shininess: 100, specular: 0xffffff, depthWrite: false });
@@ -461,6 +474,25 @@ Object.assign(BUILDERS, {
     winterWolf: (body) => quadruped(body, { shoulder: 0.95, length: 1.4, fur: 0xe8eef4, belly: 0xc8d8e8, snout: 0.5, tail: 0.5, eyes: 0x60c8ff }),
     hellHoundPup: (body) => quadruped(body, { shoulder: 0.7, length: 1.0, fur: 0x8a2410, belly: 0x5a1408, snout: 0.5, eyes: 0xffa020 }),
     hellHound: (body) => quadruped(body, { shoulder: 1.05, length: 1.5, fur: 0x6a1608, belly: 0x3a0a04, snout: 0.5, tail: 0.6, eyes: 0xffc020 }),
+
+    // ---- Beasts and fliers from NetHack (sizes are shoulder heights) ----
+    bat: (body) => flier(body, { span: 0.5, hide: 0x3a2a20, wing: 0x4a3428, eyes: 0xffa040 }),
+    giantBat: (body) => flier(body, { span: 1.3, hide: 0x4a3020, wing: 0x3a2a24, eyes: 0xff6030 }),
+    raven: (body) => flier(body, { span: 1.1, hide: 0x14141c, wing: 0x1c1c28, eyes: 0xffe040, beak: 0x202020 }),
+    fox: (body) => quadruped(body, { shoulder: 0.4, length: 0.6, fur: 0xc8601c, belly: 0xf0e8d8, snout: 0.6, tail: 0.7 }),
+    coyote: (body) => quadruped(body, { shoulder: 0.55, length: 0.85, fur: 0x9a8a6a, belly: 0xd8ccb0, snout: 0.55, tail: 0.6 }),
+    dingo: (body) => quadruped(body, { shoulder: 0.58, length: 0.9, fur: 0xd09048, belly: 0xf0dcb8, snout: 0.5, tail: 0.6 }),
+    largeDog: (body) => quadruped(body, { shoulder: 0.75, length: 1.05, fur: 0x5a4030, belly: 0x8a6a50, snout: 0.45, ears: 'round', earColor: 0x4a3428, tail: 0.5 }),
+    jaguar: (body) => quadruped(body, { shoulder: 0.7, length: 1.2, fur: 0xd8a040, belly: 0xf0e0c0, snout: 0.25, tail: 0.8, eyes: 0xc0ff40 }),
+    lynx: (body) => quadruped(body, { shoulder: 0.6, length: 0.9, fur: 0xb09878, belly: 0xe8dcc8, snout: 0.25, tail: 0.15, eyes: 0xc0ff40 }),
+    panther: (body) => quadruped(body, { shoulder: 0.7, length: 1.25, fur: 0x141418, belly: 0x24242a, snout: 0.25, tail: 0.85, eyes: 0x80ff40 }),
+    tiger: (body) => quadruped(body, { shoulder: 0.95, length: 1.6, fur: 0xe07a20, belly: 0xf4ecdc, snout: 0.3, tail: 0.85, eyes: 0xffd040 }),
+    rothe: (body) => quadruped(body, { shoulder: 0.8, length: 1.1, fur: 0x4a3a2c, belly: 0x6a5a48, snout: 0.3, ears: 'round', earColor: 0x4a3a2c, tail: 0.3, eyes: 0xff4020, horn: { length: 0.2, color: 0xd8ccb0, nose: true } }),
+    pony: (body) => quadruped(body, { shoulder: 1.1, length: 1.2, fur: 0x8a5a30, belly: 0xa87a50, snout: 0.55, tail: 0.6, eyes: 0x202020 }),
+    horse: (body) => quadruped(body, { shoulder: 1.5, length: 1.7, fur: 0x5a3a20, belly: 0x7a5a3a, snout: 0.55, tail: 0.6, eyes: 0x202020 }),
+    warhorse: (body) => quadruped(body, { shoulder: 1.7, length: 1.9, fur: 0x2a2420, belly: 0x4a4038, snout: 0.55, tail: 0.6, eyes: 0xff3020 }),
+    grayUnicorn: (body) => quadruped(body, { shoulder: 1.4, length: 1.6, fur: 0x9a9aa4, belly: 0xc8c8d0, snout: 0.55, tail: 0.6, eyes: 0x60a0ff, horn: { length: 0.5, color: 0xf0e8d0 } }),
+    titanothere: (body) => quadruped(body, { shoulder: 2.4, length: 2.6, fur: 0x6a6460, belly: 0x5a5450, snout: 0.35, ears: 'round', earColor: 0x6a6460, tail: 0.25, eyes: 0x402010, horn: { length: 0.35, color: 0x8a8070, nose: true } }),
 
     // Large mimic: a treasure chest (the kit's, at its own size) until you come too close.
     largeMimic(body) {
@@ -954,14 +986,24 @@ function createGeneratedMonster(path, spec, stepSeconds) {
 }
 
 /**
+ * Whether a monster is drawn male or female (when its type has generated models of both): fixed by
+ * its id, so every player in a shared dungeon sees the same one.
+ */
+export function monsterBody(id) {
+    let hash = 0;
+    for (const c of String(id)) hash = (hash * 31 + c.charCodeAt(0)) | 0;
+    return hash & 1 ? 'female' : 'male';
+}
+
+/**
  * Creates a monster model of the given type (a MONSTER_TYPES key); `stepSeconds` (time per square)
- * sets the walk cycle speed of rigged models. Uses, in order: a generated model, a rigged kit model,
- * primitives.
+ * sets the walk cycle speed of rigged models; `body` picks a humanoid's male or female generated
+ * model (monsterBody). Uses, in order: a generated model, a rigged kit model, primitives.
  * Returns { group, update(dt, camera, moving), attack(windupSeconds), hurt(hpFraction), die(), isGone() }.
  */
-export function createMonsterModel(typeName, stepSeconds = 0.5) {
+export function createMonsterModel(typeName, stepSeconds = 0.5, body = 'male') {
     const spec = RIGGED[typeName];
-    const generated = generatedMonsterPaths(typeName).find(hasGeneratedModel);
+    const generated = generatedMonsterPaths(typeName, body).find(hasGeneratedModel);
     const gear = spec ?? GENERATED_GEAR[typeName];
     if (generated && (!gear?.weapon?.path || isLoaded(gear.weapon.path))) return createGeneratedMonster(generated, gear, stepSeconds);
     const ready = spec && [...specPaths(spec), ANIMATION_LIBRARY].every(isLoaded);

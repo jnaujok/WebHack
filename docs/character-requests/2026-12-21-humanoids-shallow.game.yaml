@@ -1,0 +1,76 @@
+# Game-side notes for 2026-12-21-humanoids-shallow.yaml. blender-harness never reads this file.
+# Copy each job's out/character.glb to `target`. The game picks the file up on its next start and
+# falls back to its current model while a file is missing.
+# Each monster that spawns picks its male or female model at random (either one alone is used for
+# both). Every humanoid needs Idle, Walk, Run and Grip; Attack, Hit and Death are made game-side.
+- name: Goblin Male
+  id: goblin
+  target: public/assets/models/generated/monsters/goblin-male.glb
+  role: melee, floors 1+, the most common monster
+  weapon: none (barehanded); a dagger could go at RightHandGrip later
+
+- name: Goblin Female
+  id: goblin
+  target: public/assets/models/generated/monsters/goblin-female.glb
+  role: melee, floors 1+, the most common monster
+  weapon: none (barehanded); a dagger could go at RightHandGrip later
+
+- name: Kobold Male
+  id: kobold
+  target: public/assets/models/generated/monsters/kobold-male.glb
+  role: melee, floors 1+, packs of 1 to 3
+  weapon: none
+
+- name: Kobold Female
+  id: kobold
+  target: public/assets/models/generated/monsters/kobold-female.glb
+  role: melee, floors 1+, packs of 1 to 3
+  weapon: none
+
+- name: Skeleton Male
+  id: skeleton
+  target: public/assets/models/generated/monsters/skeleton-male.glb
+  role: undead melee, floors 1+ and the Crypts
+  weapon: rusty sword at RightHandGrip
+
+- name: Skeleton Female
+  id: skeleton
+  target: public/assets/models/generated/monsters/skeleton-female.glb
+  role: undead melee, floors 1+ and the Crypts
+  weapon: rusty sword at RightHandGrip
+
+- name: Imp Male
+  id: imp
+  target: public/assets/models/generated/monsters/imp-male.glb
+  role: nimble fiend, hard to hit
+  weapon: none yet (the kit imp has its mace built in); a mace at RightHandGrip later
+
+- name: Imp Female
+  id: imp
+  target: public/assets/models/generated/monsters/imp-female.glb
+  role: nimble fiend, hard to hit
+  weapon: none yet (the kit imp has its mace built in); a mace at RightHandGrip later
+
+- name: Hill Orc Male
+  id: hillOrc
+  target: public/assets/models/generated/monsters/hill-orc-male.glb
+  role: melee, floors 2+
+  weapon: bronze sword at RightHandGrip
+
+- name: Hill Orc Female
+  id: hillOrc
+  target: public/assets/models/generated/monsters/hill-orc-female.glb
+  role: melee, floors 2+
+  weapon: bronze sword at RightHandGrip
+
+- name: Ghoul Male
+  id: ghoul
+  target: public/assets/models/generated/monsters/ghoul-male.glb
+  role: undead, claws paralyze, floors 3+
+  weapon: none
+
+- name: Ghoul Female
+  id: ghoul
+  target: public/assets/models/generated/monsters/ghoul-female.glb
+  role: undead, claws paralyze, floors 3+
+  weapon: none

@@ -1,0 +1,166 @@
+# WebHack humanoid monsters of floors 1-4 (src/combat.js MONSTER_TYPES), each a male and a female.
+# Run with: bh batch 2026-12-21-humanoids-shallow.yaml   Game-side notes: 2026-12-21-humanoids-shallow.game.yaml
+# Written for the harness guide of 2026-12-21 (46-bone humanoids with three-joint fingers, grip points
+# and a Grip clip; 25-bone quadrupeds; 43-bone winged creatures). Hands are asked open with the
+# fingers apart, as the concept pictures now want. No gpu key: the harness picks it.
+- name: Goblin Male
+  text: >-
+    A small, wiry male goblin about three feet tall, with a large round
+    head, big pointed ears sticking out sideways, a long hooked nose, a
+    few wiry chin hairs, glowing yellow eyes and mottled olive-green skin.
+    Thin arms and short bowed legs. A patched brown leather jerkin, a rope
+    belt with one small pouch, ragged brown knee-length shorts, bare arms,
+    bare clawed feet. Both clawed hands open and empty, palms facing the
+    thighs, the thumb and every clawed finger held slightly apart so each
+    one is separate.
+  style: stylised
+  height_mm: 950
+  budget: 8000
+
+- name: Goblin Female
+  text: >-
+    A small, wiry female goblin about three feet tall, with a large round
+    head, big pointed ears sticking out sideways, a long hooked nose, a
+    short tuft of black hair tied up on top of the head, glowing yellow
+    eyes and mottled olive-green skin. Thin arms and short bowed legs. A
+    patched brown leather jerkin, a rope belt with one small pouch, a
+    ragged brown knee-length skirt, bare arms, bare clawed feet. Both
+    clawed hands open and empty, palms facing the thighs, the thumb and
+    every clawed finger held slightly apart so each one is separate.
+  style: stylised
+  height_mm: 900
+  budget: 8000
+
+- name: Kobold Male
+  text: >-
+    A small male kobold about three feet tall: a lean, reptilian, dog-like
+    humanoid with rust-red scaly skin, a short blunt snout with small
+    pointed teeth, two small curved horns and beady orange eyes. A ragged
+    dirty-brown loincloth and one leather strap across the chest, bare
+    scaly arms and legs, clawed feet. No tail. Standing upright on two
+    legs. Both clawed hands open and empty, palms facing the thighs, the
+    thumb and every clawed finger held slightly apart so each one is
+    separate.
+  style: stylised
+  height_mm: 900
+  budget: 8000
+
+- name: Kobold Female
+  text: >-
+    A small female kobold about three feet tall: a lean, reptilian,
+    dog-like humanoid with orange-red scaly skin and a paler throat, a
+    short blunt snout with small pointed teeth, two small swept-back
+    horns, a ridge of short spines on the head and beady orange eyes. A
+    ragged dirty-brown wrap round the chest and a loincloth, bare scaly
+    arms and legs, clawed feet. No tail. Standing upright on two legs.
+    Both clawed hands open and empty, palms facing the thighs, the thumb
+    and every clawed finger held slightly apart so each one is separate.
+  style: stylised
+  height_mm: 860
+  budget: 8000
+
+- name: Skeleton Male
+  text: >-
+    The skeleton of a tall man risen as a warrior, of yellowed old bone, a
+    heavy brow and square jaw, glowing red points in the eye sockets, a
+    dented iron half-helmet, a rusted chainmail shirt to the waist, a torn
+    leather belt, bare bony arms and legs, bony feet. Both bony hands open
+    and empty, palms facing the thighs, the thumb and every finger bone
+    held slightly apart so each one is separate.
+  style: stylised
+  height_mm: 1800
+  budget: 8000
+
+- name: Skeleton Female
+  text: >-
+    The skeleton of a slender woman risen as a warrior, of yellowed old
+    bone, a narrow skull with a few long strands of grey hair, glowing red
+    points in the eye sockets, a dented iron half-helmet, a rusted
+    chainmail shirt to the waist, a torn leather belt, bare bony arms and
+    legs, bony feet. Both bony hands open and empty, palms facing the
+    thighs, the thumb and every finger bone held slightly apart so each
+    one is separate.
+  style: stylised
+  height_mm: 1700
+  budget: 8000
+
+- name: Imp Male
+  text: >-
+    A lean, nimble male imp demon of wiry build with deep red skin, a
+    narrow pointed face with a wide toothy grin, glowing yellow eyes, two
+    short curved black horns and long pointed ears. Bare chest, a tattered
+    black loincloth wrapped at the hips, black leather wraps on the wrists
+    and shins, clawed bare feet. No wings, no tail. Both clawed hands open
+    and empty, palms facing the thighs, the thumb and every clawed finger
+    held slightly apart so each one is separate.
+  style: stylised
+  height_mm: 1680
+  budget: 8000
+
+- name: Imp Female
+  text: >-
+    A lean, nimble female imp demon of wiry build with deep red skin, a
+    narrow pointed face with a sly toothy grin, glowing yellow eyes, two
+    long swept-back black horns, long pointed ears and a short black
+    mohawk. A black leather wrap round the chest, a tattered black
+    loincloth wrapped at the hips, black leather wraps on the wrists and
+    shins, clawed bare feet. No wings, no tail. Both clawed hands open and
+    empty, palms facing the thighs, the thumb and every clawed finger held
+    slightly apart so each one is separate.
+  style: stylised
+  height_mm: 1600
+  budget: 8000
+
+- name: Hill Orc Male
+  text: >-
+    A muscular male hill orc of heavy build with yellowish-green skin, a
+    broad face with a heavy brow, two small lower tusks, small dark eyes
+    and long black hair tied back. A dented iron half-helmet, a short
+    studded brown leather armour shirt to the waist, a wide belt, a short
+    dark fur kilt to the knee, bare muscular arms with leather bracers,
+    crude leather boots. Both hands open and empty, palms facing the
+    thighs, the thumb and every finger held slightly apart so each one is
+    separate.
+  style: stylised
+  height_mm: 1800
+  budget: 8000
+
+- name: Hill Orc Female
+  text: >-
+    A muscular female hill orc of strong build with yellowish-green skin,
+    a broad face with a heavy brow, two small lower tusks, small dark eyes
+    and long black hair in a thick braid. A dented iron half-helmet, a
+    short studded brown leather armour shirt to the waist, a wide belt, a
+    short dark fur kilt to the knee, bare muscular arms with leather
+    bracers, crude leather boots. Both hands open and empty, palms facing
+    the thighs, the thumb and every finger held slightly apart so each one
+    is separate.
+  style: stylised
+  height_mm: 1720
+  budget: 8000
+
+- name: Ghoul Male
+  text: >-
+    A hunched, gaunt male ghoul with grey-green mottled skin, long thin
+    arms reaching to the knees, long dark claws, sunken white eyes, a bald
+    scabbed scalp, a lipless mouth with jagged teeth, a ragged grey
+    loincloth, bare feet with long toes. Wiry, starved build, but standing
+    upright on two legs. Both clawed hands open and empty, palms facing
+    the thighs, the thumb and every clawed finger held slightly apart so
+    each one is separate.
+  style: stylised
+  height_mm: 1600
+  budget: 8000
+
+- name: Ghoul Female
+  text: >-
+    A hunched, gaunt female ghoul with grey-green mottled skin, long thin
+    arms reaching to the knees, long dark claws, sunken white eyes, lank
+    grey hair hanging to the shoulders, a lipless mouth with jagged teeth,
+    a ragged grey shift to mid-thigh, bare feet with long toes. Wiry,
+    starved build, but standing upright on two legs. Both clawed hands
+    open and empty, palms facing the thighs, the thumb and every clawed
+    finger held slightly apart so each one is separate.
+  style: stylised
+  height_mm: 1550
+  budget: 8000

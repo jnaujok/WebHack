@@ -1,46 +1,199 @@
-# WebHack four-legged monsters (src/combat.js MONSTER_TYPES), for the M7 quadruped template.
+# Every four-legged WebHack monster (src/combat.js MONSTER_TYPES), old and new, for the quadruped
+# template. height_mm is the ground to the top of the raised head, standing (guide 1.2).
 # Run with: bh batch 2026-12-21-quadrupeds.yaml   Game-side notes: 2026-12-21-quadrupeds.game.yaml
-# height_mm is the ground to the top of the raised head, standing (guide 1.2); the shoulder heights
-# are the game's current models (src/monsters.js).
+# Written for the harness guide of 2026-12-21 (46-bone humanoids with three-joint fingers, grip points
+# and a Grip clip; 25-bone quadrupeds; 43-bone winged creatures). Hands are asked open with the
+# fingers apart, as the concept pictures now want. No gpu key: the harness picks it.
+- name: Sewer Rat
+  text: >-
+    A giant sewer rat the size of a small dog standing square on four thin
+    legs: a hunched, lean body with coarse grey-brown fur, a long pointed
+    snout with whiskers, small red eyes, round pink ears, pink clawed feet
+    and a long hairless pink tail held out behind, clear of the legs. Seen
+    from the side.
+  body: quadruped
+  style: stylised
+  height_mm: 300
+  budget: 8000
+
 - name: Jackal
   text: >-
-    A lean wild jackal standing square on four thin legs: sandy tawny fur with
-    a pale cream belly and throat, a narrow pointed muzzle, large upright
-    pointed ears, amber eyes and a bushy black-tipped tail held out behind,
-    clear of the legs. Seen from the side.
+    A lean wild jackal standing square on four thin legs: sandy tawny fur
+    with a pale cream belly and throat, a narrow pointed muzzle, large
+    upright pointed ears, amber eyes and a bushy black-tipped tail held
+    out behind, clear of the legs. Seen from the side.
   body: quadruped
   style: stylised
   height_mm: 550
   budget: 8000
 
+- name: Fox
+  text: >-
+    A red fox standing square on four slim black-stockinged legs: bright
+    russet-orange fur, a white chest, throat and muzzle tip, a narrow
+    pointed muzzle, large upright pointed black-backed ears, amber eyes
+    and a big bushy white-tipped tail held out behind, clear of the legs.
+    Seen from the side.
+  body: quadruped
+  style: stylised
+  height_mm: 450
+  budget: 8000
+
+- name: Coyote
+  text: >-
+    A coyote standing square on four slim legs: grizzled grey-tan fur with
+    rusty legs and a pale cream throat and belly, a narrow pointed muzzle,
+    large upright pointed ears, yellow eyes and a bushy black-tipped tail
+    held out behind, clear of the legs. Seen from the side.
+  body: quadruped
+  style: stylised
+  height_mm: 650
+  budget: 8000
+
+- name: Dingo
+  text: >-
+    A dingo, a lean wild dog standing square on four strong legs: short
+    ginger-gold fur with white socks, chest and tail tip, a wedge-shaped
+    head with a medium muzzle, upright pointed ears, amber eyes and a
+    bushy tail held out behind, clear of the legs. Seen from the side.
+  body: quadruped
+  style: stylised
+  height_mm: 700
+  budget: 8000
+
 - name: Wolf
   text: >-
-    A grey timber wolf standing square on four strong legs: thick grey fur,
-    paler cream on the belly, chest and muzzle, a long snout, upright pointed
-    ears, yellow eyes and a bushy tail held out behind, clear of the legs.
-    Seen from the side.
+    A grey timber wolf standing square on four strong legs: thick grey
+    fur, paler cream on the belly, chest and muzzle, a long snout, upright
+    pointed ears, yellow eyes and a bushy tail held out behind, clear of
+    the legs. Seen from the side.
   body: quadruped
   style: stylised
   height_mm: 1000
   budget: 8000
 
-- name: Warg
+- name: Large Dog
   text: >-
-    A huge, menacing black wolf the size of a pony, standing square on four
-    massive legs: shaggy coal-black fur, a broad heavy head with bared fangs,
-    upright ears, glowing gold eyes, a thick bushy tail held out behind, clear
-    of the legs. Seen from the side.
+    A big, heavy war-hound like a mastiff standing square on four thick
+    legs: short dark brindle-brown fur, a broad head with a short black
+    muzzle and loose jowls, folded ears, brown eyes, a studded leather
+    collar and a long thick tail held out behind, clear of the legs. Seen
+    from the side.
   body: quadruped
   style: stylised
-  height_mm: 1350
+  height_mm: 950
+  budget: 8000
+
+- name: Jaguar
+  text: >-
+    A jaguar standing square on four powerful legs: golden-yellow fur
+    covered in black rosettes, a white belly and throat, a broad heavy
+    head with short rounded ears, green-yellow eyes and a long spotted
+    tail held out behind, clear of the legs. Seen from the side.
+  body: quadruped
+  style: stylised
+  height_mm: 850
+  budget: 8000
+
+- name: Lynx
+  text: >-
+    A lynx standing square on four long, thick legs with big furry paws:
+    thick grey-buff fur with faint dark spots, a pale belly, a ruff of fur
+    framing the face, tall black ear tufts, yellow-green eyes and a short
+    black-tipped bobbed tail held out behind, clear of the legs. Seen from
+    the side.
+  body: quadruped
+  style: stylised
+  height_mm: 700
+  budget: 8000
+
+- name: Panther
+  text: >-
+    A black panther standing square on four powerful legs: sleek glossy
+    jet-black fur with faint darker rosettes, a broad head with short
+    rounded ears, bright green eyes and a long black tail held out behind,
+    clear of the legs. Seen from the side.
+  body: quadruped
+  style: stylised
+  height_mm: 850
+  budget: 8000
+
+- name: Tiger
+  text: >-
+    A big tiger standing square on four powerful legs: orange fur with
+    bold black stripes, a white belly, chest and cheeks, a broad heavy
+    head with short rounded white-spotted ears, amber eyes and a long
+    striped tail held out behind, clear of the legs. Seen from the side.
+  body: quadruped
+  style: stylised
+  height_mm: 1150
+  budget: 8000
+
+- name: Rothe
+  text: >-
+    A rothe, a squat, shaggy, musk-ox-like herd beast standing square on
+    four short thick legs with cloven hooves: long dark brown shaggy fur
+    hanging to the knees, a low heavy head with a blunt snout, two short
+    curved horns sweeping down and forward, small red eyes and a short
+    tufted tail held out behind, clear of the legs. Seen from the side.
+  body: quadruped
+  style: stylised
+  height_mm: 1000
+  budget: 8000
+
+- name: Pony
+  text: >-
+    A sturdy pony standing square on four short strong legs with hooves:
+    shaggy chestnut-brown coat, a thick dark mane, a short broad head with
+    a white blaze, small ears, dark eyes and a long dark tail held out
+    behind, clear of the legs. Seen from the side.
+  body: quadruped
+  style: stylised
+  height_mm: 1300
+  budget: 8000
+
+- name: Horse
+  text: >-
+    A riding horse standing square on four long legs with hooves: a glossy
+    bay-brown coat, black mane and lower legs, a long head with alert
+    ears, dark eyes and a long black tail held out behind, clear of the
+    legs. Seen from the side.
+  body: quadruped
+  style: stylised
+  height_mm: 1750
+  budget: 8000
+
+- name: Warhorse
+  text: >-
+    A huge black warhorse standing square on four massive feathered legs
+    with big hooves: a glossy coal-black coat, long thick black mane, a
+    heavy arched neck and long head with dark eyes, a plain dark leather
+    bridle and a long black tail held out behind, clear of the legs. Seen
+    from the side.
+  body: quadruped
+  style: stylised
+  height_mm: 2000
+  budget: 8000
+
+- name: Gray Unicorn
+  text: >-
+    A gray unicorn standing square on four slender legs with cloven silver
+    hooves: a dappled silver-grey coat, a flowing pale grey mane, a
+    goat-like tuft of beard, a long head with a single long, straight,
+    spiralled ivory horn from the brow, blue eyes and a lion-like tufted
+    tail held out behind, clear of the legs. Seen from the side.
+  body: quadruped
+  style: stylised
+  height_mm: 1700
   budget: 8000
 
 - name: Winter Wolf
   text: >-
-    A large frost wolf standing square on four strong legs: thick snow-white
-    fur with a pale blue-grey sheen, frost-rimed fur on the shoulders, a long
-    snout, upright pointed ears, icy pale-blue glowing eyes and a bushy white
-    tail held out behind, clear of the legs. Seen from the side.
+    A large frost wolf standing square on four strong legs: thick snow-
+    white fur with a pale blue-grey sheen, frost-rimed fur on the
+    shoulders, a long snout, upright pointed ears, icy pale-blue glowing
+    eyes and a bushy white tail held out behind, clear of the legs. Seen
+    from the side.
   body: quadruped
   style: stylised
   height_mm: 1200
@@ -50,34 +203,58 @@
   text: >-
     A young hell hound, a lean demonic dog standing square on four legs:
     short rust-red fur darkening to black on the legs, a blunt muzzle with
-    small fangs, short pointed ears, glowing orange eyes, wisps of ember glow
-    along its spine, a short thin tail held out behind, clear of the legs.
-    Seen from the side.
+    small fangs, short pointed ears, glowing orange eyes, wisps of ember
+    glow along its spine, a short thin tail held out behind, clear of the
+    legs. Seen from the side.
   body: quadruped
   style: stylised
   height_mm: 850
   budget: 8000
 
+- name: Leocrotta
+  text: >-
+    A leocrotta: a fast, hyena-like beast the size of a horse, standing
+    square on four long legs with hooves. A lion-like tawny body with a
+    dark bristly mane along the neck, a long badger-striped head with a
+    wide mouth showing a single ridge of bone instead of teeth, small
+    round ears, orange eyes and a tufted tail held out behind, clear of
+    the legs. Seen from the side.
+  body: quadruped
+  style: stylised
+  height_mm: 1450
+  budget: 8000
+
+- name: Warg
+  text: >-
+    A huge, menacing black wolf the size of a pony, standing square on
+    four massive legs: shaggy coal-black fur, a broad heavy head with
+    bared fangs, upright ears, glowing gold eyes, a thick bushy tail held
+    out behind, clear of the legs. Seen from the side.
+  body: quadruped
+  style: stylised
+  height_mm: 1350
+  budget: 8000
+
 - name: Hell Hound
   text: >-
     A large demonic hound standing square on four muscular legs: short
-    blood-red fur scorched black at the paws, a broad heavy head with bared
-    fangs, swept-back pointed ears, glowing yellow-orange eyes, glowing ember
-    cracks along the spine and a whip-like tail held out behind, clear of the
-    legs. Seen from the side.
+    blood-red fur scorched black at the paws, a broad heavy head with
+    bared fangs, swept-back pointed ears, glowing yellow-orange eyes,
+    glowing ember cracks along the spine and a whip-like tail held out
+    behind, clear of the legs. Seen from the side.
   body: quadruped
   style: stylised
   height_mm: 1300
   budget: 8000
 
-- name: Leocrotta
+- name: Titanothere
   text: >-
-    A leocrotta: a fast, hyena-like beast the size of a horse, standing square
-    on four long legs with hooves. A lion-like tawny body with a dark bristly
-    mane along the neck, a long badger-striped head with a wide mouth showing a
-    single ridge of bone instead of teeth, small round ears, orange eyes and a
-    tufted tail held out behind, clear of the legs. Seen from the side.
+    A titanothere, a colossal prehistoric rhinoceros-like beast standing
+    square on four pillar-like legs: thick wrinkled slate-grey hide, a
+    massive humped shoulder, a long low head with a broad blunt Y-shaped
+    bony horn on the nose, small dark eyes, small round ears and a short
+    thin tail held out behind, clear of the legs. Seen from the side.
   body: quadruped
   style: stylised
-  height_mm: 1450
+  height_mm: 2600
   budget: 8000

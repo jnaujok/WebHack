@@ -316,6 +316,14 @@ export function createAudio() {
         },
         step: () => noise({ duration: 0.05, gain: 0.07, type: 'lowpass', freq: 320 }),
         door: () => tone({ type: 'sawtooth', freq: 120, freqEnd: 170, duration: 0.55, gain: 0.12, filter: { type: 'bandpass', freq: 650, Q: 9 }, vibrato: { rate: 13, depth: 15 } }),
+        // A lock: picks scratching at the pins, and the clack of a bolt drawn back.
+        pick: () => {
+            for (let k = 0; k < 4; k++) noise({ duration: 0.03, gain: 0.08, type: 'highpass', freq: 3000 + k * 400, delay: k * 0.11 });
+        },
+        unlock: () => {
+            noise({ duration: 0.05, gain: 0.18, type: 'bandpass', freq: 1800 });
+            tone({ type: 'square', freq: 420, freqEnd: 260, duration: 0.12, gain: 0.08, delay: 0.06, filter: { type: 'lowpass', freq: 1500 } });
+        },
         shopBell: () => {
             tone({ freq: 1046.5, duration: 1.2, gain: 0.12 });
             tone({ freq: 1568, duration: 1.0, gain: 0.08, delay: 0.12 });

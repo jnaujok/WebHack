@@ -132,7 +132,7 @@ export const onlineMethods = {
         if (handler) handler.call(this, message);
     },
 
-    onWelcome({ id, depth, seed, players, monsters, items = [], remains = [], looted = [], surfaces = [], collapseIn }) {
+    onWelcome({ id, depth, seed, players, monsters, items = [], remains = [], looted = [], surfaces = [], unlocked = null, collapseIn }) {
         if (depth !== this.depth || seed !== this.runSeed) return; // an answer for a floor we've left
         this.netId = id;
         this.netReady = true;
@@ -159,6 +159,9 @@ export const onlineMethods = {
             if (m.hp < m.type.maxHp) m.model.hurt(m.hp / m.type.maxHp);
         }
         this.syncLoot(items, remains, looted);
+        // Locks others have opened already (doors by edge key, chests by prop index).
+        for (const door of unlocked?.doors ?? []) this.unlocked({ door: String(door), by: null });
+        for (const prop of unlocked?.props ?? []) this.unlocked({ prop: Math.trunc(prop), by: null });
         this.takeSurfaces(surfaces);
         for (const player of players) if (player.id !== id) this.addOther(player);
         const count = this.others.size;
@@ -759,11 +762,21 @@ const SERVER_MESSAGES = {
         this.updateHud();
     },
 
+    // A lock opened (by us or someone else), or our try at one failed (lock-play.js).
+    unlocked({ door, prop, by, how, key }) {
+        this.unlocked({ door: door === undefined ? undefined : String(door), prop: prop === undefined ? undefined : Math.trunc(prop), by, how, key });
+    },
+
+    unlockFailed(message) {
+        this.lockFailed(message);
+    },
+
     searched(message) {
         this.removeSearched(message);
     },
 
-    found({ body, prop, name, find }) {
+    found({ body, prop, name, find, locked }) {
+        if (locked) return; // the lock was tried instead (the browser only sends a search for a chest it thinks open)
         if (!find) return this.log('Someone got there first.');
         const searchable = prop !== undefined ? SEARCHABLE[this.plan.decor.props[prop]?.piece]?.name ?? 'pile' : name;
         this.takeSearchFind(searchable, body !== undefined, find);

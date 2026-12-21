@@ -11,6 +11,7 @@ import { lightRadius } from './character.js';
 import { createDecorProp, createPoolWater, createDrips } from './props.js';
 import { writeSave } from './save.js';
 import { SEARCHABLE } from './inventory.js';
+import { lockedDoorSet } from './locks.js';
 import { planFloor, completePlan } from './floor-plan.js';
 import { bandFor, bandByKey, startsBand } from './depth-bands.js';
 import { floorRandom, shuffled } from './random.js';
@@ -64,7 +65,7 @@ export const levelMethods = {
             // Saves from older versions may lack parts of the plan; those are filled in now,
             // kept clear of anything already standing.
             const keep = [...(saved.monsters ?? []), ...(saved.items ?? []), ...(saved.traps ?? [])].map(({ i, j }) => [i, j]);
-            completePlan(this.dungeon, this.plan, this.cell, (name) => this.floorRandom(name), keep);
+            completePlan(this.dungeon, this.plan, this.cell, (name) => this.floorRandom(name), keep, depth);
         } else {
             // The whole floor follows from the run's seed and the depth (floor-plan.js).
             fresh = planFloor(this.runSeed, depth);
@@ -78,6 +79,7 @@ export const levelMethods = {
         this.levelStartTime = this.time;
         this.levelDamage = 0;
         this.dungeon.blocked = new Set(this.plan.decor.blocked.map(([i, j]) => cellKey(i, j)));
+        this.dungeon.locked = lockedDoorSet(this.plan); // locked doors still shut (locks.js)
         this.pools = new Set(this.plan.decor.pools.map(([i, j]) => cellKey(i, j)));
         this.heights = computeHeights(this.dungeon, this.plan.terrain, this.plan.decor.pools);
         this.createFloorPlan();
@@ -88,6 +90,7 @@ export const levelMethods = {
         this.setupWater(); // before the decor, which shows the water
         this.createDecor();
         this.createProps();
+        this.createLocks();
         this.createSafeWards();
         if (saved) {
             this.createMonsters(saved.monsters);

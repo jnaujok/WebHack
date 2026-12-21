@@ -17,7 +17,7 @@ export const saveMethods = {
             hero: structuredClone(this.hero),
             totalKills: this.totalKills,
             level: {
-                dungeon: { ...this.dungeon, doorEdges: [...this.dungeon.doorEdges], blocked: undefined }, // blocked comes from plan.decor
+                dungeon: { ...this.dungeon, doorEdges: [...this.dungeon.doorEdges], blocked: undefined, locked: undefined }, // blocked comes from plan.decor, locked from plan.locks
                 plan: this.plan,
                 cell: this.cell,
                 levelKills: this.levelKills,

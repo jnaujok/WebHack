@@ -1,0 +1,40 @@
+# Game-side notes for 2026-12-21-quadrupeds.yaml. blender-harness never reads this file.
+# Copy each job's out/character.glb to `target` (the key, or the key in kebab case). The game sees
+# the Tail bone and uses the creature moves: Idle, Walk and Run from the harness; a bite and lunge,
+# a flinch and a roll onto the side on death made game-side. No weapon. Falls back to the game's
+# own four-legged model while the file is missing.
+- name: Jackal
+  id: jackal
+  target: public/assets/models/generated/monsters/jackal.glb
+  role: weak, fast, comes in packs; floors 1+
+  replaces: procedural quadruped, 45 cm at the shoulder
+
+- name: Wolf
+  id: wolf
+  target: public/assets/models/generated/monsters/wolf.glb
+  role: melee, packs; replaces a procedural quadruped, 80 cm at the shoulder
+
+- name: Warg
+  id: warg
+  target: public/assets/models/generated/monsters/warg.glb
+  role: deep floors; replaces a procedural quadruped, 1.1 m at the shoulder
+
+- name: Winter Wolf
+  id: winterWolf
+  target: public/assets/models/generated/monsters/winter-wolf.glb
+  role: deep floors; replaces a procedural quadruped, 95 cm at the shoulder
+
+- name: Hell Hound Pup
+  id: hellHoundPup
+  target: public/assets/models/generated/monsters/hell-hound-pup.glb
+  role: replaces a procedural quadruped, 70 cm at the shoulder
+
+- name: Hell Hound
+  id: hellHound
+  target: public/assets/models/generated/monsters/hell-hound.glb
+  role: deep floors; replaces a procedural quadruped, 1.05 m at the shoulder
+
+- name: Leocrotta
+  id: leocrotta
+  target: public/assets/models/generated/monsters/leocrotta.glb
+  role: deep floors; replaces a procedural quadruped, 1.1 m at the shoulder

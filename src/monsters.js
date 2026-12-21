@@ -5,9 +5,9 @@
 // Animation Library; skeletons and slimes, which the kits don't have, are built from primitives.
 // Rigged models fall back to primitives if not loaded.
 import * as THREE from 'three';
-import { getModel, isLoaded, characterClips, attachSkinned, trimToBones, attachAtRest, ANIMATION_LIBRARY } from './models.js';
+import { getModel, isLoaded, characterClips, attachSkinned, trimToBones, ANIMATION_LIBRARY } from './models.js';
 import {
-    generatedMonsterPaths, hasGeneratedModel, createGeneratedRig, fistPosition, seatBelowGuard, swingPose, bitePose, flinchPose, applyTurns, FALLEN_TURNS,
+    generatedMonsterPaths, hasGeneratedModel, createGeneratedRig, holdInHand, swingPose, bitePose, flinchPose, applyTurns, FALLEN_TURNS,
     WALK_SPEED_PER_LEG, RUN_SPEED_PER_LEG,
 } from './generated-characters.js';
 
@@ -848,10 +848,7 @@ function createGeneratedMonster(path, spec, stepSeconds) {
         // depend on which rigger made it). Giants keep their scaled-up weapon.
         const weapon = spec.weapon.make === 'club' ? createClub() : getModel(spec.weapon.path);
         weapon.scale.setScalar(spec.scale ?? 1);
-        const fist = fistPosition(rig, 'Right');
-        const aim = new THREE.Euler(Math.PI / 2 - 0.5, 0, 0); // forward and up
-        attachAtRest(character, 'RightHand', weapon, fist, aim);
-        seatBelowGuard(rig, 'Right', weapon, fist, aim);
+        holdInHand(rig, 'Right', weapon, new THREE.Euler(Math.PI / 2 - 0.5, 0, 0), { clearGuard: true }); // forward and up
     }
 
     // A winged monster flies at head height, bobbing as it flaps.

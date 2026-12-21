@@ -30,24 +30,30 @@ wherever it isn't, so the files can arrive one at a time. Check `ok`, `failed` a
 first (guide section 4.2): H6 or H7 alone is usually fine for a monster, H2 to H5 means ask again
 with another `seed`.
 
-## Which characters fit now, and which wait for M7
+## Which characters fit now
 
-The harness makes humanoids only (two arms, two legs, upright) until milestone M7.
+The harness makes humanoids and, since milestone M7, four-legged (`body: quadruped`) and winged
+(`body: winged`) creatures. Since M7 humanoids also have a thumb and a fingers bone on each hand,
+grip points (`RightHandGrip`, `LeftHandGrip`) and a Grip pose: the game holds weapons and the torch
+at the grip points and closes the hands when a model has them (`holdInHand` in
+`src/generated-characters.js`), so re-running the heroes and humanoid monsters gives them real fists.
 
-**Humanoid, requested now (18):** the three heroes; goblin, kobold, skeleton, imp, hill orc, ghoul,
+**Humanoid (18):** the three heroes; goblin, kobold, skeleton, imp, hill orc, ghoul,
 leprechaun, owlbear, ogre, human mummy, gargoyle, rock troll, vampire, lich and the troll boss.
 
 - Asked without the parts the rig can't move yet: the kobold's tail, the imp's wings and tail, and the
   vampire's and lich's capes and robes. Since M6 robes hold up in the walk, so the lich has a second
-  request in a long robe (`2026-12-20-lich-robe.yaml`). Re-run the imp with `body: winged` after M7 if its wings are wanted.
+  request in a long robe (`2026-12-20-lich-robe.yaml`). Re-run the imp with `body: winged` if its wings are wanted.
 - The owlbear, ogre, rock troll and troll boss are squat or very wide, which the guide says rig less
   well: check `pose_walk_12.png` before using them.
 
-**Waiting for M7 (14):**
+**Creatures (M7):**
 
-- Quadrupeds (`body: quadruped`): jackal, sewer rat, wolf, warg, winter wolf, hell hound pup, hell hound, leocrotta.
-- Winged (`body: winged`): vampire bat.
-- Six or eight legs (body plan to confirm when M7 lands): giant ant, soldier ant, giant beetle, giant spider, scorpion.
+- In the game (2026-12-20 casts): sewer rat (the harness's giant rat) and vampire bat (its giant bat).
+- Four-legged, requested in `2026-12-21-quadrupeds.yaml`: jackal, wolf, warg, winter wolf, hell hound
+  pup, hell hound, leocrotta.
+- Still refused by the harness (six or eight legs): giant ant, soldier ant, giant beetle, giant
+  spider, scorpion. They keep the game's own models.
 
 **Staying as they are (8):** slime, acid blob, ochre jelly, gelatinous cube, floating eye, yellow
 mold and gas spore have no limbs, so the game's own squash-and-wobble models fit them better than a

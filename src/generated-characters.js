@@ -12,7 +12,7 @@
 // turning bones after the mixer has run. Its riggers give the bones different axes ("rolls"), so
 // bones are turned about the character's own axes (turnBone), never about a bone's local ones.
 import * as THREE from 'three';
-import { getModel, getAnimations, isLoaded } from './models.js';
+import { getModel, getAnimations, isLoaded, attachAtRest } from './models.js';
 
 export const GENERATED_FOLDER = 'generated/';
 export const generatedHeroPath = (calling) => `${GENERATED_FOLDER}heroes/${calling}.glb`;
@@ -210,6 +210,41 @@ export function seatBelowGuard(rig, side, weapon, fist, rotation) {
 }
 const GUARD_GAP = 0.005; // between the top of the fist and the guard (1.8 m tall)
 
+const FINGER_TRACK = /Hand(Thumb|Index)\d*\./; // the thumb and fingers bones' tracks
+/** A copy of `clip` with only its thumb and finger tracks (`keep` true) or only the rest. */
+export function fingersOnly(clip, keep) {
+    const copy = clip.clone();
+    copy.tracks = copy.tracks.filter((track) => FINGER_TRACK.test(track.name) === keep);
+    return copy;
+}
+
+/**
+ * Puts `object` in a hand. A model with grip points (since M7: `RightHandGrip`, `LeftHandGrip`,
+ * guide 5.4) holds it there, in the middle of the closed fist, its +y along the handle out of the
+ * thumb side: no offset to tune. An older model holds it at fistPosition, turned to `rotation`
+ * (character space, in the idle pose). With `clearGuard`, a sword is slid up until its guard
+ * clears the fist (seatBelowGuard).
+ */
+export function holdInHand(rig, side, object, rotation = new THREE.Euler(), { clearGuard = false } = {}) {
+    const grip = rig.character.getObjectByName(`${side}HandGrip`);
+    if (grip) {
+        const scale = object.scale.clone();
+        grip.add(object);
+        object.position.set(0, 0, 0);
+        object.quaternion.identity();
+        object.scale.copy(scale);
+        if (clearGuard) {
+            const turn = rig.character.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(grip.getWorldQuaternion(new THREE.Quaternion()));
+            seatBelowGuard(rig, side, object, restPosition(rig.character, grip.name), new THREE.Euler().setFromQuaternion(turn));
+        }
+        return object;
+    }
+    const fist = fistPosition(rig, side);
+    attachAtRest(rig.character, `${side}Hand`, object, fist, rotation);
+    if (clearGuard) seatBelowGuard(rig, side, object, fist, rotation);
+    return object;
+}
+
 /**
  * Sets up a copy of a generated model: { character, mixer, idle, walk, run, bones, height, hipHeight,
  * creature, winged, resetPose() }. walk and run are the same action when the file has no Run clip. The loops all play;
@@ -233,14 +268,25 @@ export function createGeneratedRig(path) {
     const height = new THREE.Box3().setFromObject(character).max.y;
     const hipHeight = restPosition(character, 'Hips').y;
 
+    // Since M7 a humanoid's hands close: a Grip pose keys the thumb and finger bones (guide 5.4). It
+    // plays on top of the loops, which then leave those bones alone, so the fists stay closed.
+    const gripClip = clip('Grip') && fingersOnly(clip('Grip'), true);
+    const loopClip = (name) => (gripClip ? fingersOnly(clip(name), false) : clip(name));
+
     const mixer = new THREE.AnimationMixer(character);
-    const idle = mixer.clipAction(clip('Idle'));
-    const walk = mixer.clipAction(clip(winged ? 'Fly' : 'Walk'));
-    const run = !winged && clip('Run') ? mixer.clipAction(clip('Run')) : walk;
+    const idle = mixer.clipAction(loopClip('Idle'));
+    const walk = mixer.clipAction(loopClip(winged ? 'Fly' : 'Walk'));
+    const run = !winged && clip('Run') ? mixer.clipAction(loopClip('Run')) : walk;
     idle.time = Math.random() * idle.getClip().duration;
     for (const loop of new Set([idle, walk, run])) {
         loop.play();
         if (loop !== idle) loop.setEffectiveWeight(0);
+    }
+    if (gripClip) {
+        const fists = mixer.clipAction(gripClip);
+        fists.setLoop(THREE.LoopOnce);
+        fists.clampWhenFinished = true;
+        fists.play();
     }
     // Stand in the idle pose from the start, so gear placed now (attachAtRest, fistPosition) sits
     // where it should for the pose seen most: Idle lowers the arms from the rest A-pose, which would

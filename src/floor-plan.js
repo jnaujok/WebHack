@@ -10,6 +10,8 @@ import { planDecor } from './decor.js';
 import { randomPotionType } from './potions.js';
 import { floorRandom } from './random.js';
 import { bandFor, bandByKey } from './depth-bands.js';
+import { planLocks, lockedDoorSet } from './locks.js';
+import { SEARCHABLE } from './inventory.js';
 
 export const SECOND_SAFE_ROOM_CHANCE = 0.5; // besides the merchant's room, which is always safe
 
@@ -18,7 +20,8 @@ export const SECOND_SAFE_ROOM_CHANCE = 0.5; // besides the merchant's room, whic
  * `streamFor(name)`. New floors start with none of these; saves from older versions may lack some,
  * so `keep` lists squares already occupied (monsters, items, traps) that the decor must leave clear.
  */
-export function completePlan(dungeon, plan, cell, streamFor, keep = []) {
+export function completePlan(dungeon, plan, cell, streamFor, keep = [], depth = 1) {
+    const freshDecor = !plan.decor;
     // Safe rooms: the merchant's, and sometimes one more (never the troll's or the start).
     if (!plan.safeRooms) {
         const random = streamFor('safe-rooms');
@@ -35,6 +38,15 @@ export function completePlan(dungeon, plan, cell, streamFor, keep = []) {
     for (const [i, j] of plan.market?.guild?.cells ?? []) clear.push([i, j], [i - plan.market.guild.dir[0], j - plan.market.guild.dir[1]]);
     plan.terrain ??= planTerrain(dungeon, plan, streamFor('terrain'));
     plan.decor ??= planDecor(dungeon, plan, clear, streamFor('decor'));
+    // Locked doors and chests, and the keys to them (locks.js). A floor saved before locks existed
+    // gets none: its rooms may already hold the hero, or what they dropped.
+    if (!plan.locks) {
+        plan.locks = freshDecor
+            ? planLocks(dungeon, plan, cell, depth, roomIndexGrid(dungeon), (piece) => !!SEARCHABLE[piece], streamFor('locks'), clear)
+            : { doors: [], chests: [], keys: [] };
+    }
+    plan.unlocked ??= { doors: [], props: [] };
+    dungeon.locked = lockedDoorSet(plan);
     if (!plan.litRooms) {
         const random = streamFor('lit-rooms');
         plan.litRooms = dungeon.rooms.map((_, n) => n).filter((n) => n === plan.bossRoom || n === plan.shopRoom || random() < bandByKey(plan.band).torchChance);
@@ -54,7 +66,7 @@ export function planFloor(seed, depth) {
     const cell = { i: startRoom.x + (startRoom.width >> 1), j: startRoom.y + (startRoom.height >> 1) };
     const plan = planLevel(dungeon, 0, cell, streamFor('places'));
     plan.band = bandFor(depth).key; // the depth band: room themes, torches and the colour of the dark
-    completePlan(dungeon, plan, cell, streamFor);
+    completePlan(dungeon, plan, cell, streamFor, [], depth);
     const roomIndex = roomIndexGrid(dungeon);
     const safe = (i, j) => plan.safeRooms.includes(roomIndex[i][j]);
     const monsters = spawnMonsters(dungeon, plan, cell, depth, streamFor('monsters'))

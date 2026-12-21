@@ -21,7 +21,8 @@ The server runs the monsters for everyone (`src/monster-ai.js`) and settles thei
 | `pray` | | Pray to turn the unholy in sight. The server rolls it and answers `prayed`. |
 | `health` | `health` | My hero's health changed here (a potion, healing, a passive wound). 0 means I fell. |
 | `pickup` | | Pick up everything on my square. |
-| `search` | `body` (a body's id) or `prop` (a furniture index in the plan's decor) | Search it, if it is within reach. |
+| `search` | `body` (a body's id) or `prop` (a furniture index in the plan's decor) | Search it, if it is within reach. A locked chest answers `found` with `locked: true`. |
+| `unlock` | `door` (a locked door's edge key) or `prop` (a locked chest's index), `how` (`key` or `pick`) | Try the lock, if it is within reach. A key must be on the sheet (the server takes it); a pick rolls the hero's Lock Picking odds, one try every 1.2 seconds. |
 | `buff` | `name`, `seconds` | I drank a potion with a lasting effect (stoneskin, fire resistance...). Capped at the potion's own length. |
 | `sheet` | `hero` | My character sheet changed (gear, skills, coin). Checked once a second, and sent before every `cast`, `caltrop`, `trap` and `pray`. |
 | `leave` | | Leave the floor. Closing the socket does the same. |
@@ -33,7 +34,7 @@ The server runs the monsters for everyone (`src/monster-ai.js`) and settles thei
 
 | `t` | Fields | Meaning |
 | --- | --- | --- |
-| `welcome` | `id`, `seed`, `depth`, `start`, `players`, `monsters`, `items`, `remains`, `looted`, `surfaces` | You are in. `id` is your player id on this floor. `surfaces` is the water still frozen or boiled off, as in `surface`. |
+| `welcome` | `id`, `seed`, `depth`, `start`, `players`, `monsters`, `items`, `remains`, `looted`, `surfaces`, `unlocked` | You are in. `id` is your player id on this floor. `surfaces` is the water still frozen or boiled off, as in `surface`. `unlocked` is `{ doors, props }`: the locks opened so far. |
 | `joined` | `player` (`id`, `name`, `i`, `j`, `dead`, `calling`, `weapon`) | Someone arrived. |
 | `left` | `id` | Someone left. |
 | `moved` | `id`, `i`, `j` | Another player stepped. |
@@ -62,6 +63,8 @@ The server runs the monsters for everyone (`src/monster-ai.js`) and settles thei
 | `gone` | `ids` | These items were picked up. |
 | `found` | `body` or `prop`, `name`, `find` | What your search turned up, or `find: null` if someone got there first. |
 | `searched` | `body` or `prop` | Someone else searched it. |
+| `unlocked` | `door` or `prop`, `by` (a player id), `how` (`key` or `pick`), `key` (the key used) | A lock was opened. If it was your key, your own copy goes now. |
+| `unlockFailed` | `door` or `prop`, `why` (`pick`, `key`, `skill`, `open`, `reach` or `busy`) | Your try at a lock failed. |
 | `fallen` | `id`, `by` | A player died. |
 | `error` | `error` | The last message was refused. |
 | `floors` | `floors`: `[{ depth, players }]`, deepest first | The answer to `where`. A new character starts on the deepest one, caught up by src/catch-up.js. |

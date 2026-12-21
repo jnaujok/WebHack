@@ -13,6 +13,7 @@ import {
     assignHotbar, clearHotbar, hotbarKeyOf, takeOne, rollSearch, isEmptyFind, takeFind,
 } from './inventory.js';
 import { PIECES } from './decor.js';
+import { stashedKey } from './locks.js';
 import { compass, iconImage } from './shared.js';
 
 export const inventoryMethods = {
@@ -49,6 +50,9 @@ export const inventoryMethods = {
     },
 
     search() {
+        // A locked door faced, or a locked chest, gets its lock tried instead (lock-play.js).
+        const locked = this.lockTarget();
+        if (locked) return this.tryUnlock(locked);
         const target = this.searchTarget();
         if (!target) return;
         if (this.net) {
@@ -64,7 +68,8 @@ export const inventoryMethods = {
             this.remains = this.remains.filter((r) => r !== target.body);
             this.levelGroup.remove(target.body.model);
         } else {
-            find = rollSearch(target.piece, this.depth);
+            const wasLocked = !!this.plan.locks?.chests.some((c) => c.prop === target.index);
+            find = rollSearch(target.piece, this.depth, Math.random, { wasLocked, stash: stashedKey(this.plan, target.index) });
             this.plan.looted.push(target.index);
             this.searchables = this.searchables.filter((s) => s.index !== target.index);
         }
@@ -134,6 +139,7 @@ export const inventoryMethods = {
             merchant: plan.market?.merchants.find((m) => canReach(this.dungeon, cell, m))?.kind,
             guild: this.atGuild(),
             search: this.searchTarget(),
+            lock: this.lockSituation(),
             boxes: this.hero.boxes.length,
             safe: this.isSafe(cell.i, cell.j),
         };
@@ -173,6 +179,13 @@ export const inventoryMethods = {
         const { hero } = this;
         const { use } = good;
         let message;
+        if (use.unlock) {
+            // A key is used on the lock in front of the hero (it is spent only if it opens it).
+            if (this.inventoryOpen) this.toggleInventory(false);
+            const target = this.lockTarget();
+            if (!target) return this.log('There is no lock here to try it on. You jiggle it in the air, meaningfully.');
+            return this.tryUnlock(target);
+        }
         if (use.heal) {
             if (hero.health >= hero.maxHealth) return this.log(`You're not hurt, and the ${good.name.toLowerCase()} is not getting any fresher. Save it.`);
             const healed = Math.min(use.heal, hero.maxHealth - hero.health);

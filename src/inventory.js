@@ -15,6 +15,7 @@
 import { ITEMS } from './loot.js';
 import { POTIONS, potionCount, addPotion, removePotion, randomPotionType } from './potions.js';
 import { itemIcon, potionIcon } from './icons.js';
+import { KEYS, lockGradeFor } from './locks.js';
 
 export const CATEGORIES = [
     { key: 'equipment', name: 'Equipment', empty: 'Nothing worn but hope, and hope has no armor rank.' },
@@ -31,7 +32,8 @@ const ICON_DIR = '/assets/models/rpg-items/icons/';
 const icon = (name) => `${ICON_DIR}${name}.png`;
 
 // The odds and ends in hero.bag. `use`: what using one does (the game carries it out):
-//   heal (health), rest (fatigue removed), clearStun, clue ('stairs' | 'monsters').
+//   heal (health), rest (fatigue removed), clearStun, clue ('stairs' | 'monsters'),
+//   unlock (a key: the lock faced or in reach is tried, see locks.js).
 // `value`: what a merchant pays for one (copper pieces). `anyTime`: usable while stunned or held.
 export const GOODS = {
     // Food Items
@@ -55,6 +57,10 @@ export const GOODS = {
     skullCoin: { name: 'Foreign Skull Coin', category: 'garbage', icon: 'Coin_Skull', value: 5, text: 'Currency of a kingdom that no longer exists. They took the exchange rate with them.' },
     // Quest Clues
     scrawledMap: { name: 'Scrawled Directions', category: 'clues', icon: 'Parchment', value: 0, use: { clue: 'stairs' }, text: 'A dead crawler\'s notes on the way down. Read it to learn which way the stairs lie. One reading, then it crumbles. Dramatic.' },
+    // Keys (locks.js): each opens one lock of its grade or lower, and stays in it.
+    ironKey: { name: 'Iron Key', category: 'clues', icon: 'Key1', value: 10, use: { unlock: 'simple' }, text: 'Opens one simple lock, door or chest. It stays in the lock. Locks are greedy like that. Walk into the lock, or press E at it.' },
+    brassKey: { name: 'Brass Key', category: 'clues', icon: 'Key2', value: 25, use: { unlock: 'good' }, text: 'Opens one good lock, or a simple one. Polished by a thousand nervous thumbs.' },
+    masterKey: { name: 'Master Key', category: 'clues', icon: 'Key4', value: 60, use: { unlock: 'masterwork' }, text: 'Opens any one lock on any floor, masterwork included. Somebody, somewhere, is very upset about losing this.' },
     fieldNotes: { name: 'Field Notes of a Nervous Scout', category: 'clues', icon: 'Book1_Open', value: 0, use: { clue: 'monsters' }, text: 'Tallies of everything still alive on this floor, and where the nearest of it lurks. Read once; the ink is mostly tears.' },
 };
 
@@ -267,18 +273,20 @@ export const SEARCHABLE = {
 };
 
 // Loot tables: [weight, what]. What is 'nothing', 'money' (copper, x depth), 'potion', 'caltrops',
-// 'rope' (one trap's worth each), or a GOODS key. `rolls`: how many draws.
+// 'rope' (one trap's worth each), 'key' (a key for a lock of this depth's usual grade), or a GOODS key. `rolls`: how many draws.
 const TABLES = {
     pantry: { rolls: 1, entries: [[5, 'nothing'], [4, 'ration'], [3, 'drumstick'], [3, 'driedFish'], [1, 'soupBone'], [1, 'money'], [1, 'pebble']] },
-    storage: { rolls: 2, entries: [[6, 'nothing'], [3, 'money'], [2, 'potion'], [2, 'rope'], [2, 'caltrops'], [1, 'ration'], [1, 'padlock'], [1, 'rustyKey'], [1, 'loneGlove'], [1, 'pepPills']] },
-    treasure: { rolls: 3, entries: [[2, 'nothing'], [5, 'money'], [3, 'potion'], [1, 'crackedGem'], [1, 'tinChalice'], [1, 'skullCoin'], [1, 'smellingSalts'], [1, 'scrawledMap']] },
+    storage: { rolls: 2, entries: [[6, 'nothing'], [3, 'money'], [2, 'potion'], [2, 'rope'], [2, 'caltrops'], [1, 'ration'], [1, 'padlock'], [1, 'rustyKey'], [1, 'loneGlove'], [1, 'pepPills'], [1, 'key']] },
+    treasure: { rolls: 3, entries: [[2, 'nothing'], [5, 'money'], [3, 'potion'], [1, 'crackedGem'], [1, 'tinChalice'], [1, 'skullCoin'], [1, 'smellingSalts'], [1, 'scrawledMap'], [1, 'key']] },
+    // A chest that was locked: the lock kept the last crawler out, so there is more left in it.
+    lockedTreasure: { rolls: 4, entries: [[1, 'nothing'], [6, 'money'], [4, 'potion'], [2, 'crackedGem'], [1, 'tinChalice'], [1, 'skullCoin'], [1, 'smellingSalts'], [1, 'pepPills'], [1, 'key']] },
     books: { rolls: 1, entries: [[6, 'nothing'], [2, 'ogrePoetry'], [2, 'scrawledMap'], [2, 'fieldNotes'], [1, 'money']] },
     table: { rolls: 1, entries: [[5, 'nothing'], [3, 'drumstick'], [2, 'soupBone'], [1, 'driedFish'], [1, 'tinChalice'], [1, 'money']] },
     bed: { rolls: 1, entries: [[5, 'nothing'], [3, 'money'], [1, 'loneGlove'], [1, 'pepPills'], [1, 'smellingSalts'], [1, 'fieldNotes']] },
     armory: { rolls: 1, entries: [[3, 'nothing'], [4, 'caltrops'], [3, 'rope'], [1, 'loneGlove']] },
-    grave: { rolls: 1, entries: [[5, 'nothing'], [3, 'money'], [2, 'spareSkull'], [1, 'brokenHeart'], [1, 'skullCoin'], [1, 'potion'], [1, 'scrawledMap']] },
+    grave: { rolls: 1, entries: [[5, 'nothing'], [3, 'money'], [2, 'spareSkull'], [1, 'brokenHeart'], [1, 'skullCoin'], [1, 'potion'], [1, 'scrawledMap'], [1, 'key']] },
     rubbish: { rolls: 1, entries: [[7, 'nothing'], [3, 'pebble'], [1, 'loneGlove'], [1, 'rustyKey'], [1, 'money']] },
-    remains: { rolls: 1, entries: [[6, 'nothing'], [2, 'drumstick'], [1, 'soupBone'], [2, 'spareSkull'], [1, 'brokenHeart'], [1, 'skullCoin'], [1, 'rustyKey'], [1, 'smellingSalts'], [1, 'fieldNotes']] },
+    remains: { rolls: 1, entries: [[6, 'nothing'], [2, 'drumstick'], [1, 'soupBone'], [2, 'spareSkull'], [1, 'brokenHeart'], [1, 'skullCoin'], [1, 'rustyKey'], [1, 'smellingSalts'], [1, 'fieldNotes'], [1, 'key']] },
 };
 
 // What the System AI says when a search turns up nothing. Original lines, shuffled per search.
@@ -306,16 +314,22 @@ function addOutcome(find, what, depth, random) {
         find.potions[type] = (find.potions[type] ?? 0) + 1;
     } else if (what === 'caltrops') find.caltrops += 2 + Math.floor(random() * 3);
     else if (what === 'rope') find.snares += 1;
+    else if (what === 'key') addOutcome(find, KEYS[lockGradeFor(depth, random)], depth, random);
     else if (GOODS[what]) find.goods[what] = (find.goods[what] ?? 0) + 1;
 }
 
-/** What searching a decor piece turns up at this depth (null if it can't be searched). */
-export function rollSearch(piece, depth = 1, random = Math.random) {
+/**
+ * What searching a decor piece turns up at this depth (null if it can't be searched). `wasLocked`:
+ * a chest whose lock was opened (it holds more); `stash`: the grade of a key hidden in it for a
+ * locked door (locks.js), which is always found.
+ */
+export function rollSearch(piece, depth = 1, random = Math.random, { wasLocked = false, stash = null } = {}) {
     const spot = SEARCHABLE[piece];
     if (!spot) return null;
-    const table = TABLES[spot.table];
+    const table = TABLES[wasLocked ? 'lockedTreasure' : spot.table];
     const find = emptyFind();
     for (let n = 0; n < table.rolls; n++) addOutcome(find, drawFrom(table.entries, random), depth, random);
+    if (stash && KEYS[stash]) addOutcome(find, KEYS[stash], depth, random);
     return find;
 }
 

@@ -71,6 +71,7 @@ function handle(room, id, message) {
         case 'bump': return room.bump(id, Math.trunc(message.id));
         case 'pray': return room.pray(id);
         case 'search': return room.search(id, message);
+        case 'unlock': return room.unlock(id, message);
         default: return null;
     }
 }

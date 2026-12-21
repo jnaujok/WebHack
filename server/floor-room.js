@@ -24,6 +24,9 @@ import { roomAbilities } from './room-abilities.js';
 import { roomWater } from './room-water.js';
 import { Waters } from '../src/water.js';
 import { rollRemains, rollSearch, SEARCHABLE } from '../src/inventory.js';
+import { keyFor, spendKey, rollPick, markUnlocked, chestLock, stashedKey, PICK_SECONDS } from '../src/locks.js';
+import { pickLockChance } from '../src/character.js';
+import { edgeKey } from '../src/dungeon.js';
 
 export const MONSTER_SIGHT = 6; // as in the browser (src/shared.js)
 export const TICK_SECONDS = 0.05; // the room's clock steps 20 times a second
@@ -33,6 +36,7 @@ export const FLOOR_SECONDS = 15 * 60;
 export const TIMER_WARNINGS = [300, 60, 30, 10]; // seconds left when everyone is warned
 
 const UNIT_STEPS = new Set(['1,0', '-1,0', '0,1', '0,-1']);
+const NEIGHBOUR_STEPS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 const text = (value, fallback) => (typeof value === 'string' ? value.slice(0, 40) : fallback);
 
 const key = (i, j) => `${i},${j}`;
@@ -99,6 +103,7 @@ export class FloorRoom {
             [id, {
                 t: 'welcome', id, seed: this.seed, depth: this.depth, start: this.start, collapseIn: this.collapseIn, players: this.playerList(), monsters: this.monsterList(),
                 items: [...this.items.values()], remains: [...this.remains.values()].map(({ find, ...body }) => body), looted: [...this.looted],
+                unlocked: this.plan.unlocked,
                 surfaces: this.waters.snapshot(this.time),
             }],
             [{ except: id }, { t: 'joined', player: this.describe(player) }],
@@ -427,8 +432,56 @@ export class FloorRoom {
         const index = Math.trunc(Number(prop));
         const placed = this.plan.decor.props[index];
         if (!placed || !SEARCHABLE[placed.piece] || !near(placed) || this.looted.has(index)) return [[id, { t: 'found', prop: index, find: null }]];
+        if (chestLock(this.plan, index)) return [[id, { t: 'found', prop: index, find: null, locked: true }]];
         this.looted.add(index);
-        return [[id, { t: 'found', prop: index, find: rollSearch(placed.piece, this.depth) }], [{ except: id }, { t: 'searched', prop: index }]];
+        const wasLocked = this.plan.locks.chests.some((c) => c.prop === index);
+        const find = rollSearch(placed.piece, this.depth, Math.random, { wasLocked, stash: stashedKey(this.plan, index) });
+        return [[id, { t: 'found', prop: index, find }], [{ except: id }, { t: 'searched', prop: index }]];
+    }
+
+    /**
+     * A player tries a lock within reach: a locked door (`door`, its edge key) on the edge of their
+     * square, or a locked chest (`prop`, its index). `how` is 'key' (the server checks the sheet for
+     * a key that fits, and takes it) or 'pick' (the server rolls the hero's Lock Picking odds, one
+     * try every PICK_SECONDS). An opened lock is news for everyone ('unlocked').
+     */
+    unlock(id, { door, prop, how }) {
+        const player = this.players.get(id);
+        if (!player || player.state.dead) return [];
+        const where = door !== undefined ? { door: String(door) } : { prop: Math.trunc(Number(prop)) };
+        const refuse = (why) => [[id, { t: 'unlockFailed', ...where, why }]];
+        const { cell } = player.state;
+        let lock;
+        if (where.door !== undefined) {
+            lock = this.plan.locks.doors.find((d) => d.edge === where.door);
+            const touches = lock && NEIGHBOUR_STEPS.some(([di, dj]) => edgeKey(cell.i, cell.j, cell.i + di, cell.j + dj) === where.door);
+            if (!touches) return refuse('reach');
+            if (!this.dungeon.locked.has(where.door)) return refuse('open');
+        } else {
+            const placed = this.plan.decor.props[where.prop];
+            const di = (placed?.i ?? Infinity) - cell.i;
+            const dj = (placed?.j ?? Infinity) - cell.j;
+            const near = (di === 0 && dj === 0) || (Math.abs(di) + Math.abs(dj) === 1 && canMove({ ...this.dungeon, blocked: null }, cell.i, cell.j, di, dj));
+            if (!placed || !near) return refuse('reach');
+            lock = chestLock(this.plan, where.prop);
+            if (!lock) return refuse('open');
+        }
+        if (this.time < (player.state.pickReadyAt ?? 0)) return refuse('busy');
+        let key;
+        if (how === 'key') {
+            key = keyFor(player.hero, lock.grade);
+            if (!key) return refuse('key');
+            spendKey(player.hero, key); // the browser takes its own copy when it hears 'unlocked'
+            player.state.pickReadyAt = this.time + 0.3;
+        } else {
+            const chance = pickLockChance(player.hero, lock.grade);
+            if (!chance) return refuse('skill');
+            player.state.pickReadyAt = this.time + PICK_SECONDS - 0.1; // a little slack for the network
+            if (!rollPick(chance)) return refuse('pick');
+        }
+        markUnlocked(this.plan, where);
+        if (where.door !== undefined) this.dungeon.locked.delete(where.door);
+        return [['all', { t: 'unlocked', ...where, by: id, how: how === 'key' ? 'key' : 'pick', key }]];
     }
 
     // ---- What players report about themselves ----

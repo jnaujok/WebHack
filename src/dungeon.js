@@ -195,7 +195,10 @@ export function canMove(dungeon, i, j, di, dj) {
     if (from === EMPTY || to === EMPTY) return false;
     // Squares filled by heavy furniture (dungeon.blocked: a Set of "i,j") can't be walked or seen through.
     if (dungeon.blocked?.has(`${i + di},${j + dj}`)) return false;
-    return from === to || dungeon.doorEdges.has(edgeKey(i, j, i + di, j + dj));
+    if (from === to) return true;
+    const edge = edgeKey(i, j, i + di, j + dj);
+    // A locked door (dungeon.locked: a Set of edge keys, see locks.js) stays shut until it is opened.
+    return dungeon.doorEdges.has(edge) && !dungeon.locked?.has(edge);
 }
 
 /**

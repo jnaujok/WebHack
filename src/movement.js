@@ -5,6 +5,7 @@ import { canMove, edgeKey, ROOM } from './dungeon.js';
 import { STALLS } from './market.js';
 import { STEP_SECONDS, NEIGHBOURS, cellKey } from './shared.js';
 import { isHeld } from './hero-state.js';
+import { lockedDoorAt } from './locks.js';
 
 export const movementMethods = {
     // ---- Movement and fog of war ----
@@ -38,6 +39,9 @@ export const movementMethods = {
         const guild = this.plan.market?.guild;
         if (guild && this.atGuild() && di === guild.dir[0] && dj === guild.dir[1]) return this.openGuild();
         if (!canMove(this.dungeon, i, j, di, dj)) {
+            // Walking into a locked door tries its lock: a key that fits, or the picks.
+            const locked = lockedDoorAt(this.plan, this.dungeon, i, j, di, dj);
+            if (locked) return this.tryUnlock({ door: locked.edge, grade: locked.grade, name: 'door' });
             if (this.count('wallBumps') === 20) this.achieve('wallBumps');
             return;
         }
@@ -48,6 +52,7 @@ export const movementMethods = {
             this.audio.play('door');
             this.achieve('firstDoor');
         }
+        this.enteredThroughLock(i, j, di, dj);
         if (this.isSafe(i + di, j + dj) && !this.isSafe(i, j)) {
             this.achieve('safeRoom');
             const boxes = this.hero.boxes.length;

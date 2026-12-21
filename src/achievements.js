@@ -30,6 +30,21 @@ export const ACHIEVEMENTS = {
         text: 'One hundred searches. There is no drawer in this dungeon you have not opened. Some of them have filed restraining orders.',
         reward: { type: 'goblin', tier: 2 },
     },
+    keyHolder: {
+        title: 'Key Performance Indicator',
+        text: 'You opened a lock with its key. The way locks were designed to be opened. The audience is thrilled. The audience is asleep.',
+        reward: null,
+    },
+    lockPicker: {
+        title: 'Breaking And Entering',
+        text: 'You picked a lock. The dungeon\'s insurers have been notified, and they have raised your premiums.',
+        reward: { type: 'goblin', tier: 0 },
+    },
+    lockedRoom: {
+        title: 'Members Only',
+        text: 'You got into a locked room. Whatever was worth locking away is now your problem.',
+        reward: { type: 'adventurer', tier: 1 },
+    },
     unboxing: {
         title: 'Unboxing Video',
         text: 'You opened your first loot box. The audience would like you to know they skipped to the end.',

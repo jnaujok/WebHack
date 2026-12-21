@@ -210,7 +210,7 @@ export function seatBelowGuard(rig, side, weapon, fist, rotation) {
 }
 const GUARD_GAP = 0.005; // between the top of the fist and the guard (1.8 m tall)
 
-const FINGER_TRACK = /Hand(Thumb|Index)\d*\./; // the thumb and fingers bones' tracks
+const FINGER_TRACK = /Hand(Thumb|Index|Middle|Ring)\d*\./; // the thumb and finger joints' tracks (guide 5.4: three joints each)
 /** A copy of `clip` with only its thumb and finger tracks (`keep` true) or only the rest. */
 export function fingersOnly(clip, keep) {
     const copy = clip.clone();

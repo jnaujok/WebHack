@@ -134,9 +134,11 @@ void body;
     const clip = new THREE.AnimationClip('Grip', 0.04, [
         new THREE.QuaternionKeyframeTrack('RightHandThumb1.quaternion', [0], [0, 0, 0, 1]),
         new THREE.QuaternionKeyframeTrack('RightHandIndex1.quaternion', [0], [0, 0, 0, 1]),
+        new THREE.QuaternionKeyframeTrack('RightHandMiddle2.quaternion', [0], [0, 0, 0, 1]),
+        new THREE.QuaternionKeyframeTrack('LeftHandRing3.quaternion', [0], [0, 0, 0, 1]),
         new THREE.QuaternionKeyframeTrack('RightArm.quaternion', [0], [0, 0, 0, 1]),
     ]);
-    check('Grip keeps only the thumb and finger tracks', gen.fingersOnly(clip, true).tracks.map((t) => t.name).join() === 'RightHandThumb1.quaternion,RightHandIndex1.quaternion');
+    check('Grip keeps only the thumb and finger tracks', gen.fingersOnly(clip, true).tracks.map((t) => t.name).join() === 'RightHandThumb1.quaternion,RightHandIndex1.quaternion,RightHandMiddle2.quaternion,LeftHandRing3.quaternion');
     check('the loops leave the fingers to Grip', gen.fingersOnly(clip, false).tracks.map((t) => t.name).join() === 'RightArm.quaternion');
 
     const held = gen.createGeneratedRig('generated/monsters/goblin.glb');

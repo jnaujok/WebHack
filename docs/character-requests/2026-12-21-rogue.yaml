@@ -1,6 +1,6 @@
 # WebHack Rogue hero, to match the 2026-12-20 heroes. Run with: bh batch 2026-12-21-rogue.yaml
-# Game-side notes: 2026-12-21-rogue.game.yaml. Since M7 the hands get a thumb and fingers bone and
-# grip points, so the game closes them round the weapon and torch.
+# Game-side notes: 2026-12-21-rogue.game.yaml. Since the 2026-12-21 guide the hands have three-joint
+# thumb, index, middle and ring fingers plus grip points, so the game closes them round the weapon and torch.
 - name: WebHack Rogue
   text: >-
     A young human rogue woman of lean, wiry build. Olive skin, sharp dark
@@ -10,7 +10,8 @@
     black belt with three small pouches and an empty dagger sheath at the
     right hip, dark leather bracers, close-fitting black trousers, soft black
     knee-high boots. A thin leather strap across the chest, nothing on the
-    back. Bare head. Hands empty and open.
+    back. Bare head. Both hands open and empty, palms in, the thumb and
+    every finger held slightly apart so each one is separate.
   style: stylised
   height_mm: 1700
   budget: 20000

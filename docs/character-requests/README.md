@@ -33,8 +33,8 @@ with another `seed`.
 ## Which characters fit now
 
 The harness makes humanoids and, since milestone M7, four-legged (`body: quadruped`) and winged
-(`body: winged`) creatures. Since M7 humanoids also have a thumb and a fingers bone on each hand,
-grip points (`RightHandGrip`, `LeftHandGrip`) and a Grip pose: the game holds weapons and the torch
+(`body: winged`) creatures. Humanoids now have 46 bones: three-joint thumb, index, middle and ring
+fingers on each hand (the ring finger carries the little finger too), grip points (`RightHandGrip`, `LeftHandGrip`) and a Grip pose: the game holds weapons and the torch
 at the grip points and closes the hands when a model has them (`holdInHand` in
 `src/generated-characters.js`), so re-running the heroes and humanoid monsters gives them real fists.
 

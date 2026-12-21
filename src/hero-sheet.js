@@ -13,6 +13,7 @@ import {
 } from './character.js';
 import { itemIcon, potionIcon, boxIcon } from './icons.js';
 import { normalizeInventory, hotbarKeyOf } from './inventory.js';
+import { cleanColours } from './tint.js';
 import { SQUARE_SIZE, signed, iconImage } from './shared.js';
 import { reviveHeroState } from './hero-state.js';
 
@@ -39,7 +40,7 @@ export const heroSheetMethods = {
     // (Re)builds the hero's 3D model for the current class, keeping its place in the world.
     setHeroModel() {
         const old = this.player;
-        this.warrior = createWarrior({ torchRadius: lightRadius(this.hero) * SQUARE_SIZE, calling: this.hero.calling, weapon: this.hero.weapon, body: this.hero.body });
+        this.warrior = createWarrior({ torchRadius: lightRadius(this.hero) * SQUARE_SIZE, calling: this.hero.calling, weapon: this.hero.weapon, body: this.hero.body, colours: this.hero.colours });
         this.player = this.warrior.group;
         if (old) {
             this.player.position.copy(old.position);
@@ -54,6 +55,7 @@ export const heroSheetMethods = {
         hero.calling ??= 'warrior';
         hero.weapon ??= CALLINGS[hero.calling].weapon;
         hero.body ??= defaultBody(hero.calling); // saves from before heroes came in both bodies
+        hero.colours = cleanColours(hero.colours); // skin, hair and clothing colours chosen at creation
         hero.fatigue ??= FATIGUE.rested;
         hero.casts ??= {};
         hero.achievements ??= {};
@@ -141,18 +143,41 @@ export const heroSheetMethods = {
             button.append(el('strong', '', key === 'male' ? 'Male' : 'Female'));
             bodies.append(button);
         }
+        // Colours: only generated heroes with a tint mask can be recoloured (tint.js).
+        const regions = this.warrior?.colourRegions ?? {};
+        const colours = el('div', 'class-picker colour-picker');
+        colours.append(el('span', 'class-label', 'Colours'));
+        const REGION_NAMES = { skin: 'Skin', hair: 'Hair', cloth: 'Clothes', cloth2: 'Trim' };
+        for (const [key, own] of Object.entries(regions)) {
+            const label = el('label', 'colour-option', REGION_NAMES[key]);
+            const input = el('input');
+            input.type = 'color';
+            input.value = hero.colours[key] ?? own;
+            input.dataset.colour = key;
+            input.dataset.focus = `colour-${key}`;
+            label.prepend(input);
+            colours.append(label);
+        }
+        if (Object.keys(regions).length) {
+            const reset = el('button', 'colour-reset', 'Original colours');
+            reset.dataset.action = 'colours-reset';
+            reset.dataset.focus = 'colours-reset';
+            colours.append(reset);
+        }
         const missingStart = calling.skills
             .filter((key) => skillLevel(hero, key) === 0)
             .map((key) => `${SKILLS[key].short} (needs ${missingPrerequisites(SKILLS[key], 1, hero.scores, hero).join(', ')})`);
         if (missingStart.length) classes.append(el('p', 'points-warning', `Not yet trained: ${missingStart.join('; ')}. Raise those scores, or roll again.`));
 
-        this.dom.creationBody.replaceChildren(intro, classes, bodies, summary, this.characterSheet({ showBase: true, allocate: true }));
+        this.dom.creationBody.replaceChildren(intro, classes, bodies, ...(Object.keys(regions).length ? [colours] : []), summary, this.characterSheet({ showBase: true, allocate: true }));
         // Keep keyboard focus on the button that was pressed (the panel is rebuilt on every change).
         if (focus) this.dom.creationBody.querySelector(`[data-focus="${focus}"]`)?.focus();
     },
 
     rerollHero() {
+        const { colours } = this.hero;
         this.hero = this.newHero(this.hero.calling, this.hero.body);
+        this.hero.colours = colours; // a re-roll keeps the look
         this.audio.play('coin');
         this.renderCreation();
         this.updateHud();

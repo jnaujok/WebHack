@@ -3,6 +3,8 @@
 # Written for the harness guide of 2026-12-21 (46-bone humanoids with three-joint fingers, grip points
 # and a Grip clip; 25-bone quadrupeds; 43-bone winged creatures). Hands are asked open with the
 # fingers apart, as the concept pictures now want. No gpu key: the harness picks it.
+# For the tint masks (guide 5.8) each outfit has one main colour and one second colour, and the hair
+# differs from the clothes, so the game can recolour skin, hair and clothing.
 - name: Leprechaun Male
   text: >-
     A small leprechaun about three feet tall: a wiry little old man with a

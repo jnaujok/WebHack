@@ -1781,3 +1781,25 @@ body.touch.touch-paused #inventory {
 .leaderboard tr.you td {
     color: #ffd66b;
 }
+
+.colour-picker {
+    grid-template-columns: auto repeat(5, max-content) 1fr;
+    align-items: center;
+}
+
+.colour-option {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 13px;
+    color: #e8e0d0;
+}
+
+.colour-option input[type='color'] {
+    width: 34px;
+    height: 26px;
+    padding: 0;
+    border: 1px solid #6a5a40;
+    background: none;
+    cursor: pointer;
+}

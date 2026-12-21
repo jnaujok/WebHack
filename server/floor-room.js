@@ -37,6 +37,9 @@ export const TIMER_WARNINGS = [300, 60, 30, 10]; // seconds left when everyone i
 
 const UNIT_STEPS = new Set(['1,0', '-1,0', '0,1', '0,-1']);
 const NEIGHBOUR_STEPS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+// A hero's chosen skin, hair and clothing colours: known regions, '#rrggbb' only.
+const colours = (value) => Object.fromEntries(['skin', 'hair', 'cloth', 'cloth2']
+    .filter((k) => typeof value?.[k] === 'string' && /^#[0-9a-f]{6}$/i.test(value[k])).map((k) => [k, value[k]]));
 const text = (value, fallback) => (typeof value === 'string' ? value.slice(0, 40) : fallback);
 
 const key = (i, j) => `${i},${j}`;
@@ -583,7 +586,7 @@ export class FloorRoom {
         const { hero, state } = player;
         return {
             id: player.id, name: player.name, i: state.cell.i, j: state.cell.j, dead: state.dead,
-            calling: text(hero.calling, 'warrior'), weapon: text(hero.weapon, undefined), body: text(hero.body, undefined),
+            calling: text(hero.calling, 'warrior'), weapon: text(hero.weapon, undefined), body: text(hero.body, undefined), colours: colours(hero.colours),
         };
     }
 

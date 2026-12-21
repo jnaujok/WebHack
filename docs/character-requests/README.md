@@ -29,14 +29,18 @@ in the game at the grip points.
 Copy the job's `out/character.glb` to the `target` in the `.game.yaml`, under
 `public/assets/models/generated/`, and restart the game:
 
-- Heroes: `heroes/<class>-male.glb` and `heroes/<class>-female.glb`. The player picks the body when
-  making a hero. Until the new files exist, the older `warrior.glb`, `mage.glb` and `cleric.glb` stand
-  in for the body each class had before (male warrior and cleric, female mage), and the other bodies
-  use the kit look.
+- Heroes: `heroes/<class>-male.glb` and `heroes/<class>-female.glb` (all eight are in the game since
+  2026-12-21, from the harness's `models/heroes`). The player picks the body when making a hero.
 - Humanoid monsters: `monsters/<key in kebab case>-male.glb` and `-female.glb`. Each monster is drawn
   as one or the other, fixed by its id so everyone in a shared dungeon sees the same; if only one of
   the pair exists it is used for both, and the older one-body file (`hill-orc.glb`) after that.
 - Creatures: `monsters/<key in kebab case>.glb`.
+
+Recolouring (guide 5.8): a GLB with a tint mask lets the player pick skin, hair, clothes and trim
+colours at hero creation (`src/tint.js`, adapted from the harness's `tint.js`). The requests give each
+outfit one main and one second colour and hair unlike the clothes, so the mask finds all four. A
+hood worn up hides the hair, so the mages' hair can't be recoloured. Older casts can get a mask with
+`bh tint` without a GPU.
 
 Check `ok`, `failed` and the pose previews first (guide section 4.2): H6 or H7 alone is usually fine
 for a monster, H2 to H5 means ask again with another `seed`.

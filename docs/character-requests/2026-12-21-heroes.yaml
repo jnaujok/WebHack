@@ -3,6 +3,8 @@
 # Written for the harness guide of 2026-12-21 (46-bone humanoids with three-joint fingers, grip points
 # and a Grip clip; 25-bone quadrupeds; 43-bone winged creatures). Hands are asked open with the
 # fingers apart, as the concept pictures now want. No gpu key: the harness picks it.
+# For the tint masks (guide 5.8) each outfit has one main colour and one second colour, and the hair
+# differs from the clothes, so the game can recolour skin, hair and clothing.
 - name: WebHack Warrior Male
   text: >-
     A human warrior man of strong, broad-shouldered athletic build. Fair
@@ -65,7 +67,7 @@
 - name: WebHack Cleric Male
   text: >-
     A human cleric man of sturdy, thickset build. Ruddy skin,
-    close-cropped brown hair and a full brown beard, brown eyes. Off-white
+    close-cropped black hair and a full black beard, brown eyes. Off-white
     linen shirt with the sleeves rolled to the elbow under a short
     sleeveless brown wool tunic to mid-thigh, a plain gold sun emblem
     stitched on the chest, a rope belt with a small pouch, dark brown
@@ -79,7 +81,7 @@
 
 - name: WebHack Cleric Female
   text: >-
-    A human cleric woman of sturdy, strong build. Ruddy skin, brown hair
+    A human cleric woman of sturdy, strong build. Ruddy skin, black hair
     pulled back into a short low bun, brown eyes. Off-white linen shirt
     with the sleeves rolled to the elbow under a short sleeveless brown
     wool tunic to mid-thigh, a plain gold sun emblem stitched on the
@@ -95,15 +97,15 @@
 - name: WebHack Rogue Female
   text: >-
     A young human rogue woman of lean, wiry build. Olive skin, sharp dark
-    eyes, black hair cut short at the jaw, a thin pale scar across one
-    eyebrow. Fitted charcoal-grey leather jerkin to the hip over a dark
-    burgundy shirt, a black cloth hood lying down on the shoulders, a wide
-    black belt with three small pouches and an empty dagger sheath at the
-    right hip, dark leather bracers, close-fitting black trousers, soft
-    black knee-high boots. A thin leather strap across the chest, nothing
-    on the back. Bare head. Both hands open and empty, palms facing the
-    thighs, the thumb and every finger held slightly apart so each one is
-    separate.
+    eyes, copper-red hair cut short at the jaw, a thin pale scar across
+    one eyebrow. Fitted charcoal-grey leather jerkin to the hip over a
+    dark burgundy shirt, a black cloth hood lying down on the shoulders, a
+    wide black belt with three small pouches and an empty dagger sheath at
+    the right hip, dark leather bracers, close-fitting black trousers,
+    soft black knee-high boots. A thin leather strap across the chest,
+    nothing on the back. Bare head. Both hands open and empty, palms
+    facing the thighs, the thumb and every finger held slightly apart so
+    each one is separate.
   style: stylised
   height_mm: 1700
   budget: 20000
@@ -111,15 +113,15 @@
 - name: WebHack Rogue Male
   text: >-
     A young human rogue man of lean, wiry build. Olive skin, sharp dark
-    eyes, short black hair and dark stubble, a thin pale scar across one
-    eyebrow. Fitted charcoal-grey leather jerkin to the hip over a dark
-    burgundy shirt, a black cloth hood lying down on the shoulders, a wide
-    black belt with three small pouches and an empty dagger sheath at the
-    right hip, dark leather bracers, close-fitting black trousers, soft
-    black knee-high boots. A thin leather strap across the chest, nothing
-    on the back. Bare head. Both hands open and empty, palms facing the
-    thighs, the thumb and every finger held slightly apart so each one is
-    separate.
+    eyes, short copper-red hair and red stubble, a thin pale scar across
+    one eyebrow. Fitted charcoal-grey leather jerkin to the hip over a
+    dark burgundy shirt, a black cloth hood lying down on the shoulders, a
+    wide black belt with three small pouches and an empty dagger sheath at
+    the right hip, dark leather bracers, close-fitting black trousers,
+    soft black knee-high boots. A thin leather strap across the chest,
+    nothing on the back. Bare head. Both hands open and empty, palms
+    facing the thighs, the thumb and every finger held slightly apart so
+    each one is separate.
   style: stylised
   height_mm: 1770
   budget: 20000

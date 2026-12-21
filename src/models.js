@@ -13,6 +13,7 @@ import { OBJLoader } from 'three/addons/loaders/OBJLoader.js';
 import { MTLLoader } from 'three/addons/loaders/MTLLoader.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { cappedTexturesPlugin } from './textures.js';
+import { registerGltfTints } from './tint.js';
 
 export const MODEL_ROOT = '/assets/models/';
 export const ANIMATION_LIBRARY = 'animations/UAL1_Standard.glb';
@@ -24,6 +25,7 @@ const retargeted = new Map(); // model path -> { clipName: AnimationClip }
 
 async function loadGltf(url, onProgress) {
     const gltf = await gltfLoader.loadAsync(url, onProgress);
+    await registerGltfTints(gltf); // generated characters' tint masks (tint.js)
     return { scene: gltf.scene, animations: gltf.animations };
 }
 

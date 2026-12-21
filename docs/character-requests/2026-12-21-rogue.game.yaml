@@ -1,0 +1,9 @@
+# Game-side notes for 2026-12-21-rogue.yaml. blender-harness never reads this file.
+- name: WebHack Rogue
+  id: hero_rogue
+  target: public/assets/models/generated/heroes/rogue.glb
+  role: player character, Rogue class (the class is being added to src/character.js CALLINGS)
+  needs_clips: [Idle, Walk, Run, Grip, Attack, Cast, Hit, Death]   # Attack/Cast/Hit/Death made game-side
+  weapon: attached game-side at RightHandGrip (short blade)
+  props: lit torch at LeftHandGrip, game-side; no shield
+  check: the hood must lie down on the shoulders, not over the head (the mage wears hers up)

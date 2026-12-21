@@ -22,7 +22,7 @@ const LOOKS = {
         head: 'SuperHero_Male',
         clothes: ['character-outfits/outfits/Male_Ranger.gltf', 'base-characters/hair/Hair_SimpleParted.gltf', 'base-characters/hair/Hair_Beard.gltf'],
         hide: ['Male_Ranger_Head_Hood'], // bare-headed, with hair
-        weapon: 'sword',
+        weapon: 'longSword',
         shield: true,
     },
     mage: {
@@ -40,6 +40,14 @@ const LOOKS = {
         hide: [],
         weapon: 'warHammer',
         shield: true,
+    },
+    rogue: {
+        body: FEMALE,
+        head: 'Superhero_Female',
+        clothes: ['character-outfits/outfits/Female_Peasant.gltf', 'base-characters/hair/Hair_BuzzedFemale.gltf'],
+        hide: [],
+        weapon: 'shortSword',
+        shield: false,
     },
 };
 const SWORD = 'fantasy-props/Sword_Bronze.gltf'; // 1.13 m
@@ -68,6 +76,19 @@ export function createStaff() {
     group.add(cap);
     return group;
 }
+// The kits have no short sword: the bronze sword scaled to 0.73 m, gripped at the origin like it.
+const SHORT_SWORD_SCALE = 0.65;
+function createShortSword() {
+    const group = new THREE.Group(); // holds the scale (attaching sets the group's own)
+    const sword = getModel(SWORD);
+    sword.scale.setScalar(SHORT_SWORD_SCALE);
+    group.add(sword);
+    return group;
+}
+// How each weapon (character.js WEAPONS key) is swung, and what is drawn in the hand.
+const WEAPON_KIND = { longSword: 'sword', shortSword: 'sword', staff: 'staff', warHammer: 'warHammer' };
+const MAKE_WEAPON = { longSword: () => getModel(SWORD), shortSword: createShortSword, staff: () => createStaff(), warHammer: () => createWarHammer() };
+
 function createWarHammer() {
     if (isLoaded(WAR_HAMMER)) {
         // The pack's double hammer, scaled to 0.76 m and gripped 15% of the way up the shaft.
@@ -373,8 +394,9 @@ function createModelWarrior({ torchRadius, calling, weapon: carried }) {
 
     // Gear, placed in the rest pose (character space: +z forward).
     // The weapon in hand is the one the hero carries (character.js WEAPONS key), whatever the class.
-    const held = { longSword: 'sword', staff: 'staff', warHammer: 'warHammer' }[carried] ?? look.weapon;
-    const weapon = { sword: () => getModel(SWORD), staff: createStaff, warHammer: createWarHammer }[held]();
+    const weaponKey = MAKE_WEAPON[carried] ? carried : look.weapon;
+    const held = WEAPON_KIND[weaponKey];
+    const weapon = MAKE_WEAPON[weaponKey]();
     // The weapon's grip is at its origin with the business end along +y; the hand bone's +z points
     // out of the fist, so it lies along that with the grip in the palm (as for the orc warlord).
     character.getObjectByName('hand_r').add(weapon);
@@ -519,8 +541,9 @@ function createGeneratedWarrior({ path, torchRadius, calling, weapon: carried })
     });
 
     // Gear, placed in the rest pose (the bones' own axes depend on which rigger made them).
-    const held = { longSword: 'sword', staff: 'staff', warHammer: 'warHammer' }[carried] ?? look.weapon;
-    const weapon = { sword: () => getModel(SWORD), staff: createStaff, warHammer: createWarHammer }[held]();
+    const weaponKey = MAKE_WEAPON[carried] ? carried : look.weapon;
+    const held = WEAPON_KIND[weaponKey];
+    const weapon = MAKE_WEAPON[weaponKey]();
     // A sword or hammer points forward and up out of the fist. The staff is gripped at its middle
     // (createStaff grips it lower down, for the kit hero's two-handed moves) and held near level,
     // pointing forward, jewel first.

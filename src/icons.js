@@ -24,7 +24,7 @@ const POTION_ICONS = {
 };
 
 // Weapons (character.js WEAPONS).
-const WEAPON_ICONS = { longSword: 'Sword', staff: 'own/Staff', warHammer: 'Hammer_Double' };
+const WEAPON_ICONS = { longSword: 'Sword', staff: 'own/Staff', warHammer: 'Hammer_Double', shortSword: 'Dagger' };
 
 export const itemIcon = (key) => url(ITEM_ICONS[key]);
 export const potionIcon = (type) => url(POTION_ICONS[type]);

@@ -105,6 +105,14 @@ const CLERIC_PRIORITY = {
     social: ['character', 'leadership', 'socialization', 'beauty'],
 };
 
+// A rogue needs Manual Dexterity and Agility (Bladecraft, Trap Laying, Lock Picking) and Knowledge
+// (Trap Laying).
+const ROGUE_PRIORITY = {
+    physical: ['manualDexterity', 'agility', 'stamina', 'brawn'],
+    mental: ['knowledge', 'thought', 'willpower', 'wisdom'],
+    social: ['character', 'socialization', 'leadership', 'beauty'],
+};
+
 /**
  * Spends Additional Points for a build: first raising scores to `targets` ({ score: value }, e.g.
  * a class skill's prerequisites) where the points allow, then round-robin by priority.
@@ -179,6 +187,8 @@ export function rollCharacter(random = Math.random, calling = 'warrior') {
 export function setCalling(hero, calling) {
     hero.calling = calling;
     hero.weapon = CALLINGS[calling].weapon;
+    hero.caltrops = CALLINGS[calling].kit?.caltrops ?? 0; // the class's starting supplies
+    hero.snares = CALLINGS[calling].kit?.snares ?? 0;
     hero.skills = Object.fromEntries(CALLINGS[calling].skills.map((key) => [key, { level: 0, checks: 0, ready: false }]));
     return applyScores(hero);
 }
@@ -356,6 +366,24 @@ export const SKILLS = {
         use: 'every trap a monster springs',
         summary: 'Set snares for pursuing foes (T) from rope: trip wire 1d4 at level 1, up to a 5d6 pit at level 6. Snares hold a monster in place.',
     },
+    lockPicking: {
+        name: 'General Skills: Lock Picking',
+        short: 'Lock Picking',
+        learnable: true,
+        maxLevel: 10,
+        slots: 2,
+        monthsPerLevel: 1,
+        costMultiplier: 2,
+        prerequisites: [['manualDexterity', 11, 0.5], ['thought', 8, 0.5]],
+        // Chance in % to open a lock of each difficulty (simple, good, masterwork) by level. For the
+        // locked chests and doors to come; nothing is locked yet.
+        chance: [
+            [50, 20, 5], [60, 30, 10], [70, 40, 15], [75, 50, 20], [80, 55, 25],
+            [85, 60, 35], [90, 70, 45], [95, 75, 55], [95, 85, 65], [95, 90, 75],
+        ],
+        use: 'every lock you try',
+        summary: 'Open locked chests and doors without the key: better odds, and harder locks, with each level.',
+    },
     firstAid: {
         name: 'General Skills: First Aid',
         short: 'First Aid',
@@ -478,6 +506,9 @@ export const WEAPONS = {
     longSword: { name: 'Long sword', skill: 'longSword', sides: 12, blade: true, price: 200 },
     staff: { name: 'Staff', skill: 'staff', sides: 10, price: 50 }, // 72", used two-handed
     warHammer: { name: 'War hammer', skill: 'warHammer', sides: 8, price: 80 },
+    // The Rogue's: a light blade, trained by Bladecraft (no weapon skill of its own). Its price is
+    // half the long sword's (not in the Chapter 18 list).
+    shortSword: { name: 'Short sword', skill: 'bladecraft', sides: 6, blade: true, price: 100 },
 };
 
 export const CALLINGS = {
@@ -501,6 +532,14 @@ export const CALLINGS = {
         skills: ['prayer', 'divineHealing', 'warHammer'],
         priority: CLERIC_PRIORITY,
         summary: 'Devotion: Prayer and Healing, with a war hammer. Turns the unholy (P) and heals (H).',
+    },
+    rogue: {
+        name: 'Rogue',
+        weapon: 'shortSword',
+        skills: ['bladecraft', 'caltrops', 'trapLaying', 'lockPicking'],
+        priority: ROGUE_PRIORITY,
+        kit: { caltrops: 10, snares: 5 }, // a bag of caltrops and 50' of rope (CALTROPS_BAG, ROPE)
+        summary: 'Bladecraft with a short sword, Caltrops, Trap Laying and Lock Picking. Hurls caltrops (F) and lays traps (T); starts with a bag of caltrops and rope.',
     },
 };
 
@@ -590,6 +629,15 @@ export function weaponSkillLevel(hero) {
     const weapon = weaponOf(hero);
     const own = skillLevel(hero, weapon.skill);
     return weapon.blade ? Math.max(own, skillLevel(hero, 'bladecraft')) : own;
+}
+
+/** Lock grades, easiest first: the columns of SKILLS.lockPicking.chance. */
+export const LOCK_GRADES = ['simple', 'good', 'masterwork'];
+/** The % chance to pick a lock of `grade` (a LOCK_GRADES name): 0 without Lock Picking. */
+export function pickLockChance(hero, grade) {
+    const level = skillLevel(hero, 'lockPicking');
+    const column = LOCK_GRADES.indexOf(grade);
+    return level > 0 && column >= 0 ? SKILLS.lockPicking.chance[level - 1][column] : 0;
 }
 
 /** Whether a monster is unholy (undead, or a fiend such as an imp): prayer works against it. */

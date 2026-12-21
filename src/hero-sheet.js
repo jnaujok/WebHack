@@ -32,9 +32,7 @@ export const heroSheetMethods = {
     newHero(calling = 'warrior') {
         const hero = rollCharacter(Math.random, calling);
         hero.health = hero.maxHealth;
-        hero.potions = 1;
-        hero.caltrops = 0;
-        hero.snares = 0;
+        hero.potions = 1; // caltrops and rope come with the class (setCalling)
         return this.normalizeHero(hero);
     },
 

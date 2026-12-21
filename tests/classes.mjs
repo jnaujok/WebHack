@@ -2,11 +2,20 @@ import * as C from '../src/character.js';
 import { shopOffers } from '../src/shop.js';
 const fail = (m) => { console.log('FAIL', m); process.exitCode = 1; };
 // Class setup
-for (const calling of ['warrior', 'mage', 'cleric']) {
+for (const calling of ['warrior', 'mage', 'cleric', 'rogue']) {
   const h = C.rollCharacter(Math.random, calling);
   if (h.calling !== calling || h.weapon !== C.CALLINGS[calling].weapon) fail(`${calling} setup`);
   if (Object.keys(h.skills).join() !== C.CALLINGS[calling].skills.join()) fail(`${calling} skills`);
 }
+// The Rogue: a short sword trained by Bladecraft, and a bag of caltrops and rope to start with
+const r = C.rollCharacter(Math.random, 'rogue');
+if (r.weapon !== 'shortSword' || C.weaponOf(r).sides !== 6 || !C.weaponOf(r).blade) fail('rogue short sword');
+r.skills.bladecraft.level = 3; if (C.weaponBonus(r) !== 3 || C.weaponSkillLevel(r) !== 3) fail('short sword uses Bladecraft');
+if (r.caltrops !== 10 || r.snares !== 5) fail('rogue starting kit');
+if (!r.skills.lockPicking || C.SKILLS.lockPicking.chance.length !== C.SKILLS.lockPicking.maxLevel) fail('lock picking');
+r.skills.lockPicking.level = 0; if (C.pickLockChance(r, 'simple') !== 0) fail('no lock picking without the skill');
+r.skills.lockPicking.level = 1; if (C.pickLockChance(r, 'simple') !== 50 || C.pickLockChance(r, 'masterwork') !== 5 || C.pickLockChance(r, 'adamant') !== 0) fail('lock odds');
+C.setCalling(r, 'warrior'); if (r.caltrops !== 0 || r.snares !== 0) fail('changing class drops the rogue kit');
 // Fire needs Magecraft, Healing needs Prayer
 const m = C.rollCharacter(Math.random, 'mage');
 m.scores = { ...m.scores, knowledge: 9, willpower: 20, thought: 20 }; C.applyScores(m);
@@ -30,5 +39,5 @@ const learnMagic = wOffers.find(o => o.id === 'train-magecraft'); const learnFir
 if (!learnMagic) fail('warrior cannot learn magecraft');
 if (!learnFire || learnFire.available || !/Magecraft/.test(learnFire.reason ?? '')) fail(`fire should need magecraft: ${learnFire?.reason}`);
 // Builds never overspend
-for (let k = 0; k < 500; k++) for (const c of ['warrior','mage','cleric']) { const h = C.rollCharacter(Math.random, c); C.applyClassBuild(h); if (C.pointsLeft(h) < 0) fail('overspent'); }
+for (let k = 0; k < 500; k++) for (const c of ['warrior','mage','cleric','rogue']) { const h = C.rollCharacter(Math.random, c); C.applyClassBuild(h); if (C.pointsLeft(h) < 0) fail('overspent'); }
 console.log(process.exitCode ? 'some failed' : 'all class checks passed');

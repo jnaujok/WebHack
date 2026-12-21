@@ -1,6 +1,6 @@
-// Locked doors and chests in play: the iron bands and padlocks that show them, opening them with
-// a key or the Rogue's picks, and what the shared dungeon's server says about them (the rules are
-// in locks.js). These are FloorMap methods (app.js adds them to the class), so `this` is the game.
+// Locked doors and chests in play: the iron bands across locked doors, the "locked" symbol that
+// pops up over a lock when it is tried, opening locks with a key or the Rogue's picks, and what the
+// shared dungeon's server says about them (the rules are in locks.js). These are FloorMap methods (app.js adds them to the class), so `this` is the game.
 import * as THREE from 'three';
 import { edgeKey } from './dungeon.js';
 import { markUse } from './character.js';
@@ -10,11 +10,11 @@ import {
 } from './locks.js';
 import { cellKey } from './shared.js';
 
-// What each grade of lock looks like: plain iron, polished brass, or dark steel with a blue glint.
+// Each grade's colours: the bands on its doors and its symbol (iron, brass, or blued steel).
 const LOCK_LOOKS = {
-    simple: { band: 0x3a3a3e, lock: 0x8a8a90, emissive: 0x000000 },
-    good: { band: 0x4a3a22, lock: 0xc8a040, emissive: 0x201000 },
-    masterwork: { band: 0x1c2030, lock: 0x9ab0e0, emissive: 0x18306a },
+    simple: { band: 0x3a3a3e, lock: 0x8a8a90 },
+    good: { band: 0x4a3a22, lock: 0xc8a040 },
+    masterwork: { band: 0x1c2030, lock: 0x9ab0e0 },
 };
 const GRADE_NAMES = { simple: 'a simple lock', good: 'a good lock', masterwork: 'a masterwork lock' };
 const PICK_FAILURES = [
@@ -24,23 +24,54 @@ const PICK_FAILURES = [
 ];
 const KEY_NEEDED = { simple: 'any key', good: 'a brass or master key', masterwork: 'a master key' };
 
-function padlock(look) {
-    const group = new THREE.Group();
-    const metal = new THREE.MeshLambertMaterial({ color: look.lock, emissive: look.emissive });
-    const body = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.18, 0.08), metal);
-    const shackle = new THREE.Mesh(new THREE.TorusGeometry(0.065, 0.018, 6, 12, Math.PI), metal);
-    shackle.position.y = 0.09;
-    group.add(body, shackle);
-    return group;
+export const LOCK_SYMBOL_SECONDS = 1.4; // the "locked" symbol rises and fades over this long
+
+// A padlock symbol drawn on a canvas, coloured by grade: shut, or with its shackle swung open.
+const symbolTextures = new Map();
+function lockSymbol(grade, open) {
+    const id = `${grade}:${open}`;
+    if (symbolTextures.has(id)) return symbolTextures.get(id);
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 128;
+    const c = canvas.getContext('2d');
+    const colour = `#${(LOCK_LOOKS[grade] ?? LOCK_LOOKS.simple).lock.toString(16).padStart(6, '0')}`;
+    c.lineCap = 'round';
+    // The shackle (swung up and aside when open), then the body with a keyhole.
+    c.beginPath();
+    if (open) c.arc(44, 42, 24, Math.PI, Math.PI * 1.95);
+    else c.arc(64, 54, 24, Math.PI, 0);
+    c.lineWidth = 20;
+    c.strokeStyle = '#000';
+    c.stroke();
+    c.lineWidth = 11;
+    c.strokeStyle = colour;
+    c.stroke();
+    c.fillStyle = '#000';
+    c.beginPath();
+    c.roundRect(26, 52, 76, 62, 12);
+    c.fill();
+    c.fillStyle = colour;
+    c.beginPath();
+    c.roundRect(32, 58, 64, 50, 8);
+    c.fill();
+    c.fillStyle = '#111';
+    c.beginPath();
+    c.arc(64, 78, 8, 0, Math.PI * 2);
+    c.fill();
+    c.fillRect(60, 80, 8, 16);
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    symbolTextures.set(id, texture);
+    return texture;
 }
 
 export const lockMethods = {
     // ---- Showing the locks ----
 
-    // Iron bands across each locked doorway (a padlock on either face), and a padlock on each
-    // locked chest. Each piece goes when its lock is opened.
+    // Iron bands across each locked doorway, gone when it is opened. Locked chests look like any
+    // other chest: trying one shows the "locked" symbol (showLockSymbol).
     createLocks() {
-        this.lockModels = new Map(); // 'door:<edge>' or 'prop:<index>' -> its cell object entry
+        this.lockModels = new Map(); // 'door:<edge>' -> its cell object entry
         for (const door of this.plan.locks?.doors ?? []) {
             if (!this.dungeon.locked.has(door.edge)) continue;
             const [[i1, j1], [i2, j2]] = door.edge.split('|').map((s) => s.split(',').map(Number));
@@ -57,25 +88,45 @@ export const lockMethods = {
                 band.position.y = y;
                 group.add(band);
             }
-            for (const side of [-1, 1]) {
-                const lock = padlock(look);
-                lock.position.set(0, 1.0, side * 0.12);
-                group.add(lock);
-            }
             this.lockModels.set(`door:${door.edge}`, this.addCellObject(group, [[i1, j1], [i2, j2]]));
         }
-        for (const chest of this.plan.locks?.chests ?? []) {
-            if (!chestLock(this.plan, chest.prop)) continue;
-            const placed = this.plan.decor.props[chest.prop];
-            if (!placed) continue;
-            const lock = padlock(LOCK_LOOKS[chest.grade] ?? LOCK_LOOKS.simple);
-            const holder = new THREE.Group();
-            holder.position.copy(this.cellToWorld(placed.i, placed.j)).add(new THREE.Vector3(placed.dx, placed.y, placed.dz));
-            holder.rotation.y = placed.turn;
-            lock.position.set(0, 0.5, 0.42); // on the lid's front edge
-            holder.add(lock);
-            this.lockModels.set(`prop:${chest.prop}`, this.addCellObject(holder, [[placed.i, placed.j]]));
+    },
+
+    // The "locked" symbol (or, once it gives, an open one) pops up over a lock, rises and fades.
+    showLockSymbol({ door, prop }, grade, open = false) {
+        let at;
+        if (door !== undefined) {
+            const [[i1, j1], [i2, j2]] = door.split('|').map((s) => s.split(',').map(Number));
+            at = this.cellToWorld(i1, j1).lerp(this.cellToWorld(i2, j2), 0.5);
+            at.y = this.baseOf([[i1, j1], [i2, j2]]) + 2.3;
+        } else {
+            const placed = this.plan.decor.props[prop];
+            if (!placed) return;
+            at = this.cellToWorld(placed.i, placed.j).add(new THREE.Vector3(placed.dx, placed.y + 1.3, placed.dz));
         }
+        const material = new THREE.SpriteMaterial({ map: lockSymbol(grade, open), transparent: true, depthTest: false });
+        const sprite = new THREE.Sprite(material);
+        sprite.scale.set(0.9, 0.9, 1);
+        sprite.position.copy(at);
+        sprite.renderOrder = 10;
+        const group = new THREE.Group();
+        group.add(sprite);
+        this.levelGroup.add(group);
+        let age = 0;
+        this.effects.push({
+            group,
+            update: (dt) => {
+                age += dt;
+                const t = age / LOCK_SYMBOL_SECONDS;
+                const pop = Math.min(1, age / 0.12); // springs up, then drifts and fades
+                sprite.scale.setScalar(0.9 * (0.6 + 0.4 * pop));
+                sprite.position.y = at.y + t * 0.6;
+                material.opacity = t < 0.5 ? 1 : Math.max(0, 1 - (t - 0.5) * 2);
+                if (t < 1) return true;
+                material.dispose();
+                return false;
+            },
+        });
     },
 
     removeLockModel(id) {
@@ -124,9 +175,11 @@ export const lockMethods = {
         const { hero } = this;
         const option = unlockOption(hero, target.grade);
         const what = target.door !== undefined ? 'The door' : `The ${target.name}`;
+        const where = target.door !== undefined ? { door: target.door } : { prop: target.prop };
         if (!option.how) {
-            if (this.time < (this.lockToldAt ?? -Infinity) + 2) return; // don't repeat it every step against the door
+            if (this.time < (this.lockToldAt ?? -Infinity) + LOCK_SYMBOL_SECONDS) return; // not again every step against the door
             this.lockToldAt = this.time;
+            this.showLockSymbol(where, target.grade);
             this.audio.play('denied');
             return this.log(`${what} is locked, with ${GRADE_NAMES[target.grade]}. It needs ${KEY_NEEDED[target.grade]}, or a rogue's picks.`);
         }
@@ -135,7 +188,6 @@ export const lockMethods = {
             markUse(hero, 'lockPicking');
             this.audio.play('pick');
         }
-        const where = target.door !== undefined ? { door: target.door } : { prop: target.prop };
         if (this.net) {
             this.sendAbility({ t: 'unlock', ...where, how: option.how });
             return;
@@ -155,13 +207,13 @@ export const lockMethods = {
     unlocked({ door, prop, by, how, key }) {
         const mine = by === 'me' || (by !== undefined && by === this.netId);
         if (this.net && mine && how === 'key' && key) spendKey(this.hero, key); // the server took it; now ours goes too
+        const grade = door !== undefined ? this.plan.locks?.doors.find((d) => d.edge === door)?.grade : this.plan.locks?.chests.find((c) => c.prop === prop)?.grade;
         if (!markUnlocked(this.plan, { door, prop })) return;
         if (door !== undefined) {
             this.dungeon.locked.delete(door);
             this.removeLockModel(`door:${door}`);
-        } else {
-            this.removeLockModel(`prop:${prop}`);
         }
+        if (by !== null) this.showLockSymbol({ door, prop }, grade, true);
         if (!mine) {
             const [i, j] = door !== undefined ? door.split('|')[0].split(',').map(Number) : [this.plan.decor.props[prop]?.i, this.plan.decor.props[prop]?.j];
             if (by !== null && this.visibleCells?.has(cellKey(i, j))) this.log(`Another crawler opens a lock on the ${door !== undefined ? 'door' : 'chest'} nearby.`);
@@ -182,8 +234,10 @@ export const lockMethods = {
     },
 
     // The lock held, or the server would not have it (`why`: 'pick', 'key', 'skill', 'open', 'reach').
-    lockFailed({ why }) {
+    lockFailed({ door, prop, why }) {
         if (why === 'pick') {
+            const grade = door !== undefined ? this.plan.locks?.doors.find((d) => d.edge === door)?.grade : this.plan.locks?.chests.find((c) => c.prop === prop)?.grade;
+            this.showLockSymbol({ door, prop }, grade ?? 'simple');
             this.audio.play('denied');
             return this.log(PICK_FAILURES[Math.floor(Math.random() * PICK_FAILURES.length)]);
         }

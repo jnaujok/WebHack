@@ -129,6 +129,30 @@ while (!monster.isGone() && seconds < 10) {
 check(`dies and goes (${seconds.toFixed(1)} s)`, monster.isGone() && seconds < 5);
 void body;
 
+// Grip points and the Grip pose (since M7, guide 5.4).
+{
+    const clip = new THREE.AnimationClip('Grip', 0.04, [
+        new THREE.QuaternionKeyframeTrack('RightHandThumb1.quaternion', [0], [0, 0, 0, 1]),
+        new THREE.QuaternionKeyframeTrack('RightHandIndex1.quaternion', [0], [0, 0, 0, 1]),
+        new THREE.QuaternionKeyframeTrack('RightArm.quaternion', [0], [0, 0, 0, 1]),
+    ]);
+    check('Grip keeps only the thumb and finger tracks', gen.fingersOnly(clip, true).tracks.map((t) => t.name).join() === 'RightHandThumb1.quaternion,RightHandIndex1.quaternion');
+    check('the loops leave the fingers to Grip', gen.fingersOnly(clip, false).tracks.map((t) => t.name).join() === 'RightArm.quaternion');
+
+    const held = gen.createGeneratedRig('generated/monsters/goblin.glb');
+    const grip = new THREE.Object3D();
+    grip.name = 'RightHandGrip';
+    grip.position.set(0, 0.05, 0.02);
+    held.bones.RightHand.add(grip);
+    const stick = new THREE.Object3D();
+    stick.scale.setScalar(2);
+    gen.holdInHand(held, 'Right', stick, new THREE.Euler(1, 0, 0));
+    check('a model with grip points holds things at them, unturned', stick.parent === grip && stick.position.length() === 0 && stick.quaternion.w === 1 && stick.scale.x === 2);
+    const other = new THREE.Object3D();
+    gen.holdInHand(held, 'Left', other);
+    check('a hand without a grip point holds at the fist', other.parent === held.bones.LeftHand);
+}
+
 // A type without a generated file still gets its built-in model.
 const kobold = createMonsterModel('kobold', 0.32);
 check('a missing or broken file falls back', !kobold.group.getObjectByName('Hips'));

@@ -3,12 +3,13 @@
 // their own. Single player never calls any of this.
 // These are FloorMap methods (app.js adds them to the class), so `this` is the game.
 import { cleanColours } from './tint.js';
+import { coloursToShow } from './look-alike.js';
 import * as THREE from 'three';
 import { createWarrior } from './player.js';
 import { createFlameJet } from './effects.js';
 import { Connection, playUrl, wantedDepth } from './net.js';
 import { catchUp } from './catch-up.js';
-import { SKILLS, SPELLS, CALLINGS, formatMoney, lightRadius, markUse, flameSpurt, skillLevel } from './character.js';
+import { SKILLS, SPELLS, CALLINGS, defaultBody, formatMoney, lightRadius, markUse, flameSpurt, skillLevel } from './character.js';
 import { spellFatigue, SHOCK_RANGE, SNARE_HOLD_SECONDS } from './ability-rules.js';
 import { SHOCK_STUN_SECONDS, FROZEN_FEET_SECONDS } from './water.js';
 import { RIPOSTE_SECONDS } from './combat-rules.js';
@@ -254,7 +255,11 @@ export const onlineMethods = {
 
     addOther({ id, name, i, j, dead, calling, weapon, body, colours }) {
         if (this.others.has(id)) return;
-        const warrior = createWarrior({ torchRadius: 1, calling, weapon, body, colours: cleanColours(colours) });
+        // Someone dressed exactly like us is drawn here in other clothes, so we always know which hero is ours.
+        const mine = { calling: this.hero.calling, body: this.hero.body ?? defaultBody(this.hero.calling), colours: this.hero.colours };
+        const theirs = { calling, body: body ?? defaultBody(calling), colours: cleanColours(colours) };
+        const shown = coloursToShow(mine, theirs, this.warrior?.colourRegions);
+        const warrior = createWarrior({ torchRadius: 1, calling, weapon, body, colours: shown });
         // Only our own torch casts light: more lights would recompile every shader in the scene.
         const lights = [];
         warrior.group.traverse((object) => object.isLight && lights.push(object));

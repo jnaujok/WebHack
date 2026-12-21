@@ -212,7 +212,7 @@ const GUARD_GAP = 0.005; // between the top of the fist and the guard (1.8 m tal
 
 /**
  * Sets up a copy of a generated model: { character, mixer, idle, walk, run, bones, height, hipHeight,
- * resetPose() }. walk and run are the same action when the file has no Run clip. The loops all play;
+ * creature, winged, resetPose() }. walk and run are the same action when the file has no Run clip. The loops all play;
  * the caller sets their weights. resetPose() puts the procedurally turned bones back to rest, for
  * bones that no clip drives (call it before mixer.update).
  */
@@ -224,6 +224,10 @@ export function createGeneratedRig(path) {
     const rest = GENERATED_BONES.map((name) => [bones[name], bones[name].quaternion.clone()]);
     // A four-legged creature (the harness guide's M7 rig) has a tail; its front legs are the arm bones.
     const creature = !!character.getObjectByName('Tail');
+    // A winged creature (the guide's winged template) has a Fly clip: in the game it always flies,
+    // flapping in place (Idle) when still and flying (Fly) when it moves. Its clips keep the feet
+    // on the floor, so the caller lifts it into the air.
+    const winged = !!clip('Fly');
 
     character.updateMatrixWorld(true);
     const height = new THREE.Box3().setFromObject(character).max.y;
@@ -231,8 +235,8 @@ export function createGeneratedRig(path) {
 
     const mixer = new THREE.AnimationMixer(character);
     const idle = mixer.clipAction(clip('Idle'));
-    const walk = mixer.clipAction(clip('Walk'));
-    const run = clip('Run') ? mixer.clipAction(clip('Run')) : walk;
+    const walk = mixer.clipAction(clip(winged ? 'Fly' : 'Walk'));
+    const run = !winged && clip('Run') ? mixer.clipAction(clip('Run')) : walk;
     idle.time = Math.random() * idle.getClip().duration;
     for (const loop of new Set([idle, walk, run])) {
         loop.play();
@@ -252,6 +256,7 @@ export function createGeneratedRig(path) {
         height,
         hipHeight,
         creature,
+        winged,
         resetPose: () => {
             for (const [bone, q] of rest) bone.quaternion.copy(q);
         },

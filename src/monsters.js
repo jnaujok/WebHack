@@ -639,6 +639,7 @@ const WALK_SPEED = 1.5; // m/s the Walk_Loop clip covers for a human-sized chara
 const JOG_SPEED = 3.4; // m/s for Jog_Fwd_Loop
 const SQUARE = 2; // metres per grid square
 const HURT_SECONDS = 0.18;
+const FLIGHT_HEIGHT = 1.5; // metres: where a winged monster's middle flies, about head height
 const LIE_SECONDS = 1.6; // the body lies still this long after the death animation...
 const SINK_SECONDS = 0.8; // ...then sinks into the floor
 
@@ -853,7 +854,10 @@ function createGeneratedMonster(path, spec, stepSeconds) {
         seatBelowGuard(rig, 'Right', weapon, fist, aim);
     }
 
-    const { bar, set: setHealth } = healthBar(group, rig.height);
+    // A winged monster flies at head height, bobbing as it flaps.
+    const flight = rig.winged ? FLIGHT_HEIGHT - rig.height / 2 : 0;
+    const { bar, set: setHealth } = healthBar(group, rig.height + flight);
+    let flown = Math.random() * 10;
 
     // Match the clips' ground speed to this monster's pace (time per square), so feet don't slide.
     const speed = SQUARE / stepSeconds;
@@ -863,7 +867,7 @@ function createGeneratedMonster(path, spec, stepSeconds) {
     const walk = fast ? rig.run : rig.walk;
     if (walk !== rig.walk) rig.walk.setEffectiveWeight(0);
     if (rig.run !== walk) rig.run.setEffectiveWeight(0);
-    walk.timeScale = Math.min(speed / (fast ? runSpeed : walkSpeed), 2.5);
+    walk.timeScale = rig.winged ? 1 : Math.min(speed / (fast ? runSpeed : walkSpeed), 2.5); // Fly is in place
 
     let walking = 0;
     let swing = -1; // 0..1 wind-up, 1..2 blow, -1 idle
@@ -895,21 +899,28 @@ function createGeneratedMonster(path, spec, stepSeconds) {
                 // Four legs bite instead of swinging; the front legs are the arm bones.
                 const bite = bitePose(swing);
                 applyTurns(rig, bite.turns);
-                character.position.z = bite.lunge * rig.hipHeight;
+                character.position.z = bite.lunge * (rig.winged ? rig.height : rig.hipHeight);
             } else {
                 applyTurns(rig, swingPose(swing));
             }
             applyTurns(rig, flinchPose(flinch));
+            if (rig.winged) {
+                // Hover and bob; a bite swoops down toward the foe's head.
+                flown += dt;
+                const swoop = Math.max(0, character.position.z) / rig.height;
+                fall.position.y = flight + Math.sin(flown * 5) * 0.05 - swoop * 0.4;
+            }
         } else {
-            // A biped topples backwards where it stood, a creature rolls onto its side; it lies
-            // still, then sinks into the floor.
+            // A biped topples backwards where it stood, a creature rolls onto its side, and a flier
+            // drops out of the air onto its belly, wings spread; it lies still, then sinks into the floor.
             deadTime += dt;
             const p = Math.min(deadTime / FALL_SECONDS, 1);
             const fallen = (Math.PI / 2) * (1 - (1 - p) * (1 - p));
-            if (rig.creature) fall.rotation.z = fallen;
+            if (rig.winged) fall.rotation.x = fallen;
+            else if (rig.creature) fall.rotation.z = fallen;
             else fall.rotation.x = -fallen;
             const sink = Math.max(0, deadTime - FALL_SECONDS - LIE_SECONDS) / SINK_SECONDS;
-            fall.position.y = -Math.min(sink, 1) * 0.5;
+            fall.position.y = flight * (1 - p * p) - Math.min(sink, 1) * 0.5;
         }
 
         if (hurtTime >= 0) {

@@ -131,6 +131,11 @@ check(wading.every((m) => m.hp < 500) && dryOne.hp === 500, 'both goblins in the
 check(wading.every((m) => m.busyUntil > room.time + 1) && shock.stunned?.length === 2, 'and locked up');
 check(to(cast, victim.id).some((m) => m.t === 'hurt' && m.kind === 'shock' && m.player === caster.id), 'the other player in the pool is hurt');
 check(to(cast, victim.id).some((m) => m.t === 'paralysed' && m.why === 'shock'), 'and locked up');
+// Acid spat across a pool changes nothing.
+const spitter = { ...spawn(r.x + 6, y), type: { ...goblin, breath: { element: 'acid' } } };
+const spat = [];
+room.breathOnWater(spitter, { i: r.x + 2, j: y }, spat);
+check(spat.length === 0, 'acid leaves the water alone');
 // Frost from a breath freezes the pool: nobody is in water any more, and the goblins are stuck.
 const froster = { ...spawn(r.x + 6, y), type: { ...goblin, breath: { element: 'cold' } } };
 const frost = [];

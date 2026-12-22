@@ -96,12 +96,13 @@ export const waterMethods = {
     // A monster's breath (or frost bolt) along the squares from it to `to`: cold freezes the water it
     // crosses and fire boils it off. Anyone standing in water as it freezes is stuck for a moment.
     breathOnWater(m, to) {
-        if (!this.waters) return;
+        const { element } = m.type.breath;
+        if (!this.waters || (element !== 'cold' && element !== 'fire')) return; // acid and thoughts leave water alone
         const squares = lineSquares(m, to);
-        const changes = m.type.breath.element === 'cold' ? this.waters.freeze(squares, this.time) : this.waters.heat(squares, this.time);
+        const changes = element === 'cold' ? this.waters.freeze(squares, this.time) : this.waters.heat(squares, this.time);
         if (!changes.length) return;
         this.showWaterChanges(changes);
-        if (m.type.breath.element !== 'cold') return;
+        if (element !== 'cold') return;
         const frozen = new Set(changes.map(([i, j]) => `${i},${j}`));
         for (const victim of this.monsters) {
             if (!victim.dead && frozen.has(`${victim.i},${victim.j}`)) this.freezeFeet(victim);

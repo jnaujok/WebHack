@@ -1,0 +1,7 @@
+# Game-side notes for 2026-12-22-carl-winged.yaml. blender-harness never reads this file.
+# Copy each job's out/character.glb to `target`. The game picks the file up on its next start and
+# falls back to its built-in stand-in while a file is missing.
+- name: Feral Goose
+  id: feralGoose
+  target: public/assets/models/generated/monsters/feral-goose.glb
+  role: flies at your face in twos and threes, floors 5+

@@ -1,0 +1,15 @@
+# Creatures from Matt Dinniman's Dungeon Crawler Carl books in WebHack (src/combat.js MONSTER_TYPES)
+# that a harness template fits: one goose.
+# Run with: bh batch 2026-12-22-carl-winged.yaml   Game-side notes: 2026-12-22-carl-winged.game.yaml
+# Written for the harness guide of 2026-12-21. No gpu key: the harness picks it.
+- name: Feral Goose
+  text: >-
+    A large, furious Canada goose with its wings spread wide: a heavy
+    brown body with a pale belly, a long black neck, a black head with a
+    white chin strap, a black beak open to hiss with small jagged teeth
+    inside, mad red eyes, long brown wing feathers, black webbed feet and
+    a short black tail.
+  body: winged
+  style: stylised
+  height_mm: 800
+  budget: 8000

@@ -124,6 +124,11 @@ export const ACHIEVEMENTS = {
     },
 
     // ---- NetHack's menagerie ----
+    gerbils20: {
+        title: 'Rodent Reconsidered',
+        text: 'Twenty frenzied gerbils. You will never walk past a pet shop the same way again. Neither will the pet shop.',
+        reward: { type: 'adventurer', tier: 2 },
+    },
     animalControl: {
         title: 'Animal Control',
         text: 'Ten jackals. Somewhere a nature documentary has had to change its ending.',

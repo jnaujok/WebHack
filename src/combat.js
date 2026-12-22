@@ -16,9 +16,11 @@ import { canMove } from './dungeon.js';
 // sides, seconds }). poison: extra damage that armor doesn't stop. paralyze: seconds a hit freezes
 // you. hold: seconds a hit pins you in place. explodes: damage dice to everything adjacent on death.
 // breath: a ranged attack down a straight row or column ({ count, sides, range, element:
-// 'fire' | 'cold', cooldown }); fire is reduced by Elemental Control - Fire's protection.
+// 'fire' | 'cold' | 'acid' | 'mind', cooldown, style }); fire is reduced by Elemental Control -
+// Fire's protection. `style` picks its words (BREATHS in combat-rules.js) when they differ from the element's.
 // regen: health regained per second. drain: its hit costs you half the uses (progress towards
 // training) of your most-practised skill, DragonSpawn's version of NetHack's level drain.
+// docile: ignores heroes until something hurts it.
 // steals: a hit takes a share of your coin and it teleports away. disguise: looks like a
 // treasure chest and lies still until you come next to it.
 // money: copper pieces dropped ([min, max]); potionChance: chance of also dropping a draught.
@@ -254,6 +256,56 @@ export const MONSTER_TYPES = {
     titanothere: { // a prehistoric rhinoceros: slow to turn, crushing when it lands a blow
         name: 'titanothere', maxHp: 50, dodge: 1, attack: 8, damage: { count: 4, sides: 8, bonus: 0 }, armor: 7,
         money: [0, 60], potionChance: 0.15, stepSeconds: 0.45, windup: 0.6, attackCooldown: 1.6, weight: 1, level: 12,
+    },
+    // ---- Creatures from Matt Dinniman's Dungeon Crawler Carl books ----
+    // Their names, looks and habits follow the books; the stat blocks are the GM's call. `level` is
+    // near the book floor they come from, moved down a little where a new hero would have no chance.
+    scatterer: { // a loaf-sized cockroach from a nest; its filthy bite festers
+        name: 'scatterer', maxHp: 3, dodge: 4, attack: 1, damage: { sides: 3, bonus: 0 }, armor: 1, poison: { sides: 2 },
+        money: [0, 4], potionChance: 0.02, stepSeconds: 0.2, windup: 0.2, attackCooldown: 0.9, weight: 1, level: 1, pack: [2, 4],
+    },
+    broodGuardian: { // the scatterers' much larger protector
+        name: 'scatterer brood guardian', maxHp: 14, dodge: 2, attack: 3, damage: { count: 2, sides: 4, bonus: 0 }, armor: 5, poison: { sides: 4 },
+        money: [5, 40], potionChance: 0.1, stepSeconds: 0.34, windup: 0.35, attackCooldown: 1.2, weight: 1, level: 2,
+    },
+    brindleGrub: { // a legless corpse-eater that leaves you alone until you hurt it
+        name: 'brindle grub', maxHp: 9, dodge: 0, attack: 2, damage: { sides: 6, bonus: 0 }, armor: 1, docile: true,
+        money: [5, 40], potionChance: 0.1, stepSeconds: 0.9, windup: 0.4, attackCooldown: 1.3, weight: 2, level: 2, pack: [1, 3],
+    },
+    dangerDingo: { // mastiff-sized, in black-metal corpse paint
+        name: 'danger dingo', maxHp: 9, dodge: 4, attack: 2, damage: { sides: 6, bonus: 1 }, armor: 1,
+        money: [0, 15], potionChance: 0.05, stepSeconds: 0.23, windup: 0.26, attackCooldown: 0.9, weight: 2, level: 2, pack: [1, 2],
+    },
+    badLlama: { // horse-sized, and it spits lava
+        name: 'bad llama', maxHp: 15, dodge: 2, attack: 3, damage: { sides: 6, bonus: 0 }, armor: 2,
+        breath: { count: 1, sides: 8, range: 4, element: 'fire', style: 'lava', cooldown: 5 },
+        money: [10, 60], potionChance: 0.12, stepSeconds: 0.32, windup: 0.5, attackCooldown: 1.2, weight: 2, level: 3, pack: [1, 2],
+    },
+    mindHorror: { // a drifting brain with tentacles: slow and feeble, but its thoughts hurt
+        name: 'mind horror', maxHp: 10, dodge: 1, attack: 1, damage: { sides: 3, bonus: 0 }, armor: 0,
+        breath: { count: 1, sides: 8, range: 5, element: 'mind', cooldown: 4 },
+        money: [10, 60], potionChance: 0.12, stepSeconds: 1.0, windup: 0.6, attackCooldown: 1.5, weight: 1, level: 3,
+    },
+    tusklingKnight: { // a stout orc aristocrat with a sword
+        name: 'tuskling knight', maxHp: 18, dodge: 1, attack: 3, damage: { sides: 8, bonus: 1 }, armor: 6, blade: true,
+        money: [60, 220], potionChance: 0.15, stepSeconds: 0.48, windup: 0.42, attackCooldown: 1.3, weight: 2, level: 4, pack: [1, 2],
+    },
+    literalFireAnt: { // an ant that is on fire, and never alone
+        name: 'literal fire ant', maxHp: 8, dodge: 4, attack: 3, damage: { sides: 6, bonus: 1 }, armor: 2,
+        money: [0, 15], potionChance: 0.04, stepSeconds: 0.2, windup: 0.22, attackCooldown: 0.8, weight: 2, level: 4, pack: [3, 5],
+    },
+    brindledVespa: { // what brindle grubs grow into: a man-sized hornet that spits acid
+        name: 'brindled vespa', maxHp: 18, dodge: 6, attack: 4, damage: { count: 2, sides: 4, bonus: 0 }, armor: 2,
+        breath: { count: 2, sides: 5, range: 4, element: 'acid', cooldown: 5 },
+        money: [0, 30], potionChance: 0.1, stepSeconds: 0.18, windup: 0.32, attackCooldown: 0.9, weight: 2, level: 5,
+    },
+    frenziedGerbil: { // fist-sized and adorable until the jaw opens; one is nothing, but there is never one
+        name: 'frenzied gerbil', maxHp: 3, dodge: 6, attack: 4, damage: { sides: 6, bonus: 0 }, armor: 0,
+        money: [0, 4], potionChance: 0.02, stepSeconds: 0.14, windup: 0.16, attackCooldown: 0.7, weight: 2, level: 5, pack: [4, 7],
+    },
+    feralGoose: { // it was never going to be friendly
+        name: 'feral goose', maxHp: 18, dodge: 5, attack: 4, damage: { count: 2, sides: 4, bonus: 1 }, armor: 1,
+        money: [0, 20], potionChance: 0.06, stepSeconds: 0.2, windup: 0.24, attackCooldown: 0.8, weight: 2, level: 5, pack: [2, 3],
     },
     troll: { // boss only
         name: 'troll', maxHp: 30, dodge: 2, attack: 2, damage: { sides: 8, bonus: 3 }, armor: 5,

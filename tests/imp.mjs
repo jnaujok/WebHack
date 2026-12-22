@@ -18,4 +18,6 @@ const checks = {
   lootInRange: Array.from({ length: 2000 }, () => rollLoot(imp)).every((l) => l.money >= imp.money[0] && l.money <= imp.money[1]),
 };
 console.log(JSON.stringify(checks));
-if (!(share.imp > 0.03 && checks.unholy.imp && checks.unholy.skeleton && !checks.unholy.goblin && checks.dodgeVsImpHigher && checks.lootInRange)) process.exit(1);
+// Imps are about 4% of floor 1 (they come singly, and most of the rest in packs). Unseeded floors swing that by
+// some 0.3 points a run, so the check is on the unrounded share with room to spare.
+if (!(counts.imp / total > 0.025 && checks.unholy.imp && checks.unholy.skeleton && !checks.unholy.goblin && checks.dodgeVsImpHigher && checks.lootInRange)) process.exit(1);

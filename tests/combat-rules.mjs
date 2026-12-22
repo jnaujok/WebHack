@@ -1,7 +1,7 @@
 // The melee and breath rules (src/combat-rules.js) run without three.js, so the server can settle
 // fights: dice decide hits as the book says, armor and acid work, dodges train Dodging, and fire
 // protection applies. Each rule takes the hero it is about.
-import { heroBlow, monsterBlow, breathDamage, passiveDefence, drainSkill, stealCoins, hideawaySquare } from '../src/combat-rules.js';
+import { heroBlow, monsterBlow, breathDamage, breathWords, BREATHS, passiveDefence, drainSkill, stealCoins, hideawaySquare } from '../src/combat-rules.js';
 import { ROOM, EMPTY } from '../src/dungeon.js';
 import { rollCharacter, dodgeScore } from '../src/character.js';
 import { MONSTER_TYPES } from '../src/combat.js';
@@ -75,6 +75,15 @@ const { goblin, troll } = MONSTER_TYPES;
     const warded = breathDamage(fire, mage, { fireWard: true }, dice(0.99));
     check(warded.ward === 2 && warded.damage.afterArmor === 8, `Fire Control, then the potion (${warded.damage.afterArmor})`);
     check(breathDamage(cold, mage, { fireWard: true }, dice(0.99)).damage.afterArmor === 18, 'cold is not warded');
+}
+
+{ // Every breathing monster's breath has its own words, and only fire is warded against.
+    for (const type of Object.values(MONSTER_TYPES).filter((t) => t.breath)) {
+        const key = type.breath.spell ? 'frostBolt' : type.breath.style ?? type.breath.element;
+        check(BREATHS[key] && breathWords(type.breath) === BREATHS[key], `${type.name} has words for its breath (${key})`);
+    }
+    check(breathWords(MONSTER_TYPES.lich.breath).label === 'frost bolt' && breathWords(MONSTER_TYPES.badLlama.breath).label === 'gob of lava', 'a lich casts, a llama spits');
+    check(breathDamage(MONSTER_TYPES.brindledVespa.breath, fighter(), { fireWard: true }, dice(0.99)).damage.afterArmor === 10, 'a fire potion does nothing for acid');
 }
 
 { // Passive defences: acid through half the armor, a gaze only from a living eye, spores.

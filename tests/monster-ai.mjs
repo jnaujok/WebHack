@@ -80,6 +80,11 @@ function run(floor, heroes, seconds, from = 0) {
     check(breathe[0]?.type === 'breath', `breathes down a clear line (${breathe[0]?.type})`);
     const spore = typeWhere((t) => t.explodes);
     check(run({ ...room(), monsters: [monster(spore, 2, 2, { awake: true })] }, [hero(2, 3)], 1)[0]?.type === 'swell', 'a gas spore swells instead of hitting');
+    const grub = monster(typeWhere((t) => t.docile), 2, 2);
+    const meadow = { ...room(), monsters: [grub] };
+    check(run(meadow, [hero(2, 3)], 3).length === 0, 'a docile monster ignores a hero beside it');
+    grub.awake = true; // hurt
+    check(run(meadow, [hero(2, 3)], 2, 3)[0]?.type === 'attack', 'a docile monster fights back once hurt');
     // Turned by prayer: runs away.
     const turned = { ...room(), monsters: [monster(goblin, 5, 5, { awake: true, fleeUntil: 2 })] };
     run(turned, [hero(5, 6)], 1.5);

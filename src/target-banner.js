@@ -3,16 +3,16 @@
 // or that last went for you, else the nearest awake one you can see. These are FloorMap methods
 // (app.js adds them to the class), so `this` is the game.
 import { isWet } from './water.js';
+import { BREATHS, breathWords } from './combat-rules.js';
 
 export const FOCUS_SECONDS = 6; // a monster you fought stays the target this long after the last blow
 const NEAR = 7; // squares: the nearest awake monster in sight within this is the target otherwise
 
 const INTENTS = {
     attack: 'Winding up a blow',
-    breath: 'Drawing a deep breath',
-    chant: 'Chanting a frost bolt',
     swell: 'Swelling',
 };
+const URGENT = new Set([...Object.values(INTENTS), ...Object.values(BREATHS).map((b) => b.doing)]); // about to hit you: get out of the way
 
 /**
  * What `m` is doing at `now`, in words, for the banner: [doing, ...conditions]. The doing is the
@@ -20,7 +20,7 @@ const INTENTS = {
  */
 export function monsterStatus(m, now) {
     let doing = 'Hunting';
-    if (m.intent && now < m.intent.until) doing = m.intent.what === 'breath' && m.type.breath?.spell ? INTENTS.chant : INTENTS[m.intent.what] ?? doing;
+    if (m.intent && now < m.intent.until) doing = m.intent.what === 'breath' ? breathWords(m.type.breath).doing : INTENTS[m.intent.what] ?? doing;
     else if (now < (m.stunnedUntil ?? 0)) doing = 'Stunned';
     else if (now < (m.staggeredUntil ?? 0)) doing = 'Staggered';
     else if (now < (m.heldUntil ?? 0)) doing = m.heldBy === 'ice' ? 'Frozen in the ice' : 'Held fast';
@@ -80,7 +80,7 @@ export const targetBannerMethods = {
         const shown = banner.dataset; // only touch the page when something changed
         if (shown.name !== name) banner.querySelector('.tb-name').textContent = shown.name = name;
         if (shown.state !== state) banner.querySelector('.tb-state').textContent = shown.state = state;
-        banner.classList.toggle('urgent', Object.values(INTENTS).includes(doing)); // about to hit you: get out of the way
+        banner.classList.toggle('urgent', URGENT.has(doing));
         banner.querySelector('.tb-fill').style.width = `${Math.round((Math.max(0, m.hp) / m.type.maxHp) * 100)}%`;
     },
 };

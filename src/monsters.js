@@ -524,6 +524,184 @@ Object.assign(BUILDERS, {
     },
 });
 
+// ---- Creatures from the Dungeon Crawler Carl books ----
+
+Object.assign(BUILDERS, {
+    // Scatterer: a cockroach the size of a loaf of bread. The brood guardian is as long as a man's leg.
+    scatterer: (body) => insect(body, { height: 0.14, length: 0.32, shell: 0x6a3a18, legs: 0x3a2010, shiny: 90, segments: 2 }),
+    broodGuardian: (body) => insect(body, { height: 0.5, length: 1.1, shell: 0x4a2410, legs: 0x2a140a, shiny: 110, segments: 2 }),
+
+    // Brindle grub: a fat, legless, streaky worm, a metre long, that hunches along.
+    brindleGrub(body) {
+        const colors = [0xd8c8a0, 0x9a7a50];
+        const front = joint(body, 0, 0.2, 0.36);
+        const rings = Array.from({ length: 7 }, (_, k) => {
+            const radius = 0.2 - Math.abs(k - 3) * 0.022;
+            const z = 0.42 - k * 0.14;
+            const ring = part(k ? body : front, new THREE.SphereGeometry(radius, 12, 8), lambert(colors[k % 2]), 0, k ? radius : radius - 0.2, k ? z : z - 0.36);
+            return { ring, y: ring.position.y };
+        });
+        part(front, new THREE.SphereGeometry(0.05, 8, 6), lambert(0x3a1a10), 0, -0.08, 0.18); // mouth
+        [-1, 1].forEach((side) => part(front, new THREE.SphereGeometry(0.02, 6, 4), lambert(0x101010), side * 0.06, 0.02, 0.18));
+        return {
+            height: 0.45,
+            weapon: front,
+            idle: (t, _body, walk = 0) => {
+                rings.forEach(({ ring, y }, k) => (ring.position.y = y + Math.max(0, Math.sin(t * 5 - k * 0.9)) * (0.015 + 0.09 * walk)));
+            },
+        };
+    },
+
+    // Danger dingo: a mastiff-sized black dog, its face painted dead white with black round the eyes.
+    dangerDingo(body) {
+        const s = 0.85;
+        const model = quadruped(body, { shoulder: s, length: 1.25, fur: 0x1c1a1c, belly: 0x3a3638, snout: 0.45, eyes: 0xff3020 });
+        part(model.weapon, new THREE.SphereGeometry(s * 0.165, 12, 10), lambert(0xf0f0f0), 0, s * 0.03, s * 0.125);
+        [-1, 1].forEach((side) => {
+            part(model.weapon, new THREE.SphereGeometry(s * 0.05, 8, 6), lambert(0x080808), side * s * 0.075, s * 0.07, s * 0.25);
+            part(model.weapon, new THREE.SphereGeometry(s * 0.02, 6, 4), glow(0xff3020), side * s * 0.075, s * 0.07, s * 0.298);
+        });
+        return model;
+    },
+
+    // Bad llama: as big as a horse, shaggy, with a long upright neck and lava dribbling from its lips.
+    badLlama(body) {
+        const s = 1.2;
+        const wool = lambert(0xc8b090);
+        const model = quadruped(body, { shoulder: s, length: 1.4, fur: 0xc8b090, belly: 0xe0d0b4, snout: 0.22, tail: 0.2, eyes: 0xff5010 });
+        part(body, new THREE.SphereGeometry(s * 0.3, 12, 10), wool, 0, s * 0.8, 0).scale.set(1, 0.85, 1.7); // its fleece
+        const lift = 0.6; // the neck: it carries the head this far above the shoulders
+        part(body, new THREE.CapsuleGeometry(s * 0.11, lift, 4, 10), wool, 0, s * 0.92 + lift / 2, 0.6);
+        model.weapon.position.y += lift;
+        part(model.weapon, new THREE.SphereGeometry(s * 0.05, 8, 6), glow(0xff6a10), 0, -s * 0.06, s * 0.36);
+        model.height += lift;
+        return model;
+    },
+
+    // Mind horror: a brain that drifts at head height, trailing tentacles like a jellyfish.
+    mindHorror(body) {
+        const brain = joint(body, 0, 1.4, 0);
+        const tissue = lambert(0xd890b8, { emissive: 0x2a0820 });
+        [-1, 1].forEach((side) => {
+            part(brain, new THREE.SphereGeometry(0.26, 16, 12), tissue, side * 0.1, 0, 0).scale.set(0.75, 0.85, 1.15);
+            for (let k = 0; k < 4; k++) { // the folds
+                const fold = part(brain, new THREE.TorusGeometry(0.13, 0.03, 6, 14, Math.PI), tissue, side * 0.13, 0.12, -0.21 + k * 0.13);
+                fold.rotation.z = -side * 0.4;
+            }
+        });
+        const tentacles = Array.from({ length: 8 }, (_, k) => {
+            const angle = (k / 8) * Math.PI * 2;
+            const root = joint(brain, Math.cos(angle) * 0.15, -0.16, Math.sin(angle) * 0.18);
+            part(root, new THREE.CylinderGeometry(0.022, 0.006, 0.75, 6), lambert(0xa05a90), 0, -0.36, 0);
+            return root;
+        });
+        return {
+            height: 1.8,
+            weapon: null,
+            idle: (t) => {
+                brain.position.y = 1.4 + Math.sin(t * 1.3) * 0.1;
+                brain.scale.setScalar(1 + Math.sin(t * 4) * 0.02);
+                tentacles.forEach((root, k) => root.rotation.set(Math.sin(t * 1.8 + k) * 0.25, 0, Math.cos(t * 1.6 + k * 1.7) * 0.25));
+            },
+        };
+    },
+
+    // Literal fire ant: a red ant, half a metre tall, that is on fire.
+    literalFireAnt(body) {
+        const model = insect(body, { height: 0.45, length: 0.9, shell: 0xc02808, legs: 0x5a1408, shiny: 60 });
+        const flames = Array.from({ length: 7 }, (_, k) => {
+            const flame = part(body, new THREE.ConeGeometry(0.07, 0.3, 6).translate(0, 0.15, 0), new THREE.MeshBasicMaterial({ color: k % 2 ? 0xffc030 : 0xff6a10, transparent: true, opacity: 0.8 }),
+                Math.sin(k * 2.4) * 0.1, 0.36, 0.36 - k * 0.13);
+            return flame;
+        });
+        const idle = model.idle;
+        model.idle = (t, b, walk) => {
+            idle(t, b, walk);
+            flames.forEach((flame, k) => flame.scale.set(1, 0.8 + Math.sin(t * 13 + k * 2.1) * 0.35, 1));
+        };
+        return model;
+    },
+
+    // Brindled vespa: a hornet as big as a man, hovering, with two grasping arms.
+    brindledVespa(body) {
+        const hornet = joint(body, 0, 1.3, 0);
+        const dark = lambert(0x3a2412);
+        const pale = lambert(0xd8a840);
+        part(hornet, new THREE.SphereGeometry(0.2, 12, 10), dark); // thorax
+        for (let k = 0; k < 5; k++) { // the striped abdomen hangs down behind
+            part(hornet, new THREE.SphereGeometry(0.2 - Math.abs(k - 1) * 0.035, 12, 8), k % 2 ? dark : pale, 0, -0.12 - k * 0.12, -0.2 - k * 0.09);
+        }
+        part(hornet, new THREE.ConeGeometry(0.03, 0.22, 6), lambert(0x101010), 0, -0.78, -0.64).rotation.x = Math.PI - 0.5; // sting
+        const head = joint(hornet, 0, 0.12, 0.2);
+        part(head, new THREE.SphereGeometry(0.13, 12, 10), pale, 0, 0, 0.06);
+        const arms = [-1, 1].map((side) => {
+            part(head, new THREE.SphereGeometry(0.06, 8, 6), glow(0x301008), side * 0.09, 0.03, 0.12);
+            part(head, new THREE.ConeGeometry(0.02, 0.1, 5).rotateX(Math.PI / 2), dark, side * 0.04, -0.08, 0.19);
+            const shoulder = joint(hornet, side * 0.17, -0.02, 0.1);
+            part(shoulder, new THREE.CapsuleGeometry(0.03, 0.4, 4, 6), dark, 0, -0.1, 0.2).rotation.x = -1.1;
+            return shoulder;
+        });
+        const wings = [-1, 1].map((side) => {
+            const root = joint(hornet, side * 0.1, 0.15, -0.05);
+            const film = new THREE.MeshLambertMaterial({ color: 0xf0e8d0, transparent: true, opacity: 0.5, side: THREE.DoubleSide });
+            part(root, new THREE.PlaneGeometry(0.75, 0.25).translate(side * 0.38, 0, 0), film).rotation.x = -Math.PI / 2;
+            return { root, side };
+        });
+        return {
+            height: 1.7,
+            weapon: head,
+            idle: (t) => {
+                for (const { root, side } of wings) root.rotation.z = side * Math.sin(t * 40) * 0.6;
+                arms.forEach((arm, k) => (arm.rotation.x = Math.sin(t * 5 + k * 2) * 0.25));
+                hornet.position.y = 1.3 + Math.sin(t * 3.4) * 0.1;
+            },
+        };
+    },
+
+    // Frenzied gerbil: all fluff, with a jaw far too big for it. Fist-sized in the books, but drawn as big
+    // as a guinea pig and a half so a swarm can be seen from the camera's height.
+    frenziedGerbil(body) {
+        const s = 0.26;
+        const model = quadruped(body, { shoulder: s, length: 0.33, fur: 0xd0a060, belly: 0xf4e8d0, snout: 0.2, ears: 'round', tail: 1.1, eyes: 0x201008 });
+        const fluff = lambert(0xd0a060);
+        part(body, new THREE.SphereGeometry(s * 0.34, 12, 10), fluff, 0, s * 0.74, -s * 0.05).scale.set(1, 0.95, 1.6);
+        part(model.weapon, new THREE.SphereGeometry(s * 0.24, 12, 10), fluff, 0, 0, s * 0.08);
+        [-1, 1].forEach((side) => part(model.weapon, new THREE.SphereGeometry(s * 0.045, 8, 6), lambert(0x100804), side * s * 0.13, s * 0.09, s * 0.27));
+        const maw = joint(model.weapon, 0, -s * 0.12, s * 0.28);
+        part(maw, new THREE.SphereGeometry(s * 0.2, 10, 8), lambert(0x801020)).scale.set(1, 0.9, 0.5);
+        const teeth = [];
+        for (let k = 0; k < 10; k++) {
+            const angle = (k / 10) * Math.PI * 2;
+            const tooth = part(maw, new THREE.ConeGeometry(s * 0.035, s * 0.13, 4), lambert(0xfffff0), Math.cos(angle) * s * 0.14, Math.sin(angle) * s * 0.12, s * 0.1);
+            tooth.rotation.z = angle + Math.PI / 2; // points at the middle of the mouth
+            teeth.push(tooth);
+        }
+        const idle = model.idle;
+        model.idle = (t, b, walk) => {
+            idle(t, b, walk);
+            maw.scale.y = 0.6 + Math.abs(Math.sin(t * 11)) * 0.6; // gnashing
+        };
+        return model;
+    },
+
+    // Feral goose: a Canada goose, wings spread, coming at your face.
+    feralGoose(body) {
+        const k = 1.5;
+        const model = flier(body, { span: k, hide: 0x14120f, wing: 0x5a4632, eyes: 0x14120f, beak: 0x14120f });
+        const goose = model.weapon;
+        const black = lambert(0x14120f);
+        part(goose, new THREE.SphereGeometry(0.13 * k, 12, 10), lambert(0x7a6248), 0, 0, -0.06 * k).scale.set(1, 0.95, 1.7); // a heavy body
+        part(goose, new THREE.SphereGeometry(0.1 * k, 10, 8), lambert(0xe8e4d8), 0, -0.05 * k, -0.12 * k).scale.set(0.9, 0.8, 1.6); // pale underneath
+        part(goose, new THREE.CapsuleGeometry(0.035 * k, 0.3 * k, 4, 8), black, 0, 0.12 * k, 0.25 * k).rotation.x = 1.0; // neck
+        const head = joint(goose, 0, 0.22 * k, 0.41 * k);
+        part(head, new THREE.SphereGeometry(0.055 * k, 10, 8), black);
+        part(head, new THREE.SphereGeometry(0.045 * k, 10, 8), lambert(0xf0f0e8), 0, -0.022 * k, 0.002 * k).scale.x = 1.25; // chin strap
+        part(head, new THREE.ConeGeometry(0.025 * k, 0.09 * k, 6).rotateX(Math.PI / 2), black, 0, -0.005 * k, 0.08 * k);
+        [-1, 1].forEach((side) => part(head, new THREE.SphereGeometry(0.01 * k, 6, 4), glow(0xff3020), side * 0.045 * k, 0.018 * k, 0.03 * k));
+        return model;
+    },
+});
+
 function createProceduralMonster(typeName) {
     const group = new THREE.Group(); // positioned and turned by the game
     const lunge = joint(group, 0, 0, 0); // pushed forward during attacks
@@ -656,6 +834,8 @@ const RIGGED = {
         clothes: ['character-outfits/outfits/Male_Ranger.gltf'], // hooded
         tint: 0x7a6a92,
     },
+    // Tuskling knight: a stout pink-skinned orc with a sword.
+    tusklingKnight: { path: 'fantasy-races/Orc_Male.glb', tint: 0xf0b0a0, weapon: { path: 'fantasy-props/Sword_Bronze.gltf', bone: 'hand_r' } },
     troll: {
         path: 'fantasy-races/Orc_Male.glb',
         scale: 1.35,

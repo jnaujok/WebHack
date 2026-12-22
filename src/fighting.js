@@ -13,7 +13,7 @@ import {
 import { runMonsters, revealMonster, canBreatheAt } from './monster-ai.js';
 import { paralyse, hold, recordHit } from './hero-state.js';
 import {
-    heroBlow, monsterBlow, breathDamage, passiveDefence, drainSkill, stealCoins, hideawaySquare,
+    heroBlow, monsterBlow, breathDamage, breathWords, passiveDefence, drainSkill, stealCoins, hideawaySquare,
     isParrying, parried, takeRiposte, PARRY_WINDOW, PARRY_COOLDOWN,
 } from './combat-rules.js';
 import {
@@ -462,8 +462,8 @@ export const fightingMethods = {
         const { type } = m;
         const { breath } = type;
         m.model.attack(type.windup);
-        const what = breath.spell ? 'begins a chilling incantation' : 'draws a deep breath';
-        this.log(`The ${type.name} ${what}... get out of line!`, 'bad');
+        const words = breathWords(breath);
+        this.log(`The ${type.name} ${words.begins}... get out of line!`, 'bad');
         m.intent = { what: 'breath', until: this.time + type.windup };
         this.focusOn(m);
         const aim = { ...this.cell }; // the breath runs down the line it was aimed at
@@ -472,15 +472,14 @@ export const fightingMethods = {
             this.breathOnWater(m, aim); // frost freezes the water it crosses, fire boils it off
             const from = m.model.group.position.clone().add(new THREE.Vector3(0, 1.1, 0));
             const to = this.player.position.clone().add(new THREE.Vector3(0, 1, 0));
-            this.addEffect(createFlameJet(from, to, 0.6, { cold: breath.element === 'cold' }));
+            this.addEffect(createFlameJet(from, to, 0.6, { element: breath.element }));
             this.audio.play('flame');
-            if (!canBreatheAt(this.dungeon, m, this.cell, this.time, true)) return this.log(`You dodge out of the ${breath.element === 'fire' ? 'flames' : 'frost'}!`, 'good');
+            if (!canBreatheAt(this.dungeon, m, this.cell, this.time, true)) return this.log(`You dodge out of the ${words.dodged}!`, 'good');
             const { damage, ward, halved } = breathDamage(breath, this.hero, { fireWard: this.buffed('fireWard') });
             if (ward) this.log(`Your control of fire turns aside ${ward} damage.`, 'good');
             if (halved) this.log('Your fire resistance potion halves the burn.', 'good');
             this.achieve('breathed');
-            const label = breath.spell ? `${type.name}'s frost bolt` : `${type.name}'s ${breath.element === 'fire' ? 'fiery' : 'freezing'} breath`;
-            if (damage.afterArmor > 0) this.damagePlayer(damage, { name: label });
+            if (damage.afterArmor > 0) this.damagePlayer(damage, { name: `${type.name}'s ${words.label}` });
         });
     },
 
@@ -528,6 +527,7 @@ export const fightingMethods = {
         if (name === 'hill orc' && ofType >= 5) this.achieve('orcs5');
         if (name === 'owlbear') this.achieve('owlbear');
         if (name === 'sewer rat' && ofType >= 10) this.achieve('rats10');
+        if (name === 'frenzied gerbil' && ofType >= 20) this.achieve('gerbils20');
         if (name === 'leprechaun') this.achieve('leprechaunKill');
         if (name === 'large mimic') this.achieve('mimicKill');
         if (name === 'rock troll') this.achieve('rockTroll');

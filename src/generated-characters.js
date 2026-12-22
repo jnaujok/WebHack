@@ -49,6 +49,11 @@ export const GENERATED_BONES = [
     'LeftUpLeg', 'LeftLeg', 'LeftFoot', 'LeftToeBase',
     'RightUpLeg', 'RightLeg', 'RightFoot', 'RightToeBase',
 ];
+/** The bones of the harness's six-legged insect template (guide 4.4): no spine, arms or neck. */
+export const INSECT_BONES = [
+    'Hips', 'Head', 'Abdomen', 'Abdomen1', 'LeftJaw', 'RightJaw',
+    ...['Left', 'Right'].flatMap((side) => [1, 2, 3].flatMap((n) => ['Upper', 'Lower', 'Foot'].map((part) => `${side}Leg${n}${part}`))),
+];
 const NEEDED_CLIPS = ['Idle', 'Walk']; // Run is used when present
 
 /**
@@ -69,7 +74,7 @@ export function checkGeneratedModel(scene, animations = []) {
         if (o.isBone) names.add(o.name);
     });
     if (!skinned) problems.push('no skinned mesh');
-    const missing = GENERATED_BONES.filter((b) => !names.has(b));
+    const missing = (names.has('LeftLeg1Upper') ? INSECT_BONES : GENERATED_BONES).filter((b) => !names.has(b));
     if (missing.length) problems.push(`missing bones: ${missing.join(', ')}`);
     for (const clip of NEEDED_CLIPS) {
         if (!THREE.AnimationClip.findByName(animations, clip)) problems.push(`no ${clip} clip`);
@@ -262,7 +267,7 @@ export function holdInHand(rig, side, object, rotation = new THREE.Euler(), { cl
 
 /**
  * Sets up a copy of a generated model: { character, mixer, idle, walk, run, bones, height, hipHeight,
- * creature, winged, resetPose() }. walk and run are the same action when the file has no Run clip. The loops all play;
+ * creature, winged, insect, walkSpeed?, runSpeed?, resetPose() }. walk and run are the same action when the file has no Run clip. The loops all play;
  * the caller sets their weights. resetPose() puts the procedurally turned bones back to rest, for
  * bones that no clip drives (call it before mixer.update).
  */
@@ -270,14 +275,21 @@ export function createGeneratedRig(path) {
     const character = getModel(path);
     const animations = getAnimations(path);
     const clip = (name) => THREE.AnimationClip.findByName(animations, name);
-    const bones = Object.fromEntries(GENERATED_BONES.map((name) => [name, character.getObjectByName(name)]));
-    const rest = GENERATED_BONES.map((name) => [bones[name], bones[name].quaternion.clone()]);
+    // A six-legged insect (the guide's insect template) has its own bones: it bites with its jaws.
+    const insect = !!character.getObjectByName('LeftLeg1Upper');
+    const boneNames = insect ? INSECT_BONES : GENERATED_BONES;
+    const bones = Object.fromEntries(boneNames.map((name) => [name, character.getObjectByName(name)]));
+    const rest = boneNames.map((name) => [bones[name], bones[name].quaternion.clone()]);
+    // A humanoid has grip points, even with a tail or wings of its own (guide 2.8 extras).
+    const humanoid = !insect && !!character.getObjectByName('LeftHandGrip');
     // A four-legged creature (the harness guide's M7 rig) has a tail; its front legs are the arm bones.
-    const creature = !!character.getObjectByName('Tail');
+    const creature = !humanoid && !insect && !!character.getObjectByName('Tail');
     // A winged creature (the guide's winged template) has a Fly clip: in the game it always flies,
     // flapping in place (Idle) when still and flying (Fly) when it moves. Its clips keep the feet
     // on the floor, so the caller lifts it into the air.
-    const winged = !!clip('Fly');
+    const winged = !humanoid && !!clip('Fly');
+    // Insects carry their clips' exact ground speeds (m/s at timeScale 1, guide 5.2).
+    const { walkSpeed, runSpeed } = character.getObjectByName('rig')?.userData ?? {};
 
     character.updateMatrixWorld(true);
     const height = new THREE.Box3().setFromObject(character).max.y;
@@ -318,6 +330,9 @@ export function createGeneratedRig(path) {
         hipHeight,
         creature,
         winged,
+        insect,
+        walkSpeed: walkSpeed > 0 ? walkSpeed : undefined,
+        runSpeed: runSpeed > 0 ? runSpeed : undefined,
         resetPose: () => {
             for (const [bone, q] of rest) bone.quaternion.copy(q);
         },
@@ -411,6 +426,39 @@ export function bitePose(p) {
             ['Spine2', AXIS_X, 0.15 * head],
             ['Neck', AXIS_X, 0.35 * head],
             ['Head', AXIS_X, 0.3 * head],
+        ],
+        lunge,
+    };
+}
+
+/**
+ * A bite, for an insect: the head rears and the jaws open wide, then the head snaps down with the
+ * jaws shut while the body lunges. `p` runs as in swingPose; returns { turns, lunge } as bitePose.
+ */
+export function insectBitePose(p) {
+    if (p <= 0 || p >= 2) return { turns: [], lunge: 0 };
+    let head;
+    let jaws;
+    let lunge;
+    if (p < 1) {
+        const e = Math.sin((p * Math.PI) / 2);
+        head = -e;
+        jaws = e;
+        lunge = -0.1 * e;
+    } else {
+        const q = p - 1;
+        const strike = Math.min(q / 0.35, 1);
+        const back = Math.max(0, (q - 0.35) / 0.65);
+        head = THREE.MathUtils.lerp(-1, 0.6, strike) * (1 - back);
+        jaws = (1 - strike) * (1 - back);
+        lunge = THREE.MathUtils.lerp(-0.1, 0.5, strike) * (1 - back);
+    }
+    return {
+        turns: [
+            ['Head', AXIS_X, 0.4 * head],
+            ['Abdomen', AXIS_X, -0.15 * head],
+            ['LeftJaw', AXIS_Y, 0.6 * jaws], // +x is the insect's left: the left jaw swings out that way
+            ['RightJaw', AXIS_Y, -0.6 * jaws],
         ],
         lunge,
     };

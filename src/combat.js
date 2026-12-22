@@ -262,7 +262,7 @@ export const MONSTER_TYPES = {
     // near the book floor they come from, moved down a little where a new hero would have no chance.
     scatterer: { // a loaf-sized cockroach from a nest; its filthy bite festers
         name: 'scatterer', maxHp: 3, dodge: 4, attack: 1, damage: { sides: 3, bonus: 0 }, armor: 1, poison: { sides: 2 },
-        money: [0, 4], potionChance: 0.02, stepSeconds: 0.2, windup: 0.2, attackCooldown: 0.9, weight: 2, level: 1, pack: [2, 4],
+        money: [0, 4], potionChance: 0.02, stepSeconds: 0.2, windup: 0.2, attackCooldown: 0.9, weight: 1, level: 1, pack: [2, 4],
     },
     broodGuardian: { // the scatterers' much larger protector
         name: 'scatterer brood guardian', maxHp: 14, dodge: 2, attack: 3, damage: { count: 2, sides: 4, bonus: 0 }, armor: 5, poison: { sides: 4 },

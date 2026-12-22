@@ -64,6 +64,13 @@ check('hero files: the body, then the old one-body file for the class\'s usual b
     check('a tint sets only the regions the mask has', fake.uniforms.bhTintAmount.value.join() === '1,0,0,0' && Object.keys(tintRegions([fake])).join() === 'skin,cloth');
 }
 {
+    const { floorMonsterModelPaths } = await import('../src/monsters.js');
+    const all = ['jackal', 'wolf', 'hell-hound', 'troll-female'].map((n) => `generated/monsters/${n}.glb`);
+    const one = floorMonsterModelPaths(1, all).join(), deep = floorMonsterModelPaths(12, all).join();
+    check('a floor loads only the models of the monsters met there (and the boss)', one.includes('jackal') && !one.includes('wolf') && one.includes('troll-female')
+        && deep.includes('hell-hound') && !deep.includes('jackal'));
+}
+{
     const { monsterBody } = await import('../src/monsters.js');
     const bodies = new Set(Array.from({ length: 20 }, (_, n) => monsterBody(n)));
     check('monsters come in both bodies, fixed by id', bodies.size === 2 && monsterBody(7) === monsterBody(7) && monsterBody('a7') === monsterBody('a7'));

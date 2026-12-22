@@ -10,6 +10,7 @@ import {
     generatedMonsterPaths, hasGeneratedModel, createGeneratedRig, holdInHand, swingPose, bitePose, flinchPose, applyTurns, FALLEN_TURNS,
     WALK_SPEED_PER_LEG, RUN_SPEED_PER_LEG,
 } from './generated-characters.js';
+import { MONSTER_TYPES, spawnDepths } from './combat.js';
 
 const CHEST = 'fantasy-props/Chest_Wood.gltf'; // the large mimic's disguise (1.28 m wide)
 
@@ -983,6 +984,18 @@ function createGeneratedMonster(path, spec, stepSeconds) {
         },
         isGone: () => deadTime >= FALL_SECONDS + LIE_SECONDS + SINK_SECONDS,
     };
+}
+
+/**
+ * The generated model files (of those in `available`) for the monsters that can be met on a floor:
+ * every type whose spawn depths reach it, and the troll boss on every floor. The game loads these
+ * before building the floor, so it never has to download every monster before it starts.
+ */
+export function floorMonsterModelPaths(depth, available) {
+    const have = new Set(available);
+    return Object.values(MONSTER_TYPES)
+        .filter((type) => type.key === 'troll' || (depth >= spawnDepths(type).min && depth <= spawnDepths(type).max))
+        .flatMap((type) => generatedMonsterPaths(type.key).filter((path) => have.has(path)));
 }
 
 /**

@@ -49,7 +49,7 @@ export {
 export const REGEN_DELAY = 8;
 export const REGEN_SECONDS = 4;
 export const DEATH_SOUNDS = {
-    goblin: 'goblinDie', skeleton: 'skeletonDie', slime: 'slimeDie', imp: 'impDie', troll: 'trollDie',
+    goblin: 'goblinDie', skeleton: 'skeletonDie', slime: 'slimeDie', imp: 'impDie', troll: 'trollDie', grubb: 'trollDie',
     jackal: 'beastDie', sewerRat: 'ratDie', kobold: 'goblinDie', acidBlob: 'slimeDie', floatingEye: 'slimeDie',
     giantAnt: 'bugDie', hillOrc: 'trollDie', yellowMold: 'slimeDie', gasSpore: 'slimeDie', soldierAnt: 'bugDie',
     wolf: 'beastDie', giantBeetle: 'bugDie', ghoul: 'skeletonDie', owlbear: 'trollDie',

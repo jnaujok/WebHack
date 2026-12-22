@@ -5,14 +5,15 @@ import { STALLS } from './market.js';
 /**
  * The hint for a situation (each field optional):
  *   threat: a monster's name, winding up a blow at you while you could parry it
- *   stairs: standing on the stairs down; merchant: the kind of stall within reach;
+ *   stairs: standing on the stairs down; sealed: they are shut until the boss dies; merchant: the kind of stall within reach;
  *   guild: at the Training Guild's door; lock: a locked door faced or chest in reach (lock-play.js);
  *   search: { name, body } within reach;
  *   boxes: loot boxes carried; safe: standing in a safe room
  * The order follows what E does (stairs, trade, guild, search). Returns { text, urgent } or null.
  */
-export function contextHint({ threat, stairs, merchant, guild, lock, search, boxes = 0, safe = false } = {}) {
+export function contextHint({ threat, stairs, sealed, merchant, guild, lock, search, boxes = 0, safe = false } = {}) {
     if (threat) return { text: `B: parry the ${threat}'s blow!`, urgent: true };
+    if (stairs && sealed) return { text: 'The stairs are sealed until the boss is dead' };
     if (stairs) return { text: 'E: go down the stairs' };
     if (merchant) return { text: `E: trade with the ${(STALLS[merchant]?.name ?? 'merchant').toLowerCase()}` };
     if (guild) return { text: 'E: enter the Training Guild' };

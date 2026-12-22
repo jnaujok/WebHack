@@ -50,11 +50,12 @@ export const hudMethods = {
         if (!this.plan || !this.hero) return;
         const { hero } = this;
         const total = this.dungeon.rooms.length;
-        const explored = [...this.revealed].filter((r) => r.startsWith('room:')).length;
+        const explored = [...this.revealed].filter((r) => r.startsWith('room:')).length - (this.plan.unvisited?.length ?? 0);
         const fraction = hero.health / hero.maxHealth;
         this.dom.hpFill.style.width = `${fraction * 100}%`;
         this.dom.hpFill.style.background = `hsl(${120 * fraction}, 70%, 42%)`;
-        this.dom.hpText.textContent = `${hero.name} · Health ${hero.health} / ${hero.maxHealth}`;
+        const stars = (hero.bossStars ?? []).reduce((sum, n) => sum + n, 0);
+        this.dom.hpText.textContent = `${hero.name}${stars ? ` ★${stars}` : ''} · Health ${hero.health} / ${hero.maxHealth}`;
         const timer = this.net ? this.collapseText() : '';
         this.dom.stats.textContent = `Depth ${this.depth} · Rooms ${explored}/${total} · Kills ${this.levelKills}/${this.monsters.length} · ${formatMoney(hero.money)}${timer}`;
         const ready = Object.values(hero.skills).some((s) => s.ready) ? ' · Ready to train!' : '';

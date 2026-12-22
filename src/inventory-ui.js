@@ -136,6 +136,7 @@ export const inventoryMethods = {
         return {
             threat: threat?.type.name,
             stairs: cell.i === plan.stairs.i && cell.j === plan.stairs.j,
+            sealed: this.stairsSealed(),
             merchant: plan.market?.merchants.find((m) => canReach(this.dungeon, cell, m))?.kind,
             guild: this.atGuild(),
             search: this.searchTarget(),

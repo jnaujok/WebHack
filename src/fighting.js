@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { createMonsterModel, monsterBody } from './monsters.js';
 import { createFlameJet, createExplosion, createSparks, createHitSpray } from './effects.js';
+import { isBoss } from './bosses.js';
 import { hitResponse, sprayCount } from './hit-responses.js';
 import { itemBonus, useRevive } from './loot.js';
 import { randomPotionType } from './potions.js';
@@ -38,7 +39,7 @@ export const fightingMethods = {
     // id is the one floor-plan.js gave them, which the shared dungeon's server uses too.
     spawnMonster(planned, n) {
         const m = typeof planned.type === 'string' ? { ...planned, id: planned.id ?? n, type: scaleMonsterType(monsterType(planned.type), this.depth) } : planned;
-        const model = createMonsterModel(m.type.key, m.type.stepSeconds, monsterBody(m.id));
+        const model = createMonsterModel(m.type.look ?? m.type.key, m.type.stepSeconds, monsterBody(m.id));
         model.group.position.copy(this.cellToWorld(m.i, m.j));
         model.group.rotation.y = Math.random() * Math.PI * 2;
         model.group.visible = false;
@@ -80,7 +81,8 @@ export const fightingMethods = {
             target.awake = true;
             this.focusOn(target);
             const riposte = takeRiposte(this.me, target, this.time);
-            const blow = heroBlow(hero, type, Math.random, { riposte });
+            const open = this.bossOpen(target); // off balance after a slam: as sure a hit as a riposte
+            const blow = heroBlow(hero, type, Math.random, { riposte: riposte || open });
             if (!blow.hit) {
                 this.audio.play('whiff');
                 this.log(`You miss the ${type.name} (${blow.roll}${signed(blow.bonus)} vs dodge ${blow.dodge}).`);
@@ -100,7 +102,7 @@ export const fightingMethods = {
             this.audio.play((HIT_SOUNDS[type.key] ?? 'hitFlesh'));
             const flourish = damage.openEnded ? ' A tremendous blow!' : '';
             if (riposte) this.achieve('riposte');
-            const opening = riposte ? `Riposte! You run the ${type.name} through` : `You hit the ${type.name}`;
+            const opening = riposte ? `Riposte! You run the ${type.name} through` : open ? `The ${type.name} is wide open! You hit it` : `You hit the ${type.name}`;
             this.damageMonster(target, damage.afterArmor, `${opening} for ${damage.afterArmor}.${flourish}`);
             this.touched(target);
         });
@@ -172,7 +174,7 @@ export const fightingMethods = {
         monster.model.attack(type.windup);
         monster.intent = { what: 'attack', until: this.time + type.windup };
         this.focusOn(monster);
-        if (type.name === 'troll') this.audio.play('windup');
+        if (isBoss(type)) this.audio.play('windup');
 
         // Telegraphed: the blow only lands if the player is still within reach after the wind-up.
         this.schedule(type.windup, () => {
@@ -317,7 +319,7 @@ export const fightingMethods = {
     thinkForMonsters(dt) {
         const sight = Math.max(1, MONSTER_SIGHT - itemBonus(this.hero, 'stealth'));
         const heroes = [{ i: this.cell.i, j: this.cell.j, dead: this.dead, sight }];
-        const floor = { dungeon: this.dungeon, monsters: this.monsters, isSafe: (i, j) => this.isSafe(i, j), isMerchant: (i, j) => this.isMerchant(i, j) };
+        const floor = { dungeon: this.dungeon, monsters: this.monsters, isSafe: (i, j) => this.isSafe(i, j), isMerchant: (i, j) => this.isMerchant(i, j), inArena: (i, j) => this.inArena(i, j), bossPost: this.plan.bossPost };
         runMonsters(floor, heroes, this.time, dt, (event) => this.showMonsterEvent(event));
     },
 
@@ -344,18 +346,26 @@ export const fightingMethods = {
             m.model.update(dt, this.camera, m.move !== null);
         }
         // War drums fade in while monsters are hunting you.
+        if (this.monsters.some((m) => m.entered && !m.dead)) hunting = 2; // a boss is worth the full drums
         if (!this.dead) this.audio.setIntensity(hunting / 2);
     },
 
     // Draws, plays and settles one thing a monster decided to do (see monster-ai.js for the list).
-    showMonsterEvent({ type, monster: m }) {
+    showMonsterEvent({ type, monster: m, squares }) {
         if (type === 'step') {
             // The AI has already moved it; the model slides from where it stands to the new square.
             m.move = { from: m.model.group.position.clone(), to: this.cellToWorld(m.i, m.j), t: 0 };
             this.checkTrap(m);
         } else if (type === 'woke') {
-            if (m.type.name === 'troll') this.audio.play('trollRoar');
             if (m.type.name === 'imp') this.audio.play('impCackle');
+        } else if (type === 'entrance') {
+            this.bossEntrance(m);
+        } else if (type === 'slam') {
+            this.bossSlam(m, squares);
+        } else if (type === 'call') {
+            this.bossCalls(m, squares);
+        } else if (type === 'calmed') {
+            this.bossCalmed(m);
         } else if (type === 'attack') {
             this.monsterAttack(m);
         } else if (type === 'swell') {
@@ -438,6 +448,11 @@ export const fightingMethods = {
         this.totalKills++;
         this.log(`${message} The ${type.name} dies!`.trim(), 'good');
         this.killAchievements(target, source, overkill);
+        if (isBoss(type)) {
+            this.plan.bossMine = true; // this hero's kill (level-builder.js: the pacifist's exception)
+            this.bossFalls(target);
+            if (!this.net) this.takeBossPrize(); // the shared dungeon's server gives everyone who fought one
+        }
         if (type.explodes) this.explode(target);
         if (this.monsters.every((m) => m.dead)) {
             this.log(`Depth ${this.depth} cleared! Take the stairs down.`, 'good');
@@ -510,7 +525,8 @@ export const fightingMethods = {
 
     killAchievements(target, source, overkill) {
         if (source === 'self') return; // the gas spore did that itself
-        const name = target.type.name;
+        const name = target.type.key === 'grubb' ? 'troll' : target.type.name; // a shop steward is still a troll
+        if (target.type.key === 'grubb') this.achieve('grubb');
         this.achieve('firstBlood');
         const ofType = this.count(`kills_${name}`);
         const total = this.count('kills');

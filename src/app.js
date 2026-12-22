@@ -24,6 +24,7 @@ import { fightingMethods } from './fighting.js';
 import { abilityMethods } from './abilities.js';
 import { rewardMethods } from './rewards.js';
 import { saveMethods } from './save-menu.js';
+import { bossMethods } from './boss-fight.js';
 import { pickupMethods } from './pickups.js';
 import { inventoryMethods } from './inventory-ui.js';
 import { hudMethods } from './hud.js';
@@ -407,7 +408,7 @@ class FloorMap {
 
 // The rest of FloorMap's methods live in modules of their own, one per part of the game. They are
 // added to the class here, as ordinary (non-enumerable) methods, before the game starts.
-for (const methods of [heroSheetMethods, levelMethods, placeMethods, movementMethods, fightingMethods, abilityMethods, rewardMethods, saveMethods, pickupMethods, inventoryMethods, hudMethods, onlineMethods, waterMethods, targetBannerMethods, atmosphereMethods, lockMethods]) {
+for (const methods of [heroSheetMethods, levelMethods, placeMethods, movementMethods, fightingMethods, abilityMethods, rewardMethods, saveMethods, pickupMethods, inventoryMethods, hudMethods, onlineMethods, waterMethods, targetBannerMethods, atmosphereMethods, lockMethods, bossMethods]) {
     for (const [name, descriptor] of Object.entries(Object.getOwnPropertyDescriptors(methods))) {
         if (Object.hasOwn(FloorMap.prototype, name)) throw new Error(`FloorMap.${name} is defined twice`);
         Object.defineProperty(FloorMap.prototype, name, { ...descriptor, enumerable: false });

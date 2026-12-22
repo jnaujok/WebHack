@@ -1142,6 +1142,21 @@ li.with-icon {
     transition: width 0.2s;
 }
 
+/* A floor boss: a wide bar. */
+#target-banner.boss {
+    width: min(560px, max(280px, calc(100vw - 660px))); /* clear of the hero's own panel */
+    max-width: none;
+    border-color: rgba(230, 80, 50, 0.7);
+}
+
+#target-banner.boss .tb-name {
+    font-size: 18px;
+}
+
+#target-banner.boss .tb-bar {
+    height: 9px;
+}
+
 #target-banner .tb-state {
     color: #b8b0a0;
     font-style: italic;

@@ -66,6 +66,23 @@ function part(parent, geometry, material, x = 0, y = 0, z = 0) {
     return mesh;
 }
 
+/** Iron bars over the stairwell with a red glow: the way down is shut while the boss lives. */
+export function createStairsSeal(squareSize) {
+    const group = new THREE.Group();
+    const iron = lambert(0x3a3d44);
+    const half = squareSize / 2;
+    for (let k = 0; k < 5; k++) {
+        const at = -half + ((k + 0.5) * squareSize) / 5;
+        part(group, new THREE.BoxGeometry(0.09, 0.09, squareSize), iron, at, 0.12, 0);
+        if (k % 2 === 0) part(group, new THREE.BoxGeometry(squareSize, 0.07, 0.09), iron, 0, 0.18, at);
+    }
+    const glow = new THREE.MeshBasicMaterial({ color: 0xff3020, transparent: true, opacity: 0.3, depthWrite: false });
+    const pane = new THREE.Mesh(new THREE.PlaneGeometry(squareSize, squareSize).rotateX(-Math.PI / 2), glow);
+    pane.position.y = 0.08;
+    group.add(pane);
+    return { group, update: (time) => (glow.opacity = 0.28 + 0.12 * Math.sin(time * 3)) };
+}
+
 /**
  * A stone stairway descending northwards (-z) into a 2 x 2 m shaft. The game leaves out the
  * floor tile on this square so the steps show through.

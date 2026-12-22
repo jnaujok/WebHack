@@ -55,6 +55,15 @@ Then open <http://localhost:3000>.
 
 The repository includes about 324 MB of 3D model assets, so the first clone takes a while.
 
+## Floor bosses
+
+A boss guards the stairs down on every floor, and the stairs stay sealed until it is dead. When its
+squares light up red it is about to slam them: that blow goes straight through armor, so step off (or
+parry it), then hit the boss while it is off balance. If everyone leaves its room, it walks home,
+heals and goes back to sleep. Beating it opens the stairs, maps the floor, and earns a Boss Box and a
+star. Floor 1 belongs to Grubb, the shop steward. Until the deeper floors get bosses of their own, the
+Stairwell Troll fills in.
+
 ## The shared dungeon (early test)
 
 Open <http://localhost:3000/?online> to play in the shared dungeon. Everyone who opens it on the
@@ -69,6 +78,9 @@ gets there first.
 
 Each floor collapses 15 minutes after it opens, taking anyone still on it. If you fall, you
 watch the others (the arrow keys switch who) until the floor collapses, then roll a new hero.
+
+The floor's boss gets tougher for every extra hero who joins the fight, and everyone still alive who
+fought it gets the prizes.
 
 The System AI announces arrivals, kills, deaths and the first one down the stairs, and hands out
 prizes for them.

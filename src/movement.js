@@ -106,6 +106,7 @@ export const movementMethods = {
     revealAround(i, j) {
         const roomNumber = this.roomIndex[i][j];
         if (roomNumber >= 0) {
+            this.visitRoom(roomNumber);
             if (!this.reveal(this.regionOf(i, j))) return;
             if (this.dungeon.rooms.every((_, n) => this.revealed.has(`room:${n}`))) this.achieve('explorer');
             const room = this.dungeon.rooms[roomNumber];

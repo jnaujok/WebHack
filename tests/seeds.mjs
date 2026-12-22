@@ -3,6 +3,7 @@
 // and depths must differ.
 import { spawnSync } from 'node:child_process';
 import { planFloor } from '../src/floor-plan.js';
+import { isBoss } from '../src/bosses.js';
 import { seededRandom, newSeed, dailySeed, seedFromSearch, floorRandom, shuffled } from '../src/random.js';
 import { roomIndexGrid, EMPTY } from '../src/dungeon.js';
 
@@ -54,7 +55,7 @@ for (let s = 0; s < 60; s++) {
         const { dungeon, plan, monsters, potions, cell } = floor;
         const rooms = roomIndexGrid(dungeon);
         check(dungeon.grid[cell.i][cell.j] !== EMPTY, `${seed}/${depth}: hero starts on floor`);
-        check(monsters.length > 0 && monsters.some((m) => m.type.name === 'troll'), `${seed}/${depth}: monsters and a troll`);
+        check(monsters.length > 0 && monsters.filter((m) => isBoss(m.type)).length === 1, `${seed}/${depth}: monsters and one boss`);
         for (const m of monsters) check(!plan.safeRooms.includes(rooms[m.i][m.j]), `${seed}/${depth}: monster in a safe room`);
         check(monsters.every((m, id) => m.id === id), `${seed}/${depth}: monster ids are their order`);
         check(potions.length >= 2 && potions.every((p) => typeof p.potionType === 'string'), `${seed}/${depth}: potions`);

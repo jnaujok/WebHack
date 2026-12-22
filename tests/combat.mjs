@@ -1,12 +1,13 @@
 import { generateDungeon, roomIndexGrid, ROOM } from '../src/dungeon.js';
 import { planLevel, spawnMonsters, distanceMap, stepTowards, canSee, canReach, monsterDecision, MONSTER_TYPES } from '../src/combat.js';
+import { isBoss } from '../src/bosses.js';
 function mulberry32(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
 let fails=0, total=0, bosses=0; const err=(s,m)=>{fails++; if(fails<10) console.log('seed',s,m);};
 for (let s=1;s<=1000;s++){
   const rnd=mulberry32(s); const d=generateDungeon({random:rnd}); const idx=roomIndexGrid(d);
   const r=d.rooms[0]; const start={i:r.x+(r.width>>1), j:r.y+(r.height>>1)};
   const ms=spawnMonsters(d,planLevel(d,0,start,rnd),start,1,rnd); total+=ms.length;
-  if(ms.filter(m=>m.type.name==='troll').length!==1) err(s,'boss count'); else bosses++;
+  if(ms.filter(m=>isBoss(m.type)).length!==1) err(s,'boss count'); else bosses++;
   const seen=new Set();
   for(const m of ms){ if(d.grid[m.i][m.j]!==ROOM) err(s,'not in room'); if(idx[m.i][m.j]===0) err(s,'in start room'); const k=m.i+','+m.j; if(seen.has(k)) err(s,'stacked'); seen.add(k); }
   // Chase: each monster, made awake, walks to the player in exactly its BFS distance - 1 steps.

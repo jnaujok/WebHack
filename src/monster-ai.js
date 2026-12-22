@@ -12,9 +12,15 @@
 //   { type: 'swell', monster }                    a gas spore began to swell (it bursts on its own)
 //   { type: 'breath', monster, hero }             began a breath attack or frost bolt down a line
 //   { type: 'reveal', monster }                   a mimic dropped its disguise
+// and, from a floor's boss (bosses.js):
+//   { type: 'entrance', monster }                 the fight begins
+//   { type: 'slam', monster, hero, squares }      began a slam that will hit these squares
+//   { type: 'call', monster, squares }            called for help, which arrives on these squares
+//   { type: 'calmed', monster }                   every hero left: it is home, healed and asleep
 // Several heroes can share a floor: each monster goes after the nearest one it may reach.
 import { canMove } from './dungeon.js';
-import { canSee, monsterDecision } from './combat.js';
+import { canSee, canReach, stepTowards, monsterDecision } from './combat.js';
+import { BOSSES, CALM_SECONDS, slamSquares, helpSquares } from './bosses.js';
 
 const NEIGHBOURS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 const manhattan = (a, b) => Math.abs(a.i - b.i) + Math.abs(a.j - b.j);
@@ -73,9 +79,67 @@ function step(monster, di, dj, now, act, fleeing = false) {
     act({ type: 'step', monster, di, dj, fleeing });
 }
 
+// Keeps track of whether anyone is still fighting the boss: with every hero out of its arena for
+// CALM_SECONDS it turns for home, unless it is hurt again or someone comes back.
+function watchArena(floor, m, living, now, act) {
+    const hurt = m.hp < (m.lastHp ?? m.hp);
+    m.lastHp = m.hp;
+    if (!m.awake) {
+        m.entered = m.returning = false;
+        m.leftAt = null;
+        return;
+    }
+    if (!m.entered) {
+        m.entered = true;
+        act({ type: 'entrance', monster: m });
+    }
+    if (hurt || m.leftAt === null || m.leftAt === undefined || living.some((h) => floor.inArena(h.i, h.j))) {
+        m.leftAt = now;
+        m.returning = false;
+    } else if (now - m.leftAt >= CALM_SECONDS) {
+        m.returning = true;
+    }
+}
+
+// The boss's own moves. Returns true when it has taken its turn.
+function bossTurn(floor, m, exposed, now, isBlocked, act) {
+    if (!m.awake) return false;
+    const { dungeon } = floor;
+    const { slam, calls } = BOSSES[m.type.key];
+    if (m.returning) {
+        const home = floor.bossPost ?? m;
+        const atHome = m.i === home.i && m.j === home.j;
+        const way = atHome || isBlocked(home.i, home.j) ? null : stepTowards(dungeon, m, home, isBlocked);
+        if (way) {
+            step(m, way[0], way[1], now, act);
+        } else { // home, or as near as it can get
+            Object.assign(m, { awake: false, returning: false, entered: false, leftAt: null, hp: m.type.maxHp, lastHp: m.type.maxHp });
+            m.busyUntil = now + 1;
+            act({ type: 'calmed', monster: m });
+        }
+        return true;
+    }
+    const angry = m.hp <= m.type.maxHp / 2;
+    if (calls && angry && !m.called) {
+        m.called = true; // once per floor, even if it calms down and heals
+        m.busyUntil = now + 1.2;
+        act({ type: 'call', monster: m, squares: helpSquares(dungeon, m, calls.count, isBlocked) });
+        return true;
+    }
+    const target = slam && now >= (m.slamReadyAt ?? 0) && exposed.find((h) => canReach(dungeon, m, h));
+    if (!target) return false;
+    const dir = [target.i - m.i, target.j - m.j];
+    m.facing = Math.atan2(...dir);
+    m.slamReadyAt = now + (angry ? slam.angryCooldown : slam.cooldown);
+    m.busyUntil = now + slam.windup + slam.recover;
+    act({ type: 'slam', monster: m, hero: target, squares: slamSquares(dungeon, m, dir) });
+    return true;
+}
+
 /**
  * Runs every monster on a floor for one frame.
- * - floor: { dungeon, monsters, isSafe(i, j), isMerchant(i, j) }
+ * - floor: { dungeon, monsters, isSafe(i, j), isMerchant(i, j), inArena(i, j), bossPost } (the last two for
+ *   the floor's boss: whether a square is in its room, and where it stands guard)
  * - heroes: [{ i, j, dead, sight }] where sight is how far monsters notice that hero (stealth
  *   shortens it). Any extra fields are passed back unchanged in events.
  * - now: the floor's clock in seconds; dt: seconds since the last frame.
@@ -90,7 +154,10 @@ export function runMonsters(floor, heroes, now, dt, act) {
     for (const m of monsters) {
         if (m.dead) continue;
         if (m.type.regen && m.hp < m.type.maxHp) m.hp = Math.min(m.type.maxHp, m.hp + m.type.regen * dt);
-        if (!living.length || now < m.busyUntil) continue;
+        const boss = floor.inArena && BOSSES[m.type.key];
+        if (boss) watchArena(floor, m, living, now, act);
+        if ((!living.length && !m.returning) || now < m.busyUntil) continue;
+        if (boss && bossTurn(floor, m, exposed, now, isBlocked, act)) continue;
 
         if (now < (m.fleeUntil ?? 0)) {
             fleeStep(floor, m, nearest(m, living), now, isBlocked, act); // turned by prayer: run from the hero

@@ -1,0 +1,17 @@
+# Game-side notes for 2026-12-22-carl-quadrupeds.yaml. blender-harness never reads this file.
+# Copy each job's out/character.glb to `target`. The game picks the file up on its next start and
+# falls back to its built-in stand-in while a file is missing.
+- name: Frenzied Gerbil
+  id: frenziedGerbil
+  target: public/assets/models/generated/monsters/frenzied-gerbil.glb
+  role: fast swarms of 4 to 7, floors 5+. A gerbil boss may reuse it scaled up, so the face matters
+
+- name: Danger Dingo
+  id: dangerDingo
+  target: public/assets/models/generated/monsters/danger-dingo.glb
+  role: bites, alone or in pairs, floors 2+
+
+- name: Bad Llama
+  id: badLlama
+  target: public/assets/models/generated/monsters/bad-llama.glb
+  role: spits lava down a line, floors 3+

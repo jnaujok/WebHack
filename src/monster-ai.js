@@ -109,6 +109,10 @@ export function runMonsters(floor, heroes, now, dt, act) {
             m.busyUntil = now + 1; // molds and blobs just sit there
             continue;
         }
+        if (m.type.docile && !m.awake) {
+            m.busyUntil = now + 0.3; // it pays no heed to heroes until it is hurt (which wakes it)
+            continue;
+        }
         if (m.awake) {
             const target = exposed.find((h) => canBreatheAt(dungeon, m, h, now));
             if (target) {

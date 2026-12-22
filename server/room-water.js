@@ -21,8 +21,10 @@ export const roomWater = {
     // A breath (or frost bolt) ran from `monster` down the line to `to`: cold freezes the water it
     // crosses, fire boils it off. Anyone standing in water as it freezes is stuck for a moment.
     breathOnWater(monster, to, out) {
+        const { element } = monster.type.breath;
+        if (element !== 'cold' && element !== 'fire') return; // acid and thoughts leave water alone
         const squares = lineSquares(monster, to);
-        const cold = monster.type.breath.element === 'cold';
+        const cold = element === 'cold';
         const changes = cold ? this.waters.freeze(squares, this.time) : this.waters.heat(squares, this.time);
         this.surfaceChanged(changes, out);
         if (!cold || !changes.length) return;

@@ -61,12 +61,17 @@ export const DEATH_SOUNDS = {
     largeDog: 'beastDie', jaguar: 'beastDie', lynx: 'beastDie', panther: 'beastDie', tiger: 'beastDie',
     rothe: 'beastDie', pony: 'beastDie', horse: 'beastDie', warhorse: 'beastDie', grayUnicorn: 'beastDie',
     titanothere: 'trollDie',
+    scatterer: 'bugDie', broodGuardian: 'bugDie', brindleGrub: 'slimeDie', dangerDingo: 'beastDie', badLlama: 'beastDie',
+    mindHorror: 'slimeDie', tusklingKnight: 'trollDie', literalFireAnt: 'bugDie', brindledVespa: 'bugDie',
+    frenziedGerbil: 'ratDie', feralGoose: 'beastDie',
 };
 export const HIT_SOUNDS = {
     skeleton: 'hitBone', slime: 'hitSlime', acidBlob: 'hitSlime', floatingEye: 'hitSlime', yellowMold: 'hitSlime',
     gasSpore: 'hitSlime', giantAnt: 'hitBone', soldierAnt: 'hitBone', giantBeetle: 'hitBone', ghoul: 'hitBone',
     giantSpider: 'hitBone', scorpion: 'hitBone', humanMummy: 'hitBone', gargoyle: 'clank', gelatinousCube: 'hitSlime',
     ochreJelly: 'hitSlime', largeMimic: 'clank', lich: 'hitBone',
+    scatterer: 'hitBone', broodGuardian: 'hitBone', literalFireAnt: 'hitBone', brindledVespa: 'hitBone', brindleGrub: 'hitSlime',
+    mindHorror: 'hitSlime', tusklingKnight: 'clank',
 };
 // Explored squares within sight (the room you're in, and what your light reaches) are shown in
 // 3D; the rest of the explored map is drawn on parchment (parchment.js).

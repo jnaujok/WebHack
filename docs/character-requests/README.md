@@ -22,7 +22,13 @@ in the game at the grip points.
 | `2026-12-21-quadrupeds.yaml` | every four-legged monster, old and new (22) | 8000 |
 | `2026-12-21-winged.yaml` | bat, giant bat, vampire bat, raven (4) | 8000 |
 
-64 characters in all; at the guide's 5 to 15 minutes each, about 5 to 16 hours of machine time.
+The Dungeon Crawler Carl creatures, added 2026-12-22, are three small batches of their own (6 more
+characters): `2026-12-22-carl-quadrupeds.yaml` (frenzied gerbil, danger dingo, bad llama),
+`2026-12-22-carl-winged.yaml` (feral goose) and `2026-12-22-carl-humanoids.yaml` (tuskling knight,
+male and female). The scatterer, brood guardian, literal fire ant, brindled vespa, brindle grub and
+mind horror have too many legs, or none, so they keep the game's own models.
+
+64 characters in the complete set; at the guide's 5 to 15 minutes each, about 5 to 16 hours of machine time.
 
 ## Using a result
 

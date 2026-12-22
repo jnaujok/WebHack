@@ -65,6 +65,17 @@ export const HIT_RESPONSES = {
     tiger: { kind: 'blood', colors: RED },
     warhorse: { kind: 'blood', colors: RED },
     titanothere: { kind: 'blood', colors: RED },
+    scatterer: { kind: 'blood', colors: INSECT },
+    broodGuardian: { kind: 'blood', colors: INSECT },
+    brindleGrub: { kind: 'slime', colors: [0x8a7a50, 0xd8c890, 0xf4ecd0] }, // pale grub innards
+    dangerDingo: { kind: 'blood', colors: RED },
+    badLlama: { kind: 'blood', colors: EMBER },
+    mindHorror: { kind: 'slime', colors: [0x6a2a5a, 0xc070a8, 0xf0b8d8] },
+    tusklingKnight: { kind: 'blood', colors: RED },
+    literalFireAnt: { kind: 'blood', colors: EMBER },
+    brindledVespa: { kind: 'blood', colors: INSECT },
+    frenziedGerbil: { kind: 'blood', colors: RED },
+    feralGoose: { kind: 'blood', colors: RED },
     troll: { kind: 'blood', colors: TROLL },
 };
 

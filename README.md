@@ -14,6 +14,8 @@ and served by a small Express server.
   Sunken Cathedral (10 on, great lit halls), each with its own room mix, light and air.
 - **NetHack bestiary:** kobolds, jackals, hill orcs, floating eyes, gelatinous cubes, liches and
   more, with stats drawn from NetHack (see [`NethackMonsters.md`](NethackMonsters.md)).
+- **Guests from Dungeon Crawler Carl:** frenzied gerbils, lava-spitting llamas, danger dingoes, feral
+  geese and other creatures from Matt Dinniman's books.
 - **Real-time combat and spells**, caltrops and traps, prayer, and stuns from heavy blows.
 - **Water that fights back:** pools and puddles leave you Wet. The Shock spell (V, learned at the Training
   Guild) runs through a whole pool and hits everyone standing in it, you included; frost freezes it and fire
@@ -175,6 +177,9 @@ on their own as assets. The Apache License does not apply to these files.
 
 NetHack is a separate game by the NetHack DevTeam. WebHack borrows its monsters and spirit but
 contains no NetHack code.
+
+Some monsters are a fan's tribute to the *Dungeon Crawler Carl* books by Matt Dinniman. WebHack is not
+connected with or endorsed by him or his publishers.
 
 ## Making a release
 

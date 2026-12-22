@@ -83,16 +83,24 @@ export function createMysticBolt(from, to, { seconds = 0.28, curve = 0.5, onArri
  * Flame Spurt: a jet of fire from the caster's hand along `direction`, burning on the square ahead
  * for `seconds`. `group` should be placed at the caster's hand height.
  */
-export function createFlameJet(from, to, seconds, { cold = false } = {}) {
+// The jet's colours: [hue, hue spread, saturation, lightness] of the flames, and the glow where it lands.
+const JETS = {
+    fire: { flames: [0.04, 0.07, 1, 0.55], core: 0xffd060 },
+    cold: { flames: [0.53, 0.07, 0.8, 0.75], core: 0xc8f0ff },
+    acid: { flames: [0.2, 0.08, 0.7, 0.75], core: 0xe8ffb0 },
+    mind: { flames: [0.8, 0.1, 0.8, 0.7], core: 0xf0b0ff },
+};
+export function createFlameJet(from, to, seconds, { element = 'fire' } = {}) {
+    const { flames: [hue, spread, saturation, lightness], core: coreColor } = JETS[element] ?? JETS.fire;
     const group = new THREE.Group();
-    const flameColor = () => (cold ? new THREE.Color().setHSL(0.53 + Math.random() * 0.07, 0.8, 0.75) : new THREE.Color().setHSL(0.04 + Math.random() * 0.07, 1, 0.55));
+    const flameColor = () => new THREE.Color().setHSL(hue + Math.random() * spread, saturation, lightness);
     const flames = Array.from({ length: 26 }, () => {
         const s = glowSprite(flameColor(), 0.4, 0.9);
         s.userData = { phase: Math.random(), speed: 0.8 + Math.random() * 0.8, wobble: new THREE.Vector2(Math.random() - 0.5, Math.random() - 0.5) };
         group.add(s);
         return s;
     });
-    const core = glowSprite(cold ? 0xc8f0ff : 0xffd060, 1.6, 0.8);
+    const core = glowSprite(coreColor, 1.6, 0.8);
     core.position.copy(to).setY(0.6);
     group.add(core);
     let age = 0;

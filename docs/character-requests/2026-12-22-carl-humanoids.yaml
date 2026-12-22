@@ -1,0 +1,29 @@
+# Creatures from Matt Dinniman's Dungeon Crawler Carl books in WebHack (src/combat.js MONSTER_TYPES)
+# that a harness template fits: the tuskling knight, male and female.
+# Run with: bh batch 2026-12-22-carl-humanoids.yaml   Game-side notes: 2026-12-22-carl-humanoids.game.yaml
+# Written for the harness guide of 2026-12-21. No gpu key: the harness picks it.
+- name: Tuskling Knight Male
+  text: >-
+    A very fat, pompous male orc nobleman with pink-brown skin, a round
+    belly, a broad jowly face with an upturned pig-like nose, two short
+    curved lower tusks, small dark eyes and neatly combed black hair. A
+    polished steel breastplate stretched over the belly, a burgundy padded
+    jacket and burgundy knee breeches, a wide belt, tall steel boots. Both
+    hands open and empty, palms facing the thighs, the thumb and every
+    finger held slightly apart so each one is separate.
+  style: stylised
+  height_mm: 1750
+  budget: 8000
+
+- name: Tuskling Knight Female
+  text: >-
+    A very stout, haughty female orc noblewoman with pink-brown skin, a
+    round belly, a broad jowly face with an upturned pig-like nose, two
+    short curved lower tusks, small dark eyes and black hair in a tight
+    braided bun. A polished steel breastplate, a burgundy padded jacket
+    and burgundy knee breeches, a wide belt, tall steel boots. Both hands
+    open and empty, palms facing the thighs, the thumb and every finger
+    held slightly apart so each one is separate.
+  style: stylised
+  height_mm: 1700
+  budget: 8000

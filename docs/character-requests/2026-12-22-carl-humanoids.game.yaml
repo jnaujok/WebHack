@@ -1,0 +1,14 @@
+# Game-side notes for 2026-12-22-carl-humanoids.yaml. blender-harness never reads this file.
+# Copy each job's out/character.glb to `target`. The game picks the file up on its next start and
+# falls back to its built-in stand-in while a file is missing.
+- name: Tuskling Knight Male
+  id: tusklingKnight
+  target: public/assets/models/generated/monsters/tuskling-knight-male.glb
+  role: slow, armoured swordsman, floors 4+
+  weapon: bronze sword at RightHandGrip
+
+- name: Tuskling Knight Female
+  id: tusklingKnight
+  target: public/assets/models/generated/monsters/tuskling-knight-female.glb
+  role: slow, armoured swordswoman, floors 4+
+  weapon: bronze sword at RightHandGrip

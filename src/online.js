@@ -12,7 +12,7 @@ import { catchUp } from './catch-up.js';
 import { SKILLS, SPELLS, CALLINGS, defaultBody, formatMoney, lightRadius, markUse, flameSpurt, skillLevel } from './character.js';
 import { spellFatigue, SHOCK_RANGE, SNARE_HOLD_SECONDS } from './ability-rules.js';
 import { SHOCK_STUN_SECONDS, FROZEN_FEET_SECONDS } from './water.js';
-import { RIPOSTE_SECONDS } from './combat-rules.js';
+import { RIPOSTE_SECONDS, breathWords } from './combat-rules.js';
 import { SEARCHABLE } from './inventory.js';
 import { ACHIEVEMENTS } from './achievements.js';
 import { BOX_TYPES, boxName } from './loot.js';
@@ -502,13 +502,13 @@ const SERVER_MESSAGES = {
             m.model.attack(type.windup);
             m.intent = { what: 'breath', until: this.time + type.windup };
             if (target === this.netId) this.focusOn(m);
-            if (target === this.netId) this.log(`The ${type.name} ${type.breath.spell ? 'begins a chilling incantation' : 'draws a deep breath'}... get out of line!`, 'bad');
+            if (target === this.netId) this.log(`The ${type.name} ${breathWords(type.breath).begins}... get out of line!`, 'bad');
             this.schedule(type.windup, () => {
                 if (m.dead) return;
                 const victim = target === this.netId ? this.player : this.others.get(target)?.warrior.group;
                 if (!victim) return;
                 const from = m.model.group.position.clone().add(new THREE.Vector3(0, 1.1, 0));
-                this.addEffect(createFlameJet(from, victim.position.clone().add(new THREE.Vector3(0, 1, 0)), 0.6, { cold: type.breath.element === 'cold' }));
+                this.addEffect(createFlameJet(from, victim.position.clone().add(new THREE.Vector3(0, 1, 0)), 0.6, { element: type.breath.element }));
                 if (m.model.group.visible) this.audio.play('flame');
             });
         } else if (ev === 'swell') {
@@ -529,7 +529,7 @@ const SERVER_MESSAGES = {
         const m = by !== undefined ? this.monsterById(by) : null;
         const attacker = m ? m.type : { name: name ?? 'A stranger', proper: true }; // a player's name takes no 'The'
         let label = attacker;
-        if (m && kind === 'breath') label = { name: m.type.breath.spell ? `${m.type.name}'s frost bolt` : `${m.type.name}'s ${m.type.breath.element === 'fire' ? 'fiery' : 'freezing'} breath` };
+        if (m && kind === 'breath') label = { name: `${m.type.name}'s ${breathWords(m.type.breath).label}` };
         if (m && kind === 'blast') label = { name: `${m.type.name}'s blast` };
         if (m && kind === 'acid') label = { name: `${m.type.name}'s acid` };
         if (m && kind === 'spores') label = { name: `cloud of ${m.type.name} spores` };
@@ -550,7 +550,7 @@ const SERVER_MESSAGES = {
         if (why === 'reach') this.log(`You step out of ${name}'s reach.`);
         else if (why === 'safe') this.log(`${capitalise(name)}'s blow stops dead at the safe room's threshold.`);
         else if (why === 'parried' && m) this.showParry(m);
-        else if (why === 'breath') this.log(`You dodge out of the ${m?.type.breath?.element === 'cold' ? 'frost' : 'flames'}!`, 'good');
+        else if (why === 'breath') this.log(`You dodge out of the ${breathWords(m?.type.breath ?? {}).dodged}!`, 'good');
         else if (why === 'absorbed') {
             this.audio.play('clank');
             this.log(`Your armor turns ${name}'s blow.`);

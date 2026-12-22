@@ -87,6 +87,20 @@ export function monsterBlow(type, hero, armor, random = Math.random) {
 }
 
 /**
+ * How each kind of breath is told: `begins` when it winds up, `label` in the wound's message (after
+ * "The llama's"), `dodged` for what you step out of, `doing` in the target banner.
+ */
+export const BREATHS = {
+    fire: { begins: 'draws a deep breath', label: 'fiery breath', dodged: 'flames', doing: 'Drawing a deep breath' },
+    cold: { begins: 'draws a deep breath', label: 'freezing breath', dodged: 'frost', doing: 'Drawing a deep breath' },
+    frostBolt: { begins: 'begins a chilling incantation', label: 'frost bolt', dodged: 'frost', doing: 'Chanting a frost bolt' },
+    lava: { begins: 'gargles something molten', label: 'gob of lava', dodged: 'path of the lava', doing: 'Gargling lava' },
+    acid: { begins: 'rears back to spit', label: 'acid spit', dodged: 'path of the acid', doing: 'About to spit acid' },
+    mind: { begins: 'pulses and fixes its mind on you', label: 'psychic shriek', dodged: 'line of its thoughts', doing: 'Gathering its thoughts' },
+};
+export const breathWords = (breath) => (breath.spell ? BREATHS.frostBolt : BREATHS[breath.style ?? breath.element] ?? BREATHS.fire);
+
+/**
  * Damage from a monster's breath (or frost bolt) on `hero`. Fire Control turns aside some fire
  * (the book's protection table) and a fire resistance potion (`fireWard`) halves what is left.
  * Returns { damage, ward (amount turned aside, 0 if none), halved }.

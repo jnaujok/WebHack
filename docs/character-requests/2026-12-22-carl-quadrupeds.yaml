@@ -4,7 +4,7 @@
 # Written for the harness guide of 2026-12-21. No gpu key: the harness picks it.
 - name: Frenzied Gerbil
   text: >-
-    A fist-sized gerbil, almost absurdly cute, standing square on four
+    A small gerbil, almost absurdly cute, standing square on four
     short legs: fluffy golden-tan fur with a cream belly, a round chubby
     body, big glossy black eyes, small round pink ears, and a mouth
     hanging wide open, far too big for its head, ringed with many small
@@ -12,7 +12,7 @@
     behind, clear of the legs. Seen from the side.
   body: quadruped
   style: stylised
-  height_mm: 200
+  height_mm: 320
   budget: 8000
 
 - name: Danger Dingo

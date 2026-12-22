@@ -7,7 +7,7 @@
 import * as THREE from 'three';
 import { getModel, isLoaded, characterClips, attachSkinned, trimToBones, ANIMATION_LIBRARY } from './models.js';
 import {
-    generatedMonsterPaths, hasGeneratedModel, createGeneratedRig, holdInHand, swingPose, bitePose, flinchPose, applyTurns, FALLEN_TURNS,
+    generatedMonsterPaths, hasGeneratedModel, createGeneratedRig, holdInHand, swingPose, bitePose, insectBitePose, flinchPose, applyTurns, FALLEN_TURNS,
     WALK_SPEED_PER_LEG, RUN_SPEED_PER_LEG,
 } from './generated-characters.js';
 import { MONSTER_TYPES, spawnDepths } from './combat.js';
@@ -1056,7 +1056,7 @@ function createGeneratedMonster(path, spec, stepSeconds) {
         o.frustumCulled = false; // skinned bounds don't follow the animation
     });
 
-    if (spec?.weapon && !rig.creature) {
+    if (spec?.weapon && !rig.creature && !rig.insect) {
         // Held out of the fist, pointing forward, placed in the rest pose (the bone's own axes
         // depend on which rigger made it). Giants keep their scaled-up weapon.
         const weapon = spec.weapon.make === 'club' ? createClub() : getModel(spec.weapon.path);
@@ -1071,8 +1071,8 @@ function createGeneratedMonster(path, spec, stepSeconds) {
 
     // Match the clips' ground speed to this monster's pace (time per square), so feet don't slide.
     const speed = SQUARE / stepSeconds;
-    const walkSpeed = WALK_SPEED_PER_LEG * rig.hipHeight;
-    const runSpeed = RUN_SPEED_PER_LEG * rig.hipHeight;
+    const walkSpeed = rig.walkSpeed ?? WALK_SPEED_PER_LEG * rig.hipHeight;
+    const runSpeed = rig.runSpeed ?? RUN_SPEED_PER_LEG * rig.hipHeight;
     const fast = rig.run !== rig.walk && speed > walkSpeed * 1.6;
     const walk = fast ? rig.run : rig.walk;
     if (walk !== rig.walk) rig.walk.setEffectiveWeight(0);
@@ -1105,7 +1105,12 @@ function createGeneratedMonster(path, spec, stepSeconds) {
                 flinch += dt / FLINCH_SECONDS;
                 if (flinch >= 1) flinch = -1;
             }
-            if (rig.creature) {
+            if (rig.insect) {
+                // Six legs: the jaws open, then the head snaps down as the body lunges.
+                const bite = insectBitePose(swing);
+                applyTurns(rig, bite.turns);
+                character.position.z = bite.lunge * rig.height;
+            } else if (rig.creature) {
                 // Four legs bite instead of swinging; the front legs are the arm bones.
                 const bite = bitePose(swing);
                 applyTurns(rig, bite.turns);
@@ -1126,11 +1131,13 @@ function createGeneratedMonster(path, spec, stepSeconds) {
             deadTime += dt;
             const p = Math.min(deadTime / FALL_SECONDS, 1);
             const fallen = (Math.PI / 2) * (1 - (1 - p) * (1 - p));
-            if (rig.winged) fall.rotation.x = fallen;
+            if (rig.insect) fall.rotation.z = 2 * fallen; // an insect flips onto its back, legs in the air
+            else if (rig.winged) fall.rotation.x = fallen;
             else if (rig.creature) fall.rotation.z = fallen;
             else fall.rotation.x = -fallen;
             const sink = Math.max(0, deadTime - FALL_SECONDS - LIE_SECONDS) / SINK_SECONDS;
-            fall.position.y = flight * (1 - p * p) - Math.min(sink, 1) * 0.5;
+            const lying = rig.insect ? (rig.height * (1 - Math.cos(2 * fallen))) / 2 : 0; // lifted so its back rests on the floor
+            fall.position.y = flight * (1 - p * p) + lying - Math.min(sink, 1) * 0.5;
         }
 
         if (hurtTime >= 0) {
@@ -1160,7 +1167,7 @@ function createGeneratedMonster(path, spec, stepSeconds) {
             swing = flinch = -1;
             bar.visible = false;
             character.position.z = 0;
-            if (!rig.creature) applyTurns(rig, FALLEN_TURNS); // the pose then stays as it is while it falls
+            if (!rig.creature && !rig.insect) applyTurns(rig, FALLEN_TURNS); // the pose then stays as it is while it falls
         },
         isGone: () => deadTime >= FALL_SECONDS + LIE_SECONDS + SINK_SECONDS,
     };

@@ -82,6 +82,25 @@ check('hero files: the body, then the old one-body file for the class\'s usual b
     const head = (pose) => pose.turns.find(([bone]) => bone === 'Head')[2];
     check('bite: rears back, then snaps forward with a lunge', rest.turns.length === 0 && head(reared) < 0 && head(bitten) > 0 && bitten.lunge > 0.3 && gen.bitePose(2).lunge === 0);
 }
+{
+    const jaw = (pose, side) => pose.turns.find(([bone]) => bone === `${side}Jaw`)[2];
+    const open = gen.insectBitePose(0.99);
+    const shut = gen.insectBitePose(1.35);
+    check('insect bite: the jaws open wide, then shut as the body lunges', jaw(open, 'Left') > 0.5 && jaw(open, 'Right') < -0.5 && Math.abs(jaw(shut, 'Left')) < 0.01 && shut.lunge > 0.3);
+}
+{
+    // An insect's skeleton passes the shape check with its own bones; a humanoid's bones are not asked of it.
+    const bug = new THREE.Group();
+    const bones = gen.INSECT_BONES.map((name) => Object.assign(new THREE.Bone(), { name }));
+    bones.slice(1).forEach((b) => bones[0].add(b));
+    const mesh = new THREE.SkinnedMesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial());
+    mesh.bind(new THREE.Skeleton(bones));
+    bug.add(bones[0], mesh);
+    const idle = [new THREE.AnimationClip('Idle', 1, []), new THREE.AnimationClip('Walk', 1, [])];
+    check('an insect passes the shape check', gen.checkGeneratedModel(bug, idle).length === 0);
+    bones[3].name = 'tail_end';
+    check('an insect missing a bone is reported', gen.checkGeneratedModel(bug, idle).some((p) => p.includes('Abdomen1')));
+}
 
 const warn = console.warn;
 const warnings = [];

@@ -108,11 +108,14 @@ const swing = arena.attack(p1, 0, 1);
 check(to(swing, p2).some((m) => m.t === 'swing' && m.id === p1), 'the others see the swing');
 check(arena.attack(p1, 0, 1).length === 0, 'no second swing before the cooldown');
 const struck = [];
+const realRandom = Math.random;
+Math.random = seededRandom('blows'); // the blows' rolls are fixed, so the misses below don't depend on luck
 for (let n = 0; n < 40; n++) {
     const out = run(1.3);
     struck.push(...to(out, p1).filter((m) => m.t === 'struck'));
     arena.attack(p1, 0, 1);
 }
+Math.random = realRandom;
 const hits = struck.filter((m) => m.hit && m.damage > 0);
 check(struck.length >= 30, `blows land on the monster (${struck.length})`);
 check(hits.length > 0 && victim.hp < 10000 && hits.at(-1).hp === victim.hp, 'hits wound it and report its health');

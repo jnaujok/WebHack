@@ -23,6 +23,8 @@ import {
     FADE_SECONDS, SEE_THROUGH_OPACITY, CAMERA_OFFSET, cellKey, isFinitePoint, bandLight,
 } from './shared.js';
 
+const FLOOR_MODEL_WAIT = 8; // seconds descending waits for the next floor's models at most
+
 export const levelMethods = {
     // ---- Levels: everything below lives in this.levelGroup and is rebuilt on each descent ----
 
@@ -235,7 +237,9 @@ export const levelMethods = {
         this.dom.fade.classList.add('active');
         if (this.levelKills === 0) this.achieve('pacifist');
         if (this.time - this.levelStartTime < 90) this.achieve('speedrun');
-        setTimeout(() => {
+        setTimeout(async () => {
+            // The next floor's monster models, if they are still downloading (at most a few seconds' wait).
+            await Promise.race([this.loadFloorModels?.(this.depth + 1), new Promise((done) => setTimeout(done, FLOOR_MODEL_WAIT * 1000))]);
             this.startLevel(this.depth + 1);
             const depthAchievements = { 2: 'depth2', 3: 'depth3', 5: 'depth5', 8: 'depth8', 10: 'depth10' };
             if (depthAchievements[this.depth]) this.achieve(depthAchievements[this.depth]);

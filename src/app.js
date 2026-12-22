@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { HERO_MODEL_PATHS } from './player.js';
-import { MONSTER_MODEL_PATHS } from './monsters.js';
+import { MONSTER_MODEL_PATHS, floorMonsterModelPaths } from './monsters.js';
 import { preloadModels } from './models.js';
 import { generatedModelPaths } from './generated-characters.js';
 import { POTION_MODEL_PATHS } from './potions.js';
@@ -511,13 +511,25 @@ const modelDownloads = await fetch('/model-downloads.json').then((r) => (r.ok ? 
 // The Quaternius models are fetched before the first level is built (they're built synchronously
 // after that). If any fail to load, those things fall back to their primitive models. So are the
 // blender-harness characters in assets/models/generated/, whichever of them are there.
-await preloadModels([...new Set([...generatedModelPaths(modelDownloads), ...Object.values(KIT), ...HERO_MODEL_PATHS, ...MONSTER_MODEL_PATHS, ...ITEM_MODEL_PATHS, ...PROP_MODEL_PATHS, ...POTION_MODEL_PATHS, ...Object.values(PIECES).map((p) => p.model).filter(Boolean)])], (fraction) => {
+// Of the generated characters, only the heroes and the first floor's monsters are fetched now; the
+// deeper floors' monsters follow in the background, floor by floor, and each floor waits for its
+// own before it is built (descend). A monster whose model hasn't arrived uses its built-in one.
+const generated = generatedModelPaths(modelDownloads);
+const generatedHeroes = generated.filter((path) => path.includes('/heroes/'));
+const generatedMonsters = generated.filter((path) => path.includes('/monsters/'));
+const floorModels = (depth) => floorMonsterModelPaths(depth, generatedMonsters);
+FloorMap.prototype.loadFloorModels = (depth) => preloadModels(floorModels(depth), undefined, modelDownloads);
+async function loadDeeperModels() {
+    for (let depth = 2; depth <= 40; depth++) await preloadModels(floorModels(depth), undefined, modelDownloads); // already-loaded paths cost nothing
+}
+await preloadModels([...new Set([...generatedHeroes, ...floorModels(1), ...Object.values(KIT), ...HERO_MODEL_PATHS, ...MONSTER_MODEL_PATHS, ...ITEM_MODEL_PATHS, ...PROP_MODEL_PATHS, ...POTION_MODEL_PATHS, ...Object.values(PIECES).map((p) => p.model).filter(Boolean)])], (fraction) => {
     const percent = Math.floor(fraction * 100);
     if (loadingPercent) loadingPercent.textContent = `${percent}%`;
     if (loadingFill) loadingFill.style.width = `${fraction * 100}%`;
     loadingBar?.setAttribute('aria-valuenow', String(percent));
 }, modelDownloads);
 loaded = true;
+loadDeeperModels();
 if (loadingStatus) loadingStatus.textContent = 'The dungeon awaits.';
 if (loadingPercent) loadingPercent.textContent = '';
 startGame();

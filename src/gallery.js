@@ -1,7 +1,7 @@
 // Which monsters the Rogues' Gallery (gallery-page.js) shows, and under which floor. Worked out from
 // the game's own tables, so a new monster or boss turns up there by itself. Pure (no three.js).
-import { LOOP } from './depth-bands.js';
-import { MONSTER_TYPES, spawnDepths, scaleMonsterType } from './combat.js';
+import { BANDS, LOOP } from './depth-bands.js';
+import { MONSTER_TYPES, livesOn, spawnDepths, scaleMonsterType } from './combat.js';
 import { BOSSES, bossKeyFor } from './bosses.js';
 import { LAST_NEW_BOSS } from './reruns.js';
 
@@ -60,6 +60,9 @@ export function healthText({ type, min, max, role }) {
 /** 'Floor 3', 'Floors 2 to 17' or 'Floors 10 and below'. */
 export function floorsText({ type, min, max }) {
     if (type?.band && min >= LOOP.from) return `Floors ${min} to ${max}, and every ${LOOP.floors} floors after`;
+    // A band that turns it away leaves a gap in its floors.
+    const shut = type?.weight > 0 && BANDS.findIndex((band) => band.guests && band.from > min && band.from <= max && !livesOn(type, band.from));
+    if (shut > 0) return `Floors ${min} to ${BANDS[shut].from - 1} and ${BANDS[shut + 1].from} to ${max}`;
     if (max === Infinity) return min === 1 ? 'Every floor' : `Floors ${min} and below`;
     return min === max ? `Floor ${min}` : `Floors ${min} to ${max}`;
 }

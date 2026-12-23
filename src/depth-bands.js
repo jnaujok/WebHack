@@ -1,6 +1,7 @@
 // Depth bands: every few floors the dungeon changes character. A band sets which room themes a
 // floor favours (decor.js), how many rooms have torches (floor-plan.js) and the colour of the dark
-// (places.js) and what drifts in the air (atmosphere.js). Pure data, no three.js, so the server plans the same floors as every browser.
+// (places.js) and what drifts in the air (atmosphere.js). `guests`: the only living wanderers that come
+// here (combat.js, livesOn); the rest keep to the floors above and below. Pure data, no three.js, so the server plans the same floors as every browser.
 //
 // The first band keeps the original weights and torch chance, so floors 1-3 of any seed are
 // exactly what they were before bands existed.
@@ -21,6 +22,7 @@ export const BANDS = [
         key: 'crypts',
         name: 'The Crypts',
         from: 4,
+        guests: ['sewerRat', 'bat', 'giantBat', 'vampireBat', 'raven', 'giantSpider', 'yellowMold', 'brindleGrub'], // what lives off the dead
         intro: 'Tombs and bone-dry caves. Fewer torches. Someone has been rearranging the dead.',
         weights: { hall: 1, cave: 2.5, crypt: 5, storeroom: 1, library: 0.5, dining: 0.3, barracks: 1, fountain: 0.3, flooded: 0.5 },
         torchChance: 0.3,

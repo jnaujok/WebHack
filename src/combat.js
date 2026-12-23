@@ -664,25 +664,38 @@ const cellKey = (i, j) => `${i},${j}`;
 const LASTING_LEVEL = 9;
 export function spawnDepths(type) {
     const level = type.level ?? 0;
-    const min = Math.max(1, type.level ?? type.minDepth ?? 1);
+    let min = statFloor(type);
     if (type.band) {
         const next = BANDS[BANDS.findIndex((band) => band.key === type.band) + 1];
-        return { min: Math.max(min, BANDS.find((band) => band.key === type.band).from), max: (next?.from ?? LOOP.from + LOOP.floors) - 1 };
+        return { min, max: (next?.from ?? LOOP.from + LOOP.floors) - 1 };
     }
     if (!type.weight) return { min, max: Infinity }; // bosses and their helpers go where their fight is
+    while (!welcome(type, min)) min++; // its first floor is one that will have it
     return { min, max: type.maxDepth ?? (level >= LASTING_LEVEL ? Infinity : 2 * level + 8) };
 }
+
+// The floor a type's stat block is written for: its first, before a band turns it away.
+const statFloor = (type) => {
+    const min = Math.max(1, type.level ?? type.minDepth ?? 1);
+    return type.band ? Math.max(min, BANDS.find((band) => band.key === type.band).from) : min;
+};
+
+// Whether the band on floor `depth` has room for this wanderer: the Crypts take the dead and a few vermin.
+const welcome = (type, depth) => {
+    const { guests } = bandFor(depth);
+    return !guests || !!type.undead || guests.includes(type.key);
+};
 
 /** Whether an ordinary monster of this type can turn up on floor `depth`. */
 export function livesOn(type, depth) {
     const { min, max } = spawnDepths(type);
     if (type.band) return type.weight > 0 && depth >= min && bandFor(depth).key === type.band;
-    return type.weight > 0 && depth >= min && depth <= max;
+    return type.weight > 0 && depth >= min && depth <= max && welcome(type, depth);
 }
 
 // The share of a floor's groups that are the band's own creatures, where a room suits any. Fewer
 // kinds wander the deep floors, so there it is most of them; and the Crypts belong to the dead.
-const nativeShare = (depth) => (depth >= 13 ? 0.65 : bandFor(depth).key === 'crypts' ? 0.7 : 0.45);
+const nativeShare = (depth) => (depth >= 13 ? 0.65 : bandFor(depth).guests ? 0.88 : 0.45);
 
 // A type for one group in a room of theme `theme` with `water` squares of pool: often one of the
 // band's own creatures, else anything that wanders these depths.
@@ -778,7 +791,7 @@ const averageDamage = ({ count = 1, sides, bonus }) => (count * (sides + 1)) / 2
 
 /**
  * Deeper monsters are tougher, better armoured, more accurate, and carry more money.
- * Stat blocks are written for the floor a monster first appears on; it grows from there.
+ * Stat blocks are written for the floor a monster belongs on by its level (statFloor); it grows from there.
  *
  * Health grows by 30% of the stat block a floor, and ordinary monsters' growth tails off (wildGrowth).
  * Heroes' armor grows faster than their weapons do, so ordinary monsters get little more armor (or
@@ -790,7 +803,7 @@ const averageDamage = ({ count = 1, sides, bonus }) => (count * (sides + 1)) / 2
 export function scaleMonsterType(type, depth) {
     const wild = type.weight > 0;
     if (!wild && isRerun(depth)) return rerunType(type, depth);
-    const d = Math.max(0, depth - spawnDepths(type).min);
+    const d = Math.max(0, depth - statFloor(type));
     const scaled = {
         ...type,
         maxHp: Math.round(type.maxHp * (1 + (wild ? wildGrowth(d, DEEP_MONSTERS[type.key] ? 0.07 : 0.3) : 0.3 * d))),

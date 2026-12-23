@@ -30,6 +30,7 @@ check(floorsText({ min: 1, max: Infinity }) === 'Every floor', 'every floor');
 check(floorsText({ min: 10, max: Infinity }) === 'Floors 10 and below', 'from a floor down');
 check(floorsText({ min: 4, max: 4 }) === 'Floor 4' && floorsText({ min: 2, max: 17 }) === 'Floors 2 to 17', 'one floor, and a range');
 
+check(floorsText(under('hillOrc')) === 'Floors 2 to 3 and 7 to 12' && floorsText(under('sewerRat')) === 'Floors 1 to 8', 'the Crypts leave a gap in the living creatures\' floors');
 const orc = healthText(under('hillOrc'));
 check(/^10 health, \d+ by floor 12$/.test(orc) && Number(orc.match(/, (\d+)/)[1]) >= 30, `an orc's card says it grows with the floors (${orc})`);
 check(healthText(under('sexton')) === `${MONSTER_TYPES.sexton.maxHp} health`, 'a boss has one figure');

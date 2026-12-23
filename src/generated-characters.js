@@ -54,6 +54,17 @@ export const INSECT_BONES = [
     'Hips', 'Head', 'Abdomen', 'Abdomen1', 'LeftJaw', 'RightJaw',
     ...['Left', 'Right'].flatMap((side) => [1, 2, 3].flatMap((n) => ['Upper', 'Lower', 'Foot'].map((part) => `${side}Leg${n}${part}`))),
 ];
+/** A worm's bones (guide 4.4): one chain along the middle, from the tail's tip to the head. */
+export const WORM_BONES = ['Hips', 'Spine', 'Spine1', 'Spine2', 'Head', 'Tail', 'Tail1', 'Tail2', 'Tail3'];
+/** A floating body with tentacles (guide 4.4): body, head and eight tentacles of four bones. */
+export const TENTACLED_BONES = ['Hips', 'Head', ...[1, 2, 3, 4, 5, 6, 7, 8].flatMap((t) => [1, 2, 3, 4].map((b) => `Tentacle${t}_${b}`))];
+/** Which body plan a skeleton's bone names belong to, and the bones that plan must have. */
+export function bodyPlan(has) {
+    if (has('LeftLeg1Upper')) return { plan: 'insect', bones: INSECT_BONES };
+    if (has('Tentacle1_1')) return { plan: 'tentacled', bones: TENTACLED_BONES };
+    if (has('Tail3') && !has('LeftArm')) return { plan: 'worm', bones: WORM_BONES };
+    return { plan: 'skeleton', bones: GENERATED_BONES };
+}
 const NEEDED_CLIPS = ['Idle', 'Walk']; // Run is used when present
 
 /**
@@ -74,7 +85,7 @@ export function checkGeneratedModel(scene, animations = []) {
         if (o.isBone) names.add(o.name);
     });
     if (!skinned) problems.push('no skinned mesh');
-    const missing = (names.has('LeftLeg1Upper') ? INSECT_BONES : GENERATED_BONES).filter((b) => !names.has(b));
+    const missing = bodyPlan((name) => names.has(name)).bones.filter((b) => !names.has(b));
     if (missing.length) problems.push(`missing bones: ${missing.join(', ')}`);
     for (const clip of NEEDED_CLIPS) {
         if (!THREE.AnimationClip.findByName(animations, clip)) problems.push(`no ${clip} clip`);
@@ -267,7 +278,7 @@ export function holdInHand(rig, side, object, rotation = new THREE.Euler(), { cl
 
 /**
  * Sets up a copy of a generated model: { character, mixer, idle, walk, run, bones, height, hipHeight,
- * creature, winged, insect, walkSpeed?, runSpeed?, resetPose() }. walk and run are the same action when the file has no Run clip. The loops all play;
+ * creature, winged, insect, worm, tentacled, walkSpeed?, runSpeed?, resetPose() }. walk and run are the same action when the file has no Run clip. The loops all play;
  * the caller sets their weights. resetPose() puts the procedurally turned bones back to rest, for
  * bones that no clip drives (call it before mixer.update).
  */
@@ -275,19 +286,21 @@ export function createGeneratedRig(path) {
     const character = getModel(path);
     const animations = getAnimations(path);
     const clip = (name) => THREE.AnimationClip.findByName(animations, name);
-    // A six-legged insect (the guide's insect template) has its own bones: it bites with its jaws.
-    const insect = !!character.getObjectByName('LeftLeg1Upper');
-    const boneNames = insect ? INSECT_BONES : GENERATED_BONES;
+    // An insect bites with its jaws; a worm rears and strikes; a tentacled body floats and lashes.
+    const { plan, bones: boneNames } = bodyPlan((name) => !!character.getObjectByName(name));
+    const insect = plan === 'insect';
+    const worm = plan === 'worm';
+    const tentacled = plan === 'tentacled';
     const bones = Object.fromEntries(boneNames.map((name) => [name, character.getObjectByName(name)]));
     const rest = boneNames.map((name) => [bones[name], bones[name].quaternion.clone()]);
     // A humanoid has grip points, even with a tail or wings of its own (guide 2.8 extras).
-    const humanoid = !insect && !!character.getObjectByName('LeftHandGrip');
+    const humanoid = plan === 'skeleton' && !!character.getObjectByName('LeftHandGrip');
     // A four-legged creature (the harness guide's M7 rig) has a tail; its front legs are the arm bones.
-    const creature = !humanoid && !insect && !!character.getObjectByName('Tail');
+    const creature = !humanoid && plan === 'skeleton' && !!character.getObjectByName('Tail');
     // A winged creature (the guide's winged template) has a Fly clip: in the game it always flies,
     // flapping in place (Idle) when still and flying (Fly) when it moves. Its clips keep the feet
     // on the floor, so the caller lifts it into the air.
-    const winged = !humanoid && !!clip('Fly');
+    const winged = !humanoid && plan === 'skeleton' && !!clip('Fly');
     // Insects carry their clips' exact ground speeds (m/s at timeScale 1, guide 5.2).
     const { walkSpeed, runSpeed } = character.getObjectByName('rig')?.userData ?? {};
 
@@ -331,6 +344,8 @@ export function createGeneratedRig(path) {
         creature,
         winged,
         insect,
+        worm,
+        tentacled,
         walkSpeed: walkSpeed > 0 ? walkSpeed : undefined,
         runSpeed: runSpeed > 0 ? runSpeed : undefined,
         resetPose: () => {
@@ -462,6 +477,59 @@ export function insectBitePose(p) {
         ],
         lunge,
     };
+}
+
+/**
+ * A strike, for a worm: the front rears up and back, then lashes down and forward. `p` runs as in
+ * swingPose; returns { turns, lunge } as bitePose.
+ */
+export function wormStrikePose(p) {
+    if (p <= 0 || p >= 2) return { turns: [], lunge: 0 };
+    let rear;
+    let lunge;
+    if (p < 1) {
+        rear = Math.sin((p * Math.PI) / 2);
+        lunge = -0.05 * rear;
+    } else {
+        const q = p - 1;
+        const strike = Math.min(q / 0.35, 1);
+        const back = Math.max(0, (q - 0.35) / 0.65);
+        rear = THREE.MathUtils.lerp(1, -0.3, strike) * (1 - back);
+        lunge = THREE.MathUtils.lerp(-0.05, 0.35, strike) * (1 - back);
+    }
+    return {
+        turns: [
+            ['Spine1', AXIS_X, -0.5 * rear], // - pitches up
+            ['Spine2', AXIS_X, -0.5 * rear],
+            ['Head', AXIS_X, 0.3 * rear], // the head stays facing the foe
+        ],
+        lunge,
+    };
+}
+
+/**
+ * A lash, for a floating body with tentacles: the tentacles draw back, then whip forward while the
+ * body leans in. `p` runs as in swingPose; returns { turns, lunge } as bitePose.
+ */
+export function tentacleLashPose(p) {
+    if (p <= 0 || p >= 2) return { turns: [], lunge: 0 };
+    let lash;
+    let lunge;
+    if (p < 1) {
+        lash = -Math.sin((p * Math.PI) / 2);
+        lunge = -0.05 * -lash;
+    } else {
+        const q = p - 1;
+        const strike = Math.min(q / 0.35, 1);
+        const back = Math.max(0, (q - 0.35) / 0.65);
+        lash = THREE.MathUtils.lerp(-1, 1, strike) * (1 - back);
+        lunge = THREE.MathUtils.lerp(-0.05, 0.3, strike) * (1 - back);
+    }
+    const turns = [['Head', AXIS_X, 0.2 * lash]];
+    for (let t = 1; t <= 8; t++) {
+        turns.push([`Tentacle${t}_1`, AXIS_X, -0.5 * lash], [`Tentacle${t}_2`, AXIS_X, -0.3 * lash]); // - swings forward and up
+    }
+    return { turns, lunge };
 }
 
 /** A flinch, for `p` from 0 to 1: the upper body and head jerk back and recover. */

@@ -101,6 +101,17 @@ check('hero files: the body, then the old one-body file for the class\'s usual b
     bones[3].name = 'tail_end';
     check('an insect missing a bone is reported', gen.checkGeneratedModel(bug, idle).some((p) => p.includes('Abdomen1')));
 }
+{
+    const plan = (names) => gen.bodyPlan((n) => names.includes(n)).plan;
+    check('body plans are told apart by their bones', plan(gen.WORM_BONES) === 'worm' && plan(gen.TENTACLED_BONES) === 'tentacled'
+        && plan(gen.INSECT_BONES) === 'insect' && plan([...gen.GENERATED_BONES, 'Tail', 'Tail1', 'Tail2', 'Tail3']) === 'skeleton');
+    const reared = gen.wormStrikePose(0.99), struck = gen.wormStrikePose(1.35);
+    const turn = (pose, bone) => pose.turns.find(([b]) => b === bone)[2];
+    check('worm strike: rears up, then lashes down and forward', turn(reared, 'Spine1') < -0.4 && turn(struck, 'Spine1') > 0 && struck.lunge > 0.2);
+    const drawn = gen.tentacleLashPose(0.99), lashed = gen.tentacleLashPose(1.35);
+    check('tentacle lash: all eight draw back, then whip forward', drawn.turns.filter(([b]) => b.endsWith('_1')).length === 8
+        && turn(drawn, 'Tentacle3_1') > 0.4 && turn(lashed, 'Tentacle3_1') < -0.4 && lashed.lunge > 0.2);
+}
 
 const warn = console.warn;
 const warnings = [];

@@ -33,3 +33,7 @@ coverage/
 
 # The server's own files (the shared dungeon's leaderboard)
 data/
+
+# Temporary files
+webhack-models/
+character-requests/

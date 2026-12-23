@@ -2,7 +2,7 @@
 // powers, wounds, deaths and loot.
 // These are FloorMap methods (app.js adds them to the class), so `this` is the game.
 import * as THREE from 'three';
-import { createMonsterModel, monsterBody } from './monsters.js';
+import { createTypeModel, monsterBody } from './monsters.js';
 import { createFlameJet, createExplosion, createSparks, createHitSpray } from './effects.js';
 import { ACHIEVEMENTS } from './achievements.js';
 import { BOSSES, felt, isBoss, fallsDown, livingBoss, partnerOf } from './bosses.js';
@@ -41,10 +41,10 @@ export const fightingMethods = {
     // id is the one floor-plan.js gave them, which the shared dungeon's server uses too.
     spawnMonster(planned, n) {
         const m = typeof planned.type === 'string' ? { ...planned, id: planned.id ?? n, type: scaleMonsterType(monsterType(planned.type), this.depth) } : planned;
-        const model = createMonsterModel(m.type.look ?? m.type.key, m.type.stepSeconds, monsterBody(m.id));
-        if (m.type.size) for (const part of model.group.children) part.scale.multiplyScalar(m.type.size), part.position.multiplyScalar(m.type.size);
-        if (m.type.key === 'mimicChild') model.setRevealed(true);
+        const model = createTypeModel(m.type, monsterBody(m.id));
+        if (m.type.key === 'mimicChild') model.setRevealed?.(true);
         if (m.shut) model.setLid(true);
+        if (m.burst) model.setBare?.(true);
         model.group.position.copy(this.cellToWorld(m.i, m.j));
         model.group.rotation.y = m.type.shelf ? (m.id % 2) * (Math.PI / 2) : Math.random() * Math.PI * 2; // furniture stands straight
         model.group.visible = false;
@@ -326,7 +326,7 @@ export const fightingMethods = {
     thinkForMonsters(dt) {
         const sight = Math.max(1, MONSTER_SIGHT - itemBonus(this.hero, 'stealth'));
         const heroes = [{ i: this.cell.i, j: this.cell.j, dead: this.dead, sight }];
-        const floor = { dungeon: this.dungeon, monsters: this.monsters, isSafe: (i, j) => this.isSafe(i, j), isMerchant: (i, j) => this.isMerchant(i, j), inArena: (i, j) => this.inArena(i, j), bossPost: this.plan.bossPost, stairs: this.plan.stairs, webs: this.plan.webs, waters: this.waters, platform: this.platform, bossRoom: this.plan.bossRoom };
+        const floor = { dungeon: this.dungeon, monsters: this.monsters, isSafe: (i, j) => this.isSafe(i, j), isMerchant: (i, j) => this.isMerchant(i, j), inArena: (i, j) => this.inArena(i, j), bossPost: this.plan.bossPost, stairs: this.plan.stairs, webs: this.plan.webs, waters: this.waters, platform: this.platform, belts: this.plan.belts, bossRoom: this.plan.bossRoom };
         runMonsters(floor, heroes, this.time, dt, (event) => this.showMonsterEvent(event));
     },
 
@@ -359,7 +359,7 @@ export const fightingMethods = {
     },
 
     // Draws, plays and settles one thing a monster decided to do (see monster-ai.js for the list).
-    showMonsterEvent({ type, monster: m, squares, gone, dir, bounced, moves, round }) {
+    showMonsterEvent({ type, monster: m, squares, gone, dir, bounced, moves, round, ...rest }) {
         if (type === 'step') {
             // The AI has already moved it; the model slides from where it stands to the new square.
             m.move = { from: m.model.group.position.clone(), to: this.cellToWorld(m.i, m.j), t: 0 };
@@ -407,6 +407,15 @@ export const fightingMethods = {
         } else if (type === 'round') {
             this.bossRound(m, round);
             this.helpArrives(BOSSES[m.type.key].rounds[round].guest, squares);
+        } else if (type === 'belt') {
+            this.beltsShift(m, moves, rest.burnt);
+            for (const { i, j, burnt } of rest.carried) this.carriedAlong(i, j, burnt && m);
+        } else if (type === 'turn') {
+            this.bossTurnsBelts(m);
+        } else if (type === 'marked') {
+            this.bossMarks(m, rest.what, squares);
+        } else if (type === 'sear') {
+            this.scald(m, BOSSES[m.type.key].hurl.sear, 'burning metal');
         } else if (type === 'angered') {
             this.bossAngered(m);
         } else if (type === 'calmed') {
@@ -451,10 +460,9 @@ export const fightingMethods = {
         this.focusOn(target);
         if (amount <= 0 && !target.hidden) return this.log(message);
         const hpBefore = target.hp;
-        if (target.inDark) {
-            amount = felt(target, amount);
-            message += ` In the dark he barely feels it (${amount}). Light the candles!`;
-        }
+        amount = felt(target, amount);
+        if (target.inDark) message += ` In the dark he barely feels it (${amount}). Light the candles!`;
+        if (target.hard) message += BOSSES[type.key].forge ? ` Cold iron barely feels it (${amount}). Heat it at a forge!` : ` Her shell turns most of it aside (${amount}). Plug the vents!`;
         if (target.hidden) amount += this.bossFound(target);
         if (type.disguise && !target.revealed) this.revealMimic(target);
         target.hp -= amount;

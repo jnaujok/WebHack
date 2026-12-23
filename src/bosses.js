@@ -68,6 +68,23 @@ export function rankFor(depth) {
 //     falls and gets up again (raise). E or a blow searches a shelf, and burns the book in it.
 //   rounds: the fight changes as its health drops below each `at`: only the moves in `uses` are its own
 //     then, besides those no round lists. `words` announce it and `guest` is who joins in.
+//   belts: conveyor belts cross its room (belts.js). They carry whoever stands on them a square every
+//     `step` seconds (`angryStep` from half health on), away from the furnace in the wall. A lever of its
+//     crowd turns them toward it for `feeds` seconds, and rests for `rest` after. A boss caught on them
+//     then loses its feet and rides in: that costs it `burn` of its health and `stun` seconds, and turns the belts back. Every
+//     `every` seconds (the first after `first`) it turns them itself, for `shift` seconds, if a hero is on
+//     one. The furnace takes a `share` of a hero's full health.
+//   hard: a shell, or cold iron: blows do only `felt` of their damage.
+//   forge: its crowd are forges. E or a blow lights one, for `burns` seconds, and it must cool for `cools`
+//     before it can be lit again. Beside a lit one the boss isn't hard, nor for `soft` seconds after.
+//   hurl: from half health on it throws molten metal at a hero and the squares around them, every
+//     `cooldown` seconds. It burns there for `burns` seconds: `sear` of full health for every second on it.
+//   steam: every vent of its crowd blows over the squares next to it every `every` seconds (the first
+//     after `first`, the others `apart` seconds later each), until a hero plugs it (E, or any blow).
+//   blast: when every vent is plugged its shell bursts over everything within `radius` squares. That
+//     costs it `cost` of its health and leaves it open for `stun` seconds. Without the shell its
+//     steps, and the waits between its attacks, take only `quick` of the time, and a blow does `tender` times its damage.
+//   hurl, steam and blast are marked for `windup` seconds and take a `share` of full health.
 //   anger: what is said at half health, if nothing else shows it. shrinks: its size after it has called help.
 export const BOSSES = {
     grubb: {
@@ -194,6 +211,37 @@ export const BOSSES = {
         ],
         crowd: { type: 'vigilCandle', count: 4, edge: true, spread: true },
     },
+    foreman: {
+        title: 'The Foreman',
+        intro: 'Four hundred days without an accident. He keeps the sign up to date himself. He would like to start the count again.',
+        theme: 'foundry',
+        slam: { windup: 0.9, share: 0.3, recover: 1.5, cooldown: 6, angryCooldown: 5 },
+        belts: { step: 0.6, angryStep: 0.3, feeds: 6, rest: 7, share: 0.3, burn: 0.25, stun: 3, first: 6, every: 13, shift: 4 },
+        anger: 'The Foreman kicks the gearbox. The belts scream, and run twice as fast!',
+        crowd: { type: 'beltLever', count: 2, beside: 'belts', spread: true },
+    },
+    unfinished: {
+        title: 'The Unfinished',
+        intro: 'The smith died before he got to the face. It has been looking for somebody to finish it. You have a lovely face.',
+        theme: 'foundry',
+        slam: { windup: 1, share: 0.3, recover: 1.5, cooldown: 8, angryCooldown: 7 },
+        hard: { felt: 0.1 },
+        forge: { burns: 11, cools: 12, soft: 4.5 },
+        hurl: { windup: 1.3, share: 0.2, cooldown: 8, burns: 5, sear: 0.05 },
+        anger: 'The Unfinished tears a white-hot handful out of its own chest. Watch where it throws it!',
+        crowd: { type: 'coldForge', count: 3, edge: true, spread: true },
+    },
+    brassBertha: {
+        title: 'Brass Bertha',
+        intro: 'Built to haul coal. Rebuilt to haul more coal. Nobody remembers who told her to haul people. She runs very hot.',
+        theme: 'foundry',
+        slam: { windup: 0.9, share: 0.3, recover: 1.4, cooldown: 7, angryCooldown: 5 },
+        charge: { windup: 0.9, range: 8, stepSeconds: 0.06, share: 0.35, cooldown: 9, angryCooldown: 8 },
+        hard: { felt: 0.12 },
+        steam: { first: 4, apart: 2, every: 6, windup: 1.1, share: 0.25 },
+        blast: { windup: 2.4, radius: 3, share: 0.5, cost: 0.25, stun: 2.5, quick: 0.6, tender: 1.35 },
+        crowd: { type: 'steamVent', count: 4, edge: true, spread: true },
+    },
     // Every floor whose own boss isn't built yet.
     troll: {
         title: 'The Stairwell Troll',
@@ -202,7 +250,7 @@ export const BOSSES = {
 };
 
 /** The monster type that is the boss of floor `depth`. */
-export const bossKeyFor = (depth) => ({ 1: 'grubb', 2: 'nibbles', 3: 'motherClutter', 4: 'sexton', 5: 'widow', 6: 'lordLinen', 7: 'blockage', 8: 'oldRime', 9: 'hrungk', 10: 'vicar', 11: 'professor', 12: 'showrunner' })[depth] ?? 'troll';
+export const bossKeyFor = (depth) => ({ 1: 'grubb', 2: 'nibbles', 3: 'motherClutter', 4: 'sexton', 5: 'widow', 6: 'lordLinen', 7: 'blockage', 8: 'oldRime', 9: 'hrungk', 10: 'vicar', 11: 'professor', 12: 'showrunner', 13: 'foreman', 14: 'unfinished', 15: 'brassBertha' })[depth] ?? 'troll';
 
 export const isBoss = (type) => Object.hasOwn(BOSSES, type.key);
 
@@ -329,8 +377,48 @@ export const inCandlelight = (i, j, monsters) => monsters.some((o) => o.type.lit
 /** Whether a boss that thrives in the dark stands out of every lit candle's light. */
 export const inTheDark = (boss, monsters) => !!movesOf(boss)?.dark && !inCandlelight(boss.i, boss.j, monsters);
 
-/** How much of a blow of `amount` a monster feels: little, if it is a boss wrapped in its darkness. */
-export const felt = (monster, amount) => (amount > 0 && monster.inDark ? Math.max(1, Math.round(amount * BOSSES[monster.type.key].dark.felt)) : amount);
+/** How much of a blow of `amount` a monster feels: little, if it is a boss in its darkness or its shell. */
+export function felt(monster, amount) {
+    const { dark, hard, blast } = BOSSES[monster.type.key] ?? {};
+    const share = monster.inDark ? dark.felt : monster.hard ? hard.felt : monster.burst ? blast.tender : 1;
+    return amount > 0 ? Math.max(1, Math.round(amount * share)) : amount;
+}
+
+/** Whether a boss's iron or its shell turns blows aside at `now`. A lit forge beside it softens it for a while. */
+export function isHard(boss, monsters, now) {
+    const { hard, forge } = BOSSES[boss.type.key] ?? {};
+    if (!hard || boss.burst) return false;
+    if (forge && monsters.some((o) => o.type.forge && o.shut && !o.dead && Math.max(Math.abs(o.i - boss.i), Math.abs(o.j - boss.j)) <= 1)) boss.softUntil = now + forge.soft;
+    return now >= (boss.softUntil ?? 0);
+}
+
+/** Whether a fixture of a boss's room can be seen to with E or a blow: not twice, nor while it cools or resets. */
+export const isReady = (fixture, now) => !fixture.shut && now >= (fixture.coldUntil ?? 0);
+
+/** Turns the boss's belts toward the furnace for `seconds`. One that stands on them loses its feet. */
+export function turnBelts(boss, belts, seconds, now) {
+    boss.feedUntil = now + seconds;
+    boss.riding = !!boss.awake && belts.some((lane) => lane.some(([i, j]) => i === boss.i && j === boss.j));
+    if (boss.riding) boss.busyUntil = boss.feedUntil; // the furnace, or the end of the ride, sets it again
+    return boss.riding;
+}
+
+/** The furnace has the boss: what that costs it, and how long it reels. */
+export function burnBoss(boss, now) {
+    const { burn, stun } = BOSSES[boss.type.key].belts;
+    chargeCost(boss, burn);
+    Object.assign(boss, { riding: false, feedUntil: now, openUntil: now + stun, busyUntil: now + stun }); // one helping, and the belts turn back
+}
+
+/** What stays behind after a marked attack (`what`: hurl, steam or blast) lands on `squares`. */
+export function settleMarked(boss, what, squares, now) {
+    const attack = BOSSES[boss.type.key][what];
+    if (what === 'hurl') boss.embers = [...(boss.embers ?? []), ...squares.map(({ i, j }) => ({ i, j, until: now + attack.burns }))];
+    if (what === 'blast') {
+        chargeCost(boss, attack.cost);
+        Object.assign(boss, { bursting: false, burst: true, hard: false, openUntil: now + attack.stun, busyUntil: now + attack.stun });
+    }
+}
 
 /** The shelves of the room that still hold a part of the boss's soul. */
 export const booksLeft = (monsters) => monsters.filter((o) => o.book && !o.shut && !o.dead);

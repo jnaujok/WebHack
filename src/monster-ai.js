@@ -36,14 +36,22 @@
 //   { type: 'snuff', monster }                    began putting out candles; then `opened` for each of them
 //   { type: 'flit', monster }                     is suddenly somewhere else in its room (already at its new i, j)
 //   { type: 'round', monster, round, squares }    began another round of its fight. Its guest arrives on these squares
+//   { type: 'belt', monster, toward, moves, carried, burnt }  its belts shifted a square, `toward` the furnace
+//     or away: monsters are already on their new squares ([[id, i, j], ...]), and the caller moves the
+//     heroes, `carried`: [{ hero, i, j, burnt }] (burnt: the furnace had them). `burnt`: it had the boss
+//   { type: 'turn', monster }                     turned the belts toward the furnace itself
+//   { type: 'marked', monster, what, squares }    began an attack its BOSSES entry has under `what` (hurl, steam
+//     or blast): the caller settles it on these squares after its wind-up, then with settleMarked (bosses.js)
+//   { type: 'sear', monster, hero }               `hero` stands on burning metal
 //   { type: 'angered', monster }                  passed half health, and will act differently (`anger`)
 //   { type: 'calmed', monster }                   every hero left: it is home, healed and asleep
 // Several heroes can share a floor: each monster goes after the nearest one it may reach.
 import { canMove } from './dungeon.js';
 import { canSee, canReach, stepTowards, monsterDecision } from './combat.js';
 import {
-    ALOFT, BOSSES, CALM_SECONDS, slamSquares, slamOf, helpSquares, chargePath, shuffleSquares, dropSquares, partnerOf, isFurious, healingRate, floodSquares, movesOf, inTheDark, booksLeft, boltSquares,
+    ALOFT, BOSSES, CALM_SECONDS, slamSquares, slamOf, helpSquares, chargePath, shuffleSquares, dropSquares, partnerOf, isFurious, healingRate, floodSquares, movesOf, inTheDark, booksLeft, boltSquares, isHard, turnBelts, burnBoss,
 } from './bosses.js';
+import { shiftBelts } from './belts.js';
 
 const NEIGHBOURS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 const manhattan = (a, b) => Math.abs(a.i - b.i) + Math.abs(a.j - b.j);
@@ -94,11 +102,14 @@ function fleeStep(floor, monster, hero, now, isBlocked, act) {
     step(monster, best.di, best.dj, now, act, true);
 }
 
+// A boss that has lost its shell does everything quicker.
+const pace = (monster) => (monster.burst ? BOSSES[monster.type.key].blast.quick : 1);
+
 function step(monster, di, dj, now, act, fleeing = false) {
     monster.i += di;
     monster.j += dj;
     monster.facing = Math.atan2(di, dj);
-    monster.busyUntil = now + monster.type.stepSeconds;
+    monster.busyUntil = now + monster.type.stepSeconds * pace(monster);
     act({ type: 'step', monster, di, dj, fleeing });
 }
 
@@ -187,7 +198,7 @@ function startCharge(floor, m, charge, angry, exposed, now, act) {
     const windup = bouncing ? charge.bounceWindup : charge.windup;
     m.facing = Math.atan2(...dir);
     m.busyUntil = now + windup + 1; // runCharge sets it again when the charge lets go
-    m.chargeReadyAt = now + windup + (angry ? charge.angryCooldown : charge.cooldown);
+    m.chargeReadyAt = now + windup + (angry ? charge.angryCooldown : charge.cooldown) * pace(m);
     act({ type: 'charge', monster: m, dir, squares: path(dir), bounced: bouncing });
     return true;
 }
@@ -313,6 +324,92 @@ function runFlood(floor, m, flood, now, act) {
     act({ type: 'flood', monster: m, squares: floodSquares(floor.dungeon, floor.dungeon.rooms[floor.bossRoom], floor.inArena, floor.platform) });
 }
 
+// The belts run whatever the boss is doing, and now and then it turns them toward the furnace itself.
+function runBelts(floor, m, belts, living, now, isBlocked, act) {
+    const lanes = floor.belts ?? [];
+    const onBelt = (o) => lanes.some((lane) => lane.some(([i, j]) => i === o.i && j === o.j));
+    if (m.feedUntil && now >= m.feedUntil) {
+        Object.assign(m, { feedUntil: undefined, riding: false });
+        for (const lever of floor.monsters.filter((o) => o.type.turnsBelts && o.shut)) {
+            Object.assign(lever, { shut: false, coldUntil: now + belts.rest });
+            act({ type: 'opened', monster: lever });
+        }
+    }
+    m.turnAt ??= now + belts.first;
+    if (now >= m.turnAt && !m.feedUntil && !onBelt(m) && living.some(onBelt)) {
+        m.turnAt = now + belts.every;
+        turnBelts(m, lanes, belts.shift, now);
+        act({ type: 'turn', monster: m });
+    }
+    m.beltAt ??= now + belts.step;
+    if (now < m.beltAt) return;
+    m.beltAt = now + (m.angered ? belts.angryStep : belts.step);
+    const toward = !!m.feedUntil;
+    const riders = [...living, ...floor.monsters.filter((o) => !o.dead && !o.type.inert && !o.aloft)];
+    const { moved, burnt } = shiftBelts(floor.dungeon, lanes, toward, riders, isBlocked);
+    const thrown = burnt.filter((rider) => rider === m || living.includes(rider));
+    for (const rider of thrown) { // spat out again, beside the belt
+        const [spot] = helpSquares(floor.dungeon, rider, 1, (i, j) => isBlocked(i, j) || onBelt({ i, j }) || !floor.inArena(i, j));
+        Object.assign(rider, spot);
+    }
+    if (thrown.includes(m)) burnBoss(m, now);
+    const all = [...moved, ...thrown];
+    if (!all.length) return;
+    act({
+        type: 'belt', monster: m, toward, burnt: thrown.includes(m),
+        moves: all.filter((o) => o.type).map((o) => [o.id, o.i, o.j]),
+        carried: all.filter((o) => !o.type).map((hero) => ({ hero, i: hero.i, j: hero.j, burnt: thrown.includes(hero) })),
+    });
+}
+
+// A lit forge burns out after a while, and has to cool.
+function runForges(floor, forge, now, act) {
+    for (const o of floor.monsters) {
+        if (!o.type.forge || !o.shut || o.dead) continue;
+        o.burnsUntil ??= now + forge.burns;
+        if (now < o.burnsUntil) continue;
+        Object.assign(o, { shut: false, burnsUntil: undefined, coldUntil: now + forge.cools });
+        act({ type: 'opened', monster: o });
+    }
+}
+
+// The open vents blow in turn. With all of them plugged, the shell has nowhere to go but off.
+function runVents(floor, m, { steam, blast }, now, act) {
+    if (m.burst || m.bursting) return;
+    const vents = floor.monsters.filter((o) => o.type.vent && !o.dead);
+    vents.forEach((vent, n) => {
+        vent.blowsAt ??= now + steam.first + n * steam.apart;
+        if (vent.shut || now < vent.blowsAt) return;
+        vent.blowsAt = now + steam.every;
+        act({ type: 'marked', monster: m, what: 'steam', squares: dropSquares(floor.dungeon, vent).slice(1) });
+    });
+    if (!vents.every((vent) => vent.shut)) return;
+    m.bursting = true;
+    m.busyUntil = now + blast.windup + 1; // settleMarked sets it again
+    const squares = floodSquares(floor.dungeon, floor.dungeon.rooms[floor.bossRoom], floor.inArena).filter(({ i, j }) => Math.hypot(i - m.i, j - m.j) <= blast.radius);
+    act({ type: 'marked', monster: m, what: 'blast', squares });
+}
+
+// Molten metal hurts whoever stands on it, once a second.
+function runEmbers(m, exposed, now, act) {
+    m.embers = m.embers.filter((ember) => now < ember.until);
+    if (now < (m.searAt ?? 0)) return;
+    const burning = exposed.filter((h) => m.embers.some((ember) => ember.i === h.i && ember.j === h.j));
+    if (burning.length) m.searAt = now + 1;
+    for (const hero of burning) act({ type: 'sear', monster: m, hero });
+}
+
+// A handful of itself, at the nearest hero out of its reach.
+function hurlMetal(floor, m, hurl, exposed, now, act) {
+    const mark = now >= (m.hurlAt ?? 0) && nearest(m, exposed.filter((h) => floor.inArena(h.i, h.j)));
+    if (!mark) return false;
+    m.hurlAt = now + hurl.windup + hurl.cooldown;
+    m.busyUntil = now + hurl.windup + 0.6;
+    m.facing = Math.atan2(mark.i - m.i, mark.j - m.j);
+    act({ type: 'marked', monster: m, what: 'hurl', squares: dropSquares(floor.dungeon, mark) });
+    return true;
+}
+
 // Puts out the candles nearest to it. Returns true while it is at it.
 function snuffCandles(floor, m, snuff, angry, now, act) {
     if (m.snuffing) {
@@ -429,7 +526,7 @@ function bossTurn(floor, m, exposed, now, isBlocked, act) {
     const { dungeon } = floor;
     const { rounds } = BOSSES[m.type.key];
     if (rounds && !m.returning && nextRound(floor, m, rounds, now, isBlocked, act)) return true;
-    const { slam: hasSlam, calls, charge, hide, coffins, webs, climb, bath, frost, flood, anger, snuff, flit, bolt } = movesOf(m);
+    const { slam: hasSlam, calls, charge, hide, coffins, webs, climb, bath, frost, flood, anger, snuff, flit, bolt, hurl } = movesOf(m);
     const slam = hasSlam && slamOf(m);
     if (m.returning) {
         const home = (!hide && floor.bossPost) || m; // one that hides lies down wherever it is
@@ -441,9 +538,10 @@ function bossTurn(floor, m, exposed, now, isBlocked, act) {
         } else { // home, or as near as it can get
             Object.assign(m, { awake: false, returning: false, entered: false, leftAt: null, hp: m.type.maxHp, lastHp: m.type.maxHp, bouncing: false, fightUntil: undefined, climbAt: undefined, prying: undefined, furious: false,
                 bathAt: undefined, bathUntil: undefined, frostAt: undefined, floodAt: undefined, angered: false,
-                snuffAt: undefined, snuffing: undefined, flitAt: undefined, round: 0, inDark: false });
+                snuffAt: undefined, snuffing: undefined, flitAt: undefined, round: 0, inDark: false,
+                feedUntil: undefined, riding: false, turnAt: undefined, beltAt: undefined, embers: undefined, hurlAt: undefined, softUntil: undefined, bursting: false, burst: false });
             for (const o of floor.monsters) {
-                if (o.type.lid) Object.assign(o, { shut: !!o.type.lit, raiseAt: undefined });
+                if (o.type.lid) Object.assign(o, { shut: !!o.type.lit, raiseAt: undefined, burnsUntil: undefined, coldUntil: undefined, blowsAt: undefined });
                 if (o.type.fleeting) o.dead = true;
             }
             if (hide) m.hidden = true;
@@ -480,6 +578,7 @@ function bossTurn(floor, m, exposed, now, isBlocked, act) {
     if (snuff && snuffCandles(floor, m, snuff, angry, now, act)) return true;
     if (flit && angry && flitAway(floor, m, flit, exposed, now, isBlocked, act)) return true;
     if (bolt && aimBolt(floor, m, bolt, angry, exposed, now, act)) return true;
+    if (hurl && angry && hurlMetal(floor, m, hurl, exposed, now, act)) return true;
     if (frost && breatheFrost(floor, m, frost, now, act)) return true;
     if (bath && takeBath(floor, m, bath, exposed, now, isBlocked, act)) return true;
     if (charge && startCharge(floor, m, charge, angry, exposed, now, act)) return true;
@@ -487,7 +586,7 @@ function bossTurn(floor, m, exposed, now, isBlocked, act) {
     if (!target) return !!flood && !m.angered && waitBelow(floor, m, exposed, now, isBlocked, act);
     const dir = [target.i - m.i, target.j - m.j];
     m.facing = Math.atan2(...dir);
-    m.slamReadyAt = now + (angry ? slam.angryCooldown : slam.cooldown);
+    m.slamReadyAt = now + (angry ? slam.angryCooldown : slam.cooldown) * pace(m);
     m.busyUntil = now + slam.windup + slam.recover;
     const partner = partnerOf(m, floor.monsters);
     if (partner) partner.slamReadyAt = Math.max(partner.slamReadyAt ?? 0, now + slam.windup + 1.2); // they take turns
@@ -498,9 +597,9 @@ function bossTurn(floor, m, exposed, now, isBlocked, act) {
 /**
  * Runs every monster on a floor for one frame.
  * - floor: { dungeon, monsters, isSafe(i, j), isMerchant(i, j), inArena(i, j), bossPost, stairs, webs,
- *   waters, platform, bossRoom } (from inArena on for the floor's boss: whether a square is in its room,
+ *   waters, platform, belts, bossRoom } (from inArena on for the floor's boss: whether a square is in its room,
  *   where it stands guard, where it may not hide, the squares it has webs on, as 'i,j', the floor's
- *   water (water.js), the squares no flood reaches, a Set of 'i,j', and its room's index)
+ *   water (water.js), the squares no flood reaches, a Set of 'i,j', its belts (belts.js) and its room's index)
  * - heroes: [{ i, j, dead, sight }] where sight is how far monsters notice that hero (stealth
  *   shortens it). Any extra fields are passed back unchanged in events.
  * - now: the floor's clock in seconds; dt: seconds since the last frame.
@@ -519,9 +618,16 @@ export function runMonsters(floor, heroes, now, dt, act) {
         if (boss?.raise && watchPartner(floor, m, now, act)) continue;
         if (boss) watchArena(floor, m, living, now, act);
         if (boss) m.inDark = m.awake && inTheDark(m, monsters);
+        if (boss?.hard) m.hard = isHard(m, monsters, now);
         if (boss && m.awake && !m.down) m.hp = m.lastHp = Math.min(m.type.maxHp, m.hp + healingRate(m, floor.waters, now) * m.type.maxHp * dt);
         if (boss?.flood && m.awake && !m.returning && living.length) runFlood(floor, m, boss.flood, now, act);
         if (boss?.coffins && m.awake && !m.returning && living.length) runCoffins(floor, m, boss.coffins, now, isBlocked, act);
+        if (boss && m.awake && !m.returning && living.length) {
+            if (boss.belts) runBelts(floor, m, boss.belts, living, now, isBlocked, act);
+            if (boss.steam) runVents(floor, m, boss, now, act);
+            if (m.embers) runEmbers(m, exposed, now, act);
+        }
+        if (boss?.forge) runForges(floor, boss.forge, now, act);
         if ((!living.length && !m.returning) || now < m.busyUntil) continue;
         // The platform is out of bounds to the boss below it, until it loses its temper.
         const isShut = boss?.platform && boss.flood && !m.angered ? (i, j) => isBlocked(i, j) || floor.platform.has(`${i},${j}`) : isBlocked;
@@ -581,7 +687,7 @@ export function runMonsters(floor, heroes, now, dt, act) {
                 m.busyUntil = now + 10; // a gas spore swells, then bursts on its own
                 act({ type: 'swell', monster: m });
             } else {
-                m.attackReadyAt = now + m.type.attackCooldown;
+                m.attackReadyAt = now + m.type.attackCooldown * pace(m);
                 m.busyUntil = now + m.type.windup + 0.25;
                 // No slam at someone its claws have just numbed.
                 if (boss && m.type.paralyze) m.slamReadyAt = Math.max(m.slamReadyAt ?? 0, now + m.type.windup + m.type.paralyze + 0.4);

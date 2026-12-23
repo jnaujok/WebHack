@@ -23,7 +23,7 @@ export const saveMethods = {
                 levelKills: this.levelKills,
                 revealed: [...this.revealed],
                 openDoors: removedDoors,
-                monsters: this.monsters.filter((m) => !m.dead).map(({ id, type, i, j, hp, awake, called, hidden, watching, shut, down, aloft, spun, book, round }) => ({ id, type: type.key, i, j, hp, awake, called, hidden, watching, shut, down, aloft, spun, book, round })),
+                monsters: this.monsters.filter((m) => !m.dead).map(({ id, type, i, j, hp, awake, called, hidden, watching, shut, down, aloft, spun, book, round, angered, burst }) => ({ id, type: type.key, i, j, hp, awake, called, hidden, watching, shut, down, aloft, spun, book, round, angered, burst })),
                 items: this.items.filter((it) => !it.collected).map(({ kind, amount, i, j, potionType }) => ({ kind, amount, i, j, potionType })),
                 traps: this.traps.map(({ i, j }) => ({ i, j })),
                 remains: this.remains.map(({ i, j, name, find }) => ({ i, j, name, find })),

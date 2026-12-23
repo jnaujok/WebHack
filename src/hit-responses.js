@@ -99,6 +99,12 @@ export const HIT_RESPONSES = {
     soulShelf: { kind: 'chips', colors: [0x3a2418, 0x6a5228, 0x8a50ff] },
     showrunner: { kind: 'blood', colors: EMBER },
     pilotPup: { kind: 'blood', colors: EMBER },
+    foreman: { kind: 'blood', colors: TROLL },
+    beltLever: { kind: 'chips', colors: [0x4a5058, 0xd8a020, 0x9aa0a8] },
+    unfinished: { kind: 'chips', colors: [0x5a5e66, 0x8a8e96, 0xff8a30] },
+    coldForge: { kind: 'chips', colors: [0x6a3a2c, 0x34343a, 0xff6a18] },
+    brassBertha: { kind: 'chips', colors: [0xc08a34, 0x4a4440, 0xffe0a0] },
+    steamVent: { kind: 'chips', colors: [0x44464c, 0xa87c34, 0xe8f0f4] },
     troll: { kind: 'blood', colors: TROLL },
 };
 

@@ -4,7 +4,7 @@
 import { readFileSync } from 'node:fs';
 import {
     ARENA_SIZE, BOSSES, CALM_SECONDS, RANKS, bossHealth, bossKeyFor, helpSquares, isBoss, livingBoss, rankFor, slamDamage, slamSquares, slamOf, ambush, chargePath, runCharge,
-    dropSquares, landDrop, drainSquares, floodSquares, healingRate, fallsDown, isFurious, bossName, felt, movesOf, booksLeft, boltSquares,
+    dropSquares, landDrop, drainSquares, floodSquares, healingRate, fallsDown, isFurious, bossName, felt, movesOf, booksLeft, boltSquares, isReady, turnBelts, settleMarked,
 } from '../src/bosses.js';
 import { MONSTER_TYPES, distanceMap, monsterType, scaleMonsterType } from '../src/combat.js';
 import { createHeroState, giveBuff, isHeld, snag, cutFree } from '../src/hero-state.js';
@@ -19,6 +19,7 @@ import { BOX_TYPES, rollBox } from '../src/loot.js';
 import { FloorRoom } from '../server/floor-room.js';
 import { Leaderboard } from '../server/leaderboard.js';
 import { rollCharacter } from '../src/character.js';
+import { shiftBelts } from '../src/belts.js';
 import { seededRandom } from '../src/random.js';
 
 let fails = 0;
@@ -39,10 +40,10 @@ for (const [key, boss] of Object.entries(BOSSES)) {
     if (boss.coffins) check(MONSTER_TYPES[boss.coffins.type]?.fleeting && MONSTER_TYPES[boss.crowd.type].lid, `${key} has coffins and something in them`);
     if (boss.partner) check(BOSSES[boss.partner].partner === key, `${key} and its partner belong together`);
 }
-check([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13].map(bossKeyFor).join() === 'grubb,nibbles,motherClutter,sexton,widow,lordLinen,blockage,oldRime,hrungk,vicar,professor,showrunner,troll', 'each floor has its own boss');
+check([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16].map(bossKeyFor).join() === 'grubb,nibbles,motherClutter,sexton,widow,lordLinen,blockage,oldRime,hrungk,vicar,professor,showrunner,foreman,unfinished,brassBertha,troll', 'each floor has its own boss');
 check([1, 3, 4, 6, 7, 9, 10, 15, 16, 21, 22, 40].map(rankFor).join() === '0,0,1,1,2,2,3,3,4,4,5,5', 'ranks by floor');
 check(RANKS.length === 6 && BOX_TYPES.boss && Object.keys(rollBox({ type: 'boss', tier: 5 }, [], Math.random, 25)).length > 0, 'a Boss Box opens');
-check(['grubb', 'nibbles', 'motherClutter', 'sexton', 'widow', 'lordLinen', 'blockage', 'oldRime', 'hrungk', 'vicar', 'professor', 'showrunner'].every((key) => ACHIEVEMENTS[key]), 'beating each boss is an achievement');
+check(['grubb', 'nibbles', 'motherClutter', 'sexton', 'widow', 'lordLinen', 'blockage', 'oldRime', 'hrungk', 'vicar', 'professor', 'showrunner', 'foreman', 'unfinished', 'brassBertha'].every((key) => ACHIEVEMENTS[key]), 'beating each boss is an achievement');
 check(bossHealth(50, 1) === 50 && bossHealth(50, 3) === 110, 'more health for more heroes');
 check(slamDamage(BOSSES.grubb.slam, { maxHealth: 14 }).afterArmor === 5 && slamDamage(BOSSES.grubb.slam, { maxHealth: 5 }).afterArmor === 3, 'a slam takes a share of full health');
 
@@ -50,7 +51,7 @@ check(slamDamage(BOSSES.grubb.slam, { maxHealth: 14 }).afterArmor === 5 && slamD
 let roomy = 0;
 let floors = 0;
 for (let s = 0; s < 60; s++) {
-    for (const depth of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]) {
+    for (const depth of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]) {
         const { dungeon, plan, monsters, cell } = planFloor(`boss-${s}`, depth);
         const at = `boss-${s}/${depth}`;
         const rooms = roomIndexGrid(dungeon);
@@ -65,6 +66,11 @@ for (let s = 0; s < 60; s++) {
         if (platform) {
             const dry = plan.platform.filter((k) => !dungeon.blocked.has(k));
             check(dry.length >= 4 && !dry.includes(`${boss.i},${boss.j}`) && dry.every((k) => plan.terrain.dais.some((q) => q.join() === k)), `${at}: its room has a platform to stand on, and it starts below`);
+        }
+        if (BOSSES[boss.type.key].belts) {
+            const belts = plan.belts.flat();
+            const clear = belts.every(([i, j]) => rooms[i][j] === plan.bossRoom && !dungeon.blocked.has(`${i},${j}`) && !monsters.some((m) => m.i === i && m.j === j) && (i !== plan.stairs.i || j !== plan.stairs.j));
+            check(plan.belts.length > 0 && plan.belts.every((lane) => lane.length >= 4 && lane.slice(1).every(([i, j], n) => Math.abs(i - lane[n][0]) + Math.abs(j - lane[n][1]) === 1)) && clear, `${at}: belts cross its room, with nothing on them`);
         }
         const company = monsters.filter((m) => !bosses.includes(m) && rooms[m.i][m.j] === plan.bossRoom);
         const { soul } = BOSSES[boss.type.key]; // a cramped library may have fewer shelves, but never a corner cut off by them
@@ -522,6 +528,104 @@ const fixture = (id, type, i, j, over = {}) => ({ id, type: monsterType(type), h
 }
 
 // ---- The shared dungeon ----
+// ---- The Foreman: belts that run into a furnace ----
+{
+    const { boss, floor, events, run, count, now } = arena('foreman');
+    const { belts } = BOSSES.foreman;
+    floor.belts = [[[2, 5], [3, 5], [4, 5], [5, 5], [6, 5], [7, 5]]];
+    const lever = fixture(1, 'beltLever', 5, 8);
+    floor.monsters.push(lever);
+    const hero = { i: 3, j: 5, dead: false, sight: 12, id: 1 };
+    Object.assign(boss, { awake: true, entered: true, busyUntil: 99, turnAt: 99 });
+    run([hero], belts.step + 0.1);
+    check(boss.i === 4 && events.find((e) => e.type === 'belt').carried[0].i === 2, 'the belts carry everyone on them away from the furnace');
+    boss.i = 6;
+    lever.shut = true;
+    check(turnBelts(boss, floor.belts, belts.feeds, now()) && boss.riding, 'turned around under him, they take his feet away');
+    const before = boss.hp;
+    run([{ ...hero, i: 9, j: 9 }], belts.step * 2 + 0.2);
+    check(boss.hp === before - Math.round(boss.type.maxHp * belts.burn) && boss.openUntil > now() && !boss.riding && !floor.belts[0].some(([i, j]) => i === boss.i && j === boss.j), 'the furnace burns him and spits him out, wide open');
+    boss.busyUntil = 99;
+    run([{ ...hero, i: 9, j: 9 }], belts.feeds);
+    check(count('opened') === 1 && !lever.shut && !isReady(lever, now()) && isReady(lever, now() + belts.rest), 'then the lever springs back, and rests');
+    Object.assign(boss, { i: 5, j: 8, turnAt: 0, angered: true, beltAt: undefined });
+    events.length = 0;
+    run([{ ...hero, i: 2, j: 5 }], 0.1);
+    check(count('turn') === 1 && boss.feedUntil && !boss.riding, 'he turns them himself when a hero is on them and he is not');
+    run([{ ...hero, i: 2, j: 5 }], belts.step + belts.angryStep * 2);
+    check(count('belt') >= 2 && belts.angryStep * 2 === belts.step, 'and from half health on they run twice as fast');
+    const [front, back] = [{ i: 4, j: 5 }, { i: 3, j: 5 }];
+    const { moved } = shiftBelts(floor.dungeon, floor.belts, true, [back, front], (i, j) => [front, back].some((r) => r.i === i && r.j === j));
+    check(moved.length === 2 && front.i === 5 && back.i === 4, 'two in a row both move');
+    check(shiftBelts(floor.dungeon, floor.belts, true, [back], (i) => i === 5).moved.length === 0, 'nobody is carried onto somebody else');
+}
+
+// ---- The Unfinished: hard while it is cold ----
+{
+    const { boss, floor, events, run, count, now } = arena('unfinished');
+    const { hard, forge, hurl } = BOSSES.unfinished;
+    const oven = fixture(1, 'coldForge', 6, 6);
+    floor.monsters.push(oven);
+    const hero = { i: 9, j: 9, dead: false, sight: 12, id: 1 };
+    Object.assign(boss, { awake: true, busyUntil: 99 });
+    run([hero], 0.1);
+    check(boss.hard && felt(boss, 50) === Math.round(50 * hard.felt), 'cold, it hardly feels a blow');
+    oven.shut = true;
+    run([hero], 0.1);
+    check(!boss.hard && felt(boss, 50) === 50, 'beside a lit forge it does');
+    Object.assign(boss, { i: 1, j: 1 });
+    run([hero], forge.soft - 0.3);
+    check(!boss.hard, 'and for a while after');
+    run([hero], 0.6);
+    check(boss.hard, 'but not for long');
+    run([hero], forge.burns);
+    check(!oven.shut && count('opened') === 1 && !isReady(oven, now()) && isReady(oven, now() + forge.cools), 'the forge burns out, and has to cool');
+    Object.assign(boss, { hp: 60, lastHp: 60, busyUntil: 0 });
+    run([hero], 0.1);
+    const thrown = events.find((e) => e.type === 'marked');
+    check(thrown?.what === 'hurl' && thrown.squares[0].i === hero.i && thrown.squares[0].j === hero.j, 'from half health on it throws molten metal at a hero');
+    boss.busyUntil = 99;
+    settleMarked(boss, 'hurl', thrown.squares, now());
+    run([hero], 2.2);
+    check(count('sear') === 3 || count('sear') === 2, 'which burns whoever stays on it once a second');
+    run([hero], hurl.burns);
+    check(boss.embers.length === 0, 'until it has cooled');
+}
+
+// ---- Brass Bertha: her shell is a boiler ----
+{
+    const { boss, floor, events, run, count, now } = arena('brassBertha');
+    Object.assign(floor, { bossRoom: 0 });
+    floor.dungeon.rooms = [{ x: 0, y: 0, width: ROOM_SIZE, height: ROOM_SIZE }];
+    const { hard, steam, blast } = BOSSES.brassBertha;
+    const vents = [[2, 2], [8, 2], [2, 8], [8, 8]].map(([i, j], n) => fixture(n + 1, 'steamVent', i, j));
+    floor.monsters.push(...vents);
+    const hero = { i: 9, j: 5, dead: false, sight: 12, id: 1 };
+    Object.assign(boss, { awake: true, busyUntil: 99 });
+    run([hero], steam.first + steam.apart * 3 + 0.2);
+    check(events.filter((e) => e.what === 'steam').length >= 4 && events.find((e) => e.what === 'steam').squares.length === 4, 'every open vent blows over the squares beside it');
+    check(boss.hard && felt(boss, 100) === Math.round(100 * hard.felt), 'her shell turns blows aside');
+    for (const vent of vents) vent.shut = true;
+    events.length = 0;
+    run([hero], 0.1);
+    const burst = events.find((e) => e.what === 'blast');
+    check(burst && burst.squares.every((q) => Math.hypot(q.i - 5, q.j - 5) <= blast.radius) && burst.squares.length > 20, 'with every vent plugged she is about to burst');
+    run([hero], 1);
+    check(count('marked') === 1, 'once');
+    settleMarked(boss, 'blast', burst.squares, now());
+    run([hero], 0.1);
+    check(boss.burst && !boss.hard && boss.hp === boss.type.maxHp - Math.round(boss.type.maxHp * blast.cost) && felt(boss, 100) === 135, 'without her shell every blow does more');
+    Object.assign(boss, { busyUntil: 0, chargeReadyAt: 999 });
+    run([hero], 0.05);
+    check(Math.abs(boss.busyUntil - now() - boss.type.stepSeconds * blast.quick) < 0.11, 'and she is quicker on her feet');
+    boss.busyUntil = 99;
+    run([], 0.1);
+    boss.busyUntil = 0;
+    run([{ ...hero, i: 20, j: 5, sight: 0 }], 40);
+    check(count('calmed') === 1 && !boss.burst && vents.every((vent) => !vent.shut), 'when she gives up she gets it back, and the vents open');
+}
+check(contextHint({ belts: true }).text === 'E: turn the belts toward the furnace' && contextHint({ stairs: true, sealed: true, forge: true }).text === 'E: light the forge' && contextHint({ vent: true }).text === 'E: plug the vent', 'hints for the levers, forges and vents');
+
 const to = (out, id) => out.filter(([who]) => who === 'all' || who === id).map(([, m]) => m);
 const hero = (name) => Object.assign(rollCharacter(seededRandom(name), 'warrior'), { health: 1000, maxHealth: 1000 });
 {
@@ -802,6 +906,44 @@ const hero = (name) => Object.assign(rollCharacter(seededRandom(name), 'warrior'
     check(to(out, id).some((m) => m.ev === 'round' && m.round === 1) && to(out, id).some((m) => m.t === 'spawned' && m.monsters[0].type === 'pilotPup'), 'a new round is announced, and its guest arrives');
     const late = to(room.join('Bo', hero('Bo')).out, 2).find((m) => m.t === 'welcome');
     check(late.monsters.find((m) => m.type === 'showrunner').round === 1, 'newcomers hear which round it is');
+}
+
+{
+    // The Foreman's belts and furnace, and Bertha's shell, on the server.
+    const room = new FloorRoom('boss-room', 13);
+    const ana = room.players.get(room.join('Ana', hero('Ana')).id);
+    const bo = room.players.get(room.join('Bo', hero('Bo')).id);
+    const boss = livingBoss(room.monsters);
+    const lane = room.plan.belts[0];
+    const cell = ([i, j]) => ({ i, j });
+    Object.assign(boss, cell(lane[1]), { awake: true, entered: true, busyUntil: 99, turnAt: 99 });
+    ana.state.cell = cell(lane.at(-1));
+    bo.state.cell = { ...room.plan.bossPost };
+    const lever = room.monsters.find((m) => m.type.turnsBelts);
+    const out = [];
+    room.woundMonster(lever, 5, bo.id, 'weapon', out);
+    check(lever.shut && boss.riding && to(out, bo.id).some((m) => m.ev === 'shut' && m.id === lever.id), 'a blow on a lever turns the belts, and he loses his feet');
+    const { belts } = BOSSES.foreman;
+    for (let t = 0; t < belts.step + 0.1; t += 0.05) out.push(...room.tick(0.05));
+    check(to(out, ana.id).some((m) => m.t === 'carried' && m.by === boss.id) && to(out, ana.id).some((m) => m.t === 'hurt' && m.kind === 'furnace' && m.damage === 300), 'the furnace burns a hero at its mouth');
+    check(out.some(([who, m]) => who.except === ana.id && m.t === 'moved' && m.i === ana.state.cell.i && m.j === ana.state.cell.j) && !lane.some(([i, j]) => i === ana.state.cell.i && j === ana.state.cell.j), 'and throws them out beside the belt, where everyone sees them');
+    check(boss.i === lane[2][0] && boss.j === lane[2][1] && to(out, bo.id).some((m) => m.ev === 'belt' && m.moves[0].join() === [boss.id, boss.i, boss.j].join()), 'the belt carries him a square');
+    check(room.move(ana.id, 0, 0)[0][1].t === 'correct', 'a step from where the hero no longer is gets corrected');
+}
+{
+    const room = new FloorRoom('boss-room', 15);
+    const ana = room.players.get(room.join('Ana', hero('Ana')).id);
+    const boss = livingBoss(room.monsters);
+    Object.assign(boss, { awake: true, entered: true, busyUntil: 0, hard: true });
+    const out = [];
+    for (const vent of room.monsters.filter((m) => m.type.vent)) room.woundMonster(vent, 5, ana.id, 'weapon', out);
+    const [spot] = helpSquares(room.dungeon, boss, 1, () => false);
+    ana.state.cell = spot;
+    for (let t = 0; t < BOSSES.brassBertha.blast.windup + 0.2; t += 0.05) out.push(...room.tick(0.05));
+    check(to(out, ana.id).some((m) => m.ev === 'marked' && m.what === 'blast') && to(out, ana.id).some((m) => m.t === 'hurt' && m.kind === 'blast' && m.damage === 500), 'her bursting shell takes half the health of whoever is near');
+    check(boss.burst && to(out, ana.id).some((m) => m.ev === 'health' && m.hp === boss.hp), 'and costs her health too');
+    const late = to(room.join('Bo', hero('Bo')).out, 2).find((m) => m.t === 'welcome');
+    check(late.monsters.find((m) => m.type === 'brassBertha').burst, 'newcomers see her without it');
 }
 
 // ---- The page ----

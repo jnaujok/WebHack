@@ -84,7 +84,21 @@ export function rankFor(depth) {
 //   blast: when every vent is plugged its shell bursts over everything within `radius` squares. That
 //     costs it `cost` of its health and leaves it open for `stun` seconds. Without the shell its
 //     steps, and the waits between its attacks, take only `quick` of the time, and a blow does `tender` times its damage.
-//   hurl, steam and blast are marked for `windup` seconds and take a `share` of full health.
+//   larder: it is as big as its last meals: `start` of them at first, `most` at once, and one fewer for every
+//     `hunger` seconds without food. Each turns aside `thick` of a blow and adds `heft` to its slam's
+//     share, but with none left it feels `tender` times a blow. `workers` of `type` (a new one every `every` seconds,
+//     the first after `first`) carry the `crumbs` of each pile of its crowd to it, one at a time, and a meal
+//     heals `meal` of its health. E, or any blow, takes a pile away from them. It stays where it is until
+//     half health, then goes and eats the piles whole.
+//   roots: it is hard while one of its crowd's root knots is whole. E or a blow cuts one: that costs it `cost` of its health.
+//   mold: mold creeps out from it and from every whole root, a square each every `every` seconds (`angryEvery`
+//     from half health on), over `most` of its room at the most. Whoever stands still on it loses `sear` of
+//     their full health a second. It doesn't grow under anyone's feet, and a blow or a fire on a square clears it.
+//   spores: a burst on a hero and the squares around them, every `cooldown` seconds, that leaves mold there.
+//   glare: every `every` seconds (the first after `first`) its horn lights up for `warn` seconds, and then for `holds`
+//     more it runs down the first hero who moves, `runs` seconds later: a `share` of full health. If nobody does, it stops beside
+//     the nearest one and lets itself be hit for `calm` seconds. (`angryEvery`, `angryWarn`, `angryHolds` from half health on.)
+//   hurl, steam, blast and spores are marked for `windup` seconds and take a `share` of full health.
 //   anger: what is said at half health, if nothing else shows it. shrinks: its size after it has called help.
 export const BOSSES = {
     grubb: {
@@ -242,6 +256,35 @@ export const BOSSES = {
         blast: { windup: 2.4, radius: 3, share: 0.5, cost: 0.25, stun: 2.5, quick: 0.6, tender: 1.35 },
         crowd: { type: 'steamVent', count: 4, edge: true, spread: true },
     },
+    queenQuota: {
+        title: 'Queen Quota',
+        intro: 'She expects fifteen crumbs an hour, every hour. The workers have never met her targets. You are about to be counted as a crumb.',
+        theme: 'cave',
+        slam: { windup: 0.9, share: 0.3, recover: 1.5, cooldown: 7, angryCooldown: 5.5 },
+        larder: { type: 'quotaWorker', workers: 3, first: 1.5, every: 7, crumbs: 3, load: 0.8, start: 3, most: 6, hunger: 5, meal: 0.03, thick: 0.17, heft: 0.03, tender: 1.35 },
+        anger: 'Queen Quota heaves herself off the nest. If you want something eaten, eat it yourself!',
+        crowd: { type: 'crumbPile', count: 5, edge: true, spread: true },
+    },
+    motherMildew: {
+        title: 'Mother Mildew',
+        intro: 'She started as a stain. Nobody wiped her up. Now she is the room, and the room would like you to stay.',
+        theme: 'cave',
+        slam: { windup: 0.9, share: 0.3, recover: 1.6, cooldown: 6, angryCooldown: 5 },
+        hard: { felt: 0.12 },
+        roots: { cost: 0.1 },
+        mold: { every: 3, angryEvery: 1.8, most: 0.6, sear: 0.08 },
+        spores: { windup: 1.2, share: 0.25, cooldown: 6, angryCooldown: 4.5 },
+        anger: 'Mother Mildew shudders from wall to wall. The mold comes back twice as fast!',
+        crowd: { type: 'rootKnot', count: 4, edge: true, spread: true },
+    },
+    buttercup: {
+        title: 'Buttercup',
+        intro: 'Somebody wished for a pony. Somebody was not specific. When her horn lights up, hold very, very still.',
+        theme: 'cave',
+        charge: { windup: 0.9, range: 8, stepSeconds: 0.05, share: 0.45, cooldown: 4.5, angryCooldown: 4 },
+        glare: { first: 4, every: 9, angryEvery: 7, warn: 1.2, angryWarn: 0.8, holds: 2.2, angryHolds: 3.2, runs: 0.4, share: 0.45, calm: 2.8 },
+        anger: 'Buttercup\'s eyes go the color of old wine. Her horn will light up sooner now, and stay lit longer!',
+    },
     // Every floor whose own boss isn't built yet.
     troll: {
         title: 'The Stairwell Troll',
@@ -250,7 +293,7 @@ export const BOSSES = {
 };
 
 /** The monster type that is the boss of floor `depth`. */
-export const bossKeyFor = (depth) => ({ 1: 'grubb', 2: 'nibbles', 3: 'motherClutter', 4: 'sexton', 5: 'widow', 6: 'lordLinen', 7: 'blockage', 8: 'oldRime', 9: 'hrungk', 10: 'vicar', 11: 'professor', 12: 'showrunner', 13: 'foreman', 14: 'unfinished', 15: 'brassBertha' })[depth] ?? 'troll';
+export const bossKeyFor = (depth) => ({ 1: 'grubb', 2: 'nibbles', 3: 'motherClutter', 4: 'sexton', 5: 'widow', 6: 'lordLinen', 7: 'blockage', 8: 'oldRime', 9: 'hrungk', 10: 'vicar', 11: 'professor', 12: 'showrunner', 13: 'foreman', 14: 'unfinished', 15: 'brassBertha', 16: 'queenQuota', 17: 'motherMildew', 18: 'buttercup' })[depth] ?? 'troll';
 
 export const isBoss = (type) => Object.hasOwn(BOSSES, type.key);
 
@@ -274,8 +317,8 @@ export function slamSquares(dungeon, from, [di, dj]) {
 }
 
 /** What a slam does to `hero`: a share of their full health that armor doesn't stop. */
-export function slamDamage({ share }, hero) {
-    const amount = Math.max(MIN_SLAM_DAMAGE, Math.ceil(hero.maxHealth * share));
+export function slamDamage({ share, least = MIN_SLAM_DAMAGE }, hero) {
+    const amount = Math.max(least, Math.ceil(hero.maxHealth * share));
     return { total: amount, afterArmor: amount, absorbed: 0, openEnded: 0 };
 }
 
@@ -377,19 +420,51 @@ export const inCandlelight = (i, j, monsters) => monsters.some((o) => o.type.lit
 /** Whether a boss that thrives in the dark stands out of every lit candle's light. */
 export const inTheDark = (boss, monsters) => !!movesOf(boss)?.dark && !inCandlelight(boss.i, boss.j, monsters);
 
+/** How many meals a boss that lives on them has in it. */
+export const bulkOf = (boss) => boss.bulk ?? BOSSES[boss.type.key].larder.start;
+
+/** The piles of the room that still have something in them for a boss and its workers to eat. */
+export const pilesLeft = (monsters) => monsters.filter((o) => o.type.food && !o.shut && !o.dead);
+
+/** `meals` more for a boss that lives on them (or, below 0, that many fewer). */
+export function feed(boss, meals) {
+    const { most, meal } = BOSSES[boss.type.key].larder;
+    boss.bulk = Math.max(0, Math.min(most, bulkOf(boss) + meals));
+    if (meals > 0) boss.hp = boss.lastHp = Math.min(boss.type.maxHp, boss.hp + Math.round(boss.type.maxHp * meal * meals));
+}
+
+/** A root of the boss's is cut: what that costs it. */
+export const cutRoot = (boss) => chargeCost(boss, BOSSES[boss.type.key].roots.cost);
+
+/** Clears the mold from (i, j). Returns whether there was any. */
+export function clearMold(boss, i, j) {
+    if (!boss?.mold?.includes(`${i},${j}`)) return false;
+    boss.mold = boss.mold.filter((square) => square !== `${i},${j}`);
+    return true;
+}
+
 /** How much of a blow of `amount` a monster feels: little, if it is a boss in its darkness or its shell. */
 export function felt(monster, amount) {
-    const { dark, hard, blast } = BOSSES[monster.type.key] ?? {};
+    const { dark, hard, blast, larder } = BOSSES[monster.type.key] ?? {};
+    if (larder) return amount > 0 ? Math.max(1, Math.round(amount * (bulkOf(monster) ? 1 - larder.thick * (bulkOf(monster) - 1) : larder.tender))) : amount;
     const share = monster.inDark ? dark.felt : monster.hard ? hard.felt : monster.burst ? blast.tender : 1;
     return amount > 0 ? Math.max(1, Math.round(amount * share)) : amount;
 }
 
 /** Whether a boss's iron or its shell turns blows aside at `now`. A lit forge beside it softens it for a while. */
 export function isHard(boss, monsters, now) {
-    const { hard, forge } = BOSSES[boss.type.key] ?? {};
+    const { hard, forge, roots } = BOSSES[boss.type.key] ?? {};
     if (!hard || boss.burst) return false;
+    if (roots) return monsters.some((o) => o.type.root && !o.shut && !o.dead);
     if (forge && monsters.some((o) => o.type.forge && o.shut && !o.dead && Math.max(Math.abs(o.i - boss.i), Math.abs(o.j - boss.j)) <= 1)) boss.softUntil = now + forge.soft;
     return now >= (boss.softUntil ?? 0);
+}
+
+/** What to say of a boss that turns blows aside: [for the banner, for a blow that did # damage]. */
+export function hardWords(key) {
+    if (BOSSES[key].forge) return ['Cold iron: blows bounce off', 'Cold iron barely feels it (#). Heat it at a forge!'];
+    if (BOSSES[key].roots) return ['Rooted: blows sink in and do nothing', 'The mold closes over the cut (#). Cut her roots!'];
+    return ['Armored in brass: blows bounce off', 'Her shell turns most of it aside (#). Plug the vents!'];
 }
 
 /** Whether a fixture of a boss's room can be seen to with E or a blow: not twice, nor while it cools or resets. */
@@ -410,10 +485,11 @@ export function burnBoss(boss, now) {
     Object.assign(boss, { riding: false, feedUntil: now, openUntil: now + stun, busyUntil: now + stun }); // one helping, and the belts turn back
 }
 
-/** What stays behind after a marked attack (`what`: hurl, steam or blast) lands on `squares`. */
+/** What stays behind after a marked attack (`what`: hurl, steam, blast or spores) lands on `squares`. */
 export function settleMarked(boss, what, squares, now) {
     const attack = BOSSES[boss.type.key][what];
     if (what === 'hurl') boss.embers = [...(boss.embers ?? []), ...squares.map(({ i, j }) => ({ i, j, until: now + attack.burns }))];
+    if (what === 'spores') boss.mold = [...new Set([...(boss.mold ?? []), ...squares.map(({ i, j }) => `${i},${j}`)])];
     if (what === 'blast') {
         chargeCost(boss, attack.cost);
         Object.assign(boss, { bursting: false, burst: true, hard: false, openUntil: now + attack.stun, busyUntil: now + attack.stun });
@@ -488,7 +564,8 @@ export function isFurious(boss, partner) {
 
 /** The slam `boss` would land now. */
 export const slamOf = (boss) => {
-    const { slam, fury } = BOSSES[boss.type.key];
+    const { slam, fury, larder } = BOSSES[boss.type.key];
+    if (larder) return { ...slam, share: slam.share + larder.heft * (bulkOf(boss) - larder.start) };
     return boss.furious ? { ...slam, share: fury.share, cooldown: slam.angryCooldown } : slam;
 };
 

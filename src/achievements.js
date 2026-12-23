@@ -162,6 +162,21 @@ export const ACHIEVEMENTS = {
         text: 'You blocked every vent on a steam engine and stood near it. The Dungeon salutes your grasp of engineering, and your remaining eyebrow.',
         reward: { type: 'adventurer', tier: 3 },
     },
+    queenQuota: {
+        title: 'Quota Not Met',
+        text: 'You starved an ant queen by tidying up. Your mother would be proud. Hers would not.',
+        reward: { type: 'weapon', tier: 4 },
+    },
+    motherMildew: {
+        title: 'Deep Clean',
+        text: 'You removed Mother Mildew, root and all. The room has asked for its deposit back.',
+        reward: { type: 'adventurer', tier: 4 },
+    },
+    buttercup: {
+        title: 'Red Light, Green Light',
+        text: 'You stood perfectly still in front of a charging unicorn, and then you did something unforgivable to it. The children in the audience are being led out.',
+        reward: { type: 'weapon', tier: 4 },
+    },
     trolls3: {
         title: 'Serial Bridge Inspector',
         text: 'Three trolls. The union letter has escalated to a strongly worded pamphlet.',

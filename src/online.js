@@ -24,6 +24,7 @@ const SHEET_CHECK_SECONDS = 1;
 const ATTACK_WORDS = {
     slam: 'slam', drop: 'drop', frost: 'frost', bolt: 'frost bolt', flood: 'flood', charge: 'charge', blast: 'blast', acid: 'acid',
     hurl: 'molten metal', steam: 'steam', embers: 'burning metal', furnace: 'furnace',
+    spores: 'spores', mold: 'mold', gallop: 'horn',
 };
 
 export const OOF_SECONDS = 1; // walking into another crawler stops you this long
@@ -163,7 +164,8 @@ export const onlineMethods = {
                 }
                 continue;
             }
-            Object.assign(m, { i: state.i, j: state.j, hp: state.hp, awake: state.awake, entered: !!state.entered, shut: !!state.shut, down: !!state.down, aloft: !!state.aloft, furious: !!state.furious, called: !!state.called, round: state.round, angered: !!state.angered, move: null });
+            Object.assign(m, { i: state.i, j: state.j, hp: state.hp, awake: state.awake, entered: !!state.entered, shut: !!state.shut, down: !!state.down, aloft: !!state.aloft, furious: !!state.furious, called: !!state.called, round: state.round, angered: !!state.angered, bulk: state.bulk, mold: state.mold, move: null });
+            if (m.type.carries) this.setLaden(m, !!state.laden);
             if (state.burst) this.showBurst(m);
             if (m.type.lid) this.setLid(m, m.shut);
             if (isBoss(m.type) && BOSSES[m.type.key].hide) state.hidden ? this.coverUp(m) : this.uncover(m);
@@ -503,7 +505,7 @@ const SERVER_MESSAGES = {
         }
     },
 
-    monster({ ev, id, target, squares = [], facing, hp, maxHp, gone, bounced, charge, round, again = false, i, j, moves = [], what, burnt }) {
+    monster({ ev, id, target, squares = [], facing, hp, maxHp, gone, bounced, charge, round, again = false, i, j, moves = [], what, burnt, by, bulk, warn, holds }) {
         const m = this.monsterById(id);
         if (!m || m.dead) return;
         const { type } = m;
@@ -597,6 +599,23 @@ const SERVER_MESSAGES = {
             this.bossTurnsBelts(m);
         } else if (ev === 'marked') {
             this.bossMarks(m, what, marked);
+        } else if (ev === 'load') {
+            this.setLaden(m, true);
+        } else if (ev === 'emptied') {
+            this.setLid(m, true);
+        } else if (ev === 'fed' || ev === 'thinner') {
+            Object.assign(m, { bulk, hp });
+            ev === 'fed' ? this.bossFed(m, this.monsterById(by)) : this.bossThinner(m);
+        } else if (ev === 'mold') {
+            m.mold = [...new Set([...(m.mold ?? []), ...squares.map(String)])];
+            this.showMold(m);
+        } else if (ev === 'scrubbed') {
+            for (const [x, y] of squares) this.scrubMold(m, x, y);
+        } else if (ev === 'glare') {
+            this.bossGlares(m, warn, holds);
+        } else if (ev === 'gallop' || ev === 'nuzzle') {
+            Object.assign(m, { i, j });
+            ev === 'gallop' ? this.bossGallops(m, target === this.netId) : this.bossNuzzles(m);
         } else if (ev === 'angered') {
             this.bossAngered(m);
         } else if (ev === 'health') {

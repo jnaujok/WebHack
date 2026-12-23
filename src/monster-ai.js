@@ -40,16 +40,25 @@
 //     or away: monsters are already on their new squares ([[id, i, j], ...]), and the caller moves the
 //     heroes, `carried`: [{ hero, i, j, burnt }] (burnt: the furnace had them). `burnt`: it had the boss
 //   { type: 'turn', monster }                     turned the belts toward the furnace itself
-//   { type: 'marked', monster, what, squares }    began an attack its BOSSES entry has under `what` (hurl, steam
-//     or blast): the caller settles it on these squares after its wind-up, then with settleMarked (bosses.js)
-//   { type: 'sear', monster, hero }               `hero` stands on burning metal
+//   { type: 'marked', monster, what, squares }    began an attack its BOSSES entry has under `what` (hurl, steam,
+//     blast or spores): the caller settles it on these squares after its wind-up, then with settleMarked (bosses.js)
+//   { type: 'sear', monster, hero, what }         `hero` stands on burning metal (`what`: embers) or on mold
+//   { type: 'load', monster }                     one of its workers picked up a crumb
+//   { type: 'emptied', monster }                  and that was the last of this pile
+//   { type: 'fed', monster, by }                  it had a meal: brought `by` a worker, or a whole pile (then `by` is the pile)
+//   { type: 'thinner', monster }                  it went hungry for a while
+//   { type: 'mold', monster, squares }            mold grew on these squares (they are in its `mold` already)
+//   { type: 'glare', monster, warn, holds }       its horn lit up: whoever moves after `warn` seconds is run down
+//   { type: 'gallop', monster, hero }             somebody moved, and it is beside them already: the caller settles
+//     that after `runs` seconds
+//   { type: 'nuzzle', monster }                   nobody moved: it stopped beside a hero, wide open
 //   { type: 'angered', monster }                  passed half health, and will act differently (`anger`)
 //   { type: 'calmed', monster }                   every hero left: it is home, healed and asleep
 // Several heroes can share a floor: each monster goes after the nearest one it may reach.
 import { canMove } from './dungeon.js';
 import { canSee, canReach, stepTowards, monsterDecision } from './combat.js';
 import {
-    ALOFT, BOSSES, CALM_SECONDS, slamSquares, slamOf, helpSquares, chargePath, shuffleSquares, dropSquares, partnerOf, isFurious, healingRate, floodSquares, movesOf, inTheDark, booksLeft, boltSquares, isHard, turnBelts, burnBoss,
+    ALOFT, BOSSES, CALM_SECONDS, slamSquares, slamOf, helpSquares, chargePath, shuffleSquares, dropSquares, partnerOf, isFurious, healingRate, floodSquares, movesOf, inTheDark, booksLeft, boltSquares, isHard, turnBelts, burnBoss, pilesLeft, feed,
 } from './bosses.js';
 import { shiftBelts } from './belts.js';
 
@@ -396,17 +405,164 @@ function runEmbers(m, exposed, now, act) {
     if (now < (m.searAt ?? 0)) return;
     const burning = exposed.filter((h) => m.embers.some((ember) => ember.i === h.i && ember.j === h.j));
     if (burning.length) m.searAt = now + 1;
-    for (const hero of burning) act({ type: 'sear', monster: m, hero });
+    for (const hero of burning) act({ type: 'sear', monster: m, hero, what: 'embers' });
 }
 
-// A handful of itself, at the nearest hero out of its reach.
-function hurlMetal(floor, m, hurl, exposed, now, act) {
+// The mold creeps on, one square for the boss and one for each of its roots.
+function runMold(floor, m, mold, exposed, now, act) {
+    const room = floodSquares(floor.dungeon, floor.dungeon.rooms[floor.bossRoom], floor.inArena);
+    const sources = [m, ...floor.monsters.filter((o) => o.type.root && !o.shut && !o.dead)];
+    const has = new Set(m.mold ?? []);
+    const add = (squares) => {
+        const grown = squares.filter(({ i, j }) => !has.has(`${i},${j}`));
+        if (!grown.length) return;
+        for (const { i, j } of grown) has.add(`${i},${j}`);
+        m.mold = [...has];
+        act({ type: 'mold', monster: m, squares: grown });
+    };
+    if (!m.mold) {
+        m.mold = [];
+        m.moldAt = now + mold.every;
+        add(sources.flatMap((source) => dropSquares(floor.dungeon, source)).filter(({ i, j }) => floor.inArena(i, j)));
+    }
+    // It takes hold of whoever is still where they were a second ago: walking over it is safe.
+    if (now >= (m.searAt ?? 0)) {
+        const stood = m.stood ?? new Map();
+        m.stood = new Map(exposed.map((h) => [h.id, `${h.i},${h.j}`]));
+        m.searAt = now + 1;
+        for (const hero of exposed) if (has.has(m.stood.get(hero.id)) && stood.get(hero.id) === m.stood.get(hero.id)) act({ type: 'sear', monster: m, hero, what: 'mold' });
+    }
+    if (now < m.moldAt) return;
+    m.moldAt = now + (m.angered ? mold.angryEvery : mold.every);
+    for (const source of sources) {
+        if (has.size + 1 > room.length * mold.most) return;
+        // The bare square nearest to where it comes from, of those that touch the mold.
+        const edge = room.filter(({ i, j }) => !has.has(`${i},${j}`) && !exposed.some((h) => h.i === i && h.j === j) && ((i === source.i && j === source.j) || NEIGHBOURS.some(([di, dj]) => has.has(`${i + di},${j + dj}`) || (i + di === source.i && j + dj === source.j))));
+        if (!edge.length) return;
+        const near = Math.min(...edge.map((q) => manhattan(q, source)));
+        const nearest = edge.filter((q) => manhattan(q, source) === near);
+        add([nearest[Math.floor(Math.random() * nearest.length)]]);
+    }
+}
+
+// New workers turn up while there is something to carry, and a boss that isn't fed gets thinner.
+function runLarder(floor, m, larder, now, isBlocked, act) {
+    m.hungryAt ??= now + larder.hunger;
+    if (now >= m.hungryAt) {
+        m.hungryAt = now + larder.hunger;
+        if (m.bulk !== 0) {
+            feed(m, -1);
+            act({ type: 'thinner', monster: m });
+        }
+    }
+    m.workerAt ??= now + larder.first;
+    if (now < m.workerAt || !pilesLeft(floor.monsters).length) return;
+    if (floor.monsters.filter((o) => o.type.key === larder.type && !o.dead).length >= larder.workers) return;
+    m.workerAt = now + (m.hired >= larder.workers ? larder.every : 0.5); // the first few come one after another
+    m.hired = (m.hired ?? 0) + 1;
+    const squares = helpSquares(floor.dungeon, m, 1, isBlocked);
+    if (squares.length) act({ type: 'raise', monster: m, squares });
+}
+
+// A worker fetches a crumb and brings it home. Returns false when there is nothing to carry: then it fights.
+function carryCrumbs(floor, m, now, isBlocked, act) {
+    const boss = floor.monsters.find((o) => !o.dead && BOSSES[o.type.key]?.larder);
+    if (!boss) return false;
+    const { larder } = BOSSES[boss.type.key];
+    const goal = m.laden ? boss : nearest(m, pilesLeft(floor.monsters));
+    if (!goal) return false;
+    if (canReach(floor.dungeon, m, goal)) {
+        m.facing = Math.atan2(goal.i - m.i, goal.j - m.j);
+        m.busyUntil = now + larder.load;
+        if (m.laden) {
+            m.laden = false;
+            boss.hungryAt = now + larder.hunger;
+            feed(boss, 1);
+            act({ type: 'fed', monster: boss, by: m });
+            return true;
+        }
+        m.laden = true;
+        goal.crumbs = (goal.crumbs ?? larder.crumbs) - 1;
+        goal.shut = goal.crumbs <= 0;
+        act({ type: 'load', monster: m });
+        if (goal.shut) act({ type: 'emptied', monster: goal });
+        return true;
+    }
+    const way = stepTowards(floor.dungeon, m, goal, isBlocked);
+    if (way) step(m, way[0], way[1], now, act);
+    else m.busyUntil = now + 0.3;
+    return true;
+}
+
+// Off the nest, it eats the piles itself, whole. Returns true while it is at it.
+function raidPiles(floor, m, larder, exposed, now, isBlocked, act) {
+    if (exposed.some((h) => canReach(floor.dungeon, m, h))) return false; // first whoever is in the way
+    const pile = nearest(m, pilesLeft(floor.monsters));
+    if (!pile) return false;
+    if (canReach(floor.dungeon, m, pile)) {
+        const crumbs = pile.crumbs ?? larder.crumbs;
+        pile.shut = true;
+        m.facing = Math.atan2(pile.i - m.i, pile.j - m.j);
+        m.busyUntil = now + 1.2;
+        m.hungryAt = now + larder.hunger;
+        feed(m, crumbs);
+        act({ type: 'fed', monster: m, by: pile });
+        return true;
+    }
+    const way = stepTowards(floor.dungeon, m, pile, isBlocked);
+    if (way) step(m, way[0], way[1], now, act);
+    return !!way;
+}
+
+// Its horn lights up. After a moment it watches for anyone who moves, and runs them down; if nobody
+// does it comes to stand beside the nearest. Returns true while that is all it does.
+function runGlare(floor, m, glare, exposed, now, isBlocked, act) {
+    const near = exposed.filter((h) => floor.inArena(h.i, h.j));
+    if (!m.glaring) {
+        m.glareAt ??= now + glare.first;
+        if (now < m.glareAt || now < m.busyUntil || !near.length) return false;
+        const [warn, holds] = m.angered ? [glare.angryWarn, glare.angryHolds] : [glare.warn, glare.holds];
+        m.glaring = { from: now + warn, until: now + warn + holds, places: new Map() };
+        m.glareAt = m.glaring.until + (m.angered ? glare.angryEvery : glare.every);
+        act({ type: 'glare', monster: m, warn, holds });
+        return true;
+    }
+    const target = nearest(m, near);
+    if (target) m.facing = Math.atan2(target.i - m.i, target.j - m.j);
+    if (now < m.glaring.from) return true;
+    const { places, until } = m.glaring;
+    const beside = (hero) => { // the free square next to them that is nearest to it
+        if (canReach(floor.dungeon, m, hero)) return;
+        const spots = helpSquares(floor.dungeon, hero, 4, (i, j) => !(i === m.i && j === m.j) && isBlocked(i, j)).sort((a, b) => manhattan(a, hero) - manhattan(b, hero) || manhattan(a, m) - manhattan(b, m));
+        if (spots.length) Object.assign(m, { i: spots[0].i, j: spots[0].j });
+        m.facing = Math.atan2(hero.i - m.i, hero.j - m.j);
+    };
+    const moved = near.find((h) => (places.get(h.id) ?? `${h.i},${h.j}`) !== `${h.i},${h.j}`);
+    for (const h of near) if (!places.has(h.id)) places.set(h.id, `${h.i},${h.j}`);
+    if (!moved && now < until) return true;
+    m.glaring = undefined;
+    m.busyUntil = now + glare.runs + 0.8;
+    m.chargeReadyAt = Math.max(m.chargeReadyAt ?? 0, m.busyUntil + 1.5);
+    if (moved) {
+        beside(moved);
+        act({ type: 'gallop', monster: m, hero: moved });
+    } else if (target) {
+        beside(target);
+        m.openUntil = m.busyUntil = now + glare.runs + glare.calm;
+        act({ type: 'nuzzle', monster: m });
+    }
+    return true;
+}
+
+// A handful of itself, or a puff of spores, at the nearest hero.
+function hurlAt(floor, m, what, exposed, now, act) {
+    const hurl = BOSSES[m.type.key][what];
     const mark = now >= (m.hurlAt ?? 0) && nearest(m, exposed.filter((h) => floor.inArena(h.i, h.j)));
     if (!mark) return false;
-    m.hurlAt = now + hurl.windup + hurl.cooldown;
+    m.hurlAt = now + hurl.windup + (m.angered && hurl.angryCooldown ? hurl.angryCooldown : hurl.cooldown);
     m.busyUntil = now + hurl.windup + 0.6;
     m.facing = Math.atan2(mark.i - m.i, mark.j - m.j);
-    act({ type: 'marked', monster: m, what: 'hurl', squares: dropSquares(floor.dungeon, mark) });
+    act({ type: 'marked', monster: m, what, squares: dropSquares(floor.dungeon, mark) });
     return true;
 }
 
@@ -526,7 +682,7 @@ function bossTurn(floor, m, exposed, now, isBlocked, act) {
     const { dungeon } = floor;
     const { rounds } = BOSSES[m.type.key];
     if (rounds && !m.returning && nextRound(floor, m, rounds, now, isBlocked, act)) return true;
-    const { slam: hasSlam, calls, charge, hide, coffins, webs, climb, bath, frost, flood, anger, snuff, flit, bolt, hurl } = movesOf(m);
+    const { slam: hasSlam, calls, charge, hide, coffins, webs, climb, bath, frost, flood, anger, snuff, flit, bolt, hurl, spores, larder } = movesOf(m);
     const slam = hasSlam && slamOf(m);
     if (m.returning) {
         const home = (!hide && floor.bossPost) || m; // one that hides lies down wherever it is
@@ -539,9 +695,10 @@ function bossTurn(floor, m, exposed, now, isBlocked, act) {
             Object.assign(m, { awake: false, returning: false, entered: false, leftAt: null, hp: m.type.maxHp, lastHp: m.type.maxHp, bouncing: false, fightUntil: undefined, climbAt: undefined, prying: undefined, furious: false,
                 bathAt: undefined, bathUntil: undefined, frostAt: undefined, floodAt: undefined, angered: false,
                 snuffAt: undefined, snuffing: undefined, flitAt: undefined, round: 0, inDark: false,
-                feedUntil: undefined, riding: false, turnAt: undefined, beltAt: undefined, embers: undefined, hurlAt: undefined, softUntil: undefined, bursting: false, burst: false });
+                feedUntil: undefined, riding: false, turnAt: undefined, beltAt: undefined, embers: undefined, hurlAt: undefined, softUntil: undefined, bursting: false, burst: false,
+                bulk: undefined, hungryAt: undefined, workerAt: undefined, hired: 0, mold: undefined, glaring: undefined, glareAt: undefined });
             for (const o of floor.monsters) {
-                if (o.type.lid) Object.assign(o, { shut: !!o.type.lit, raiseAt: undefined, burnsUntil: undefined, coldUntil: undefined, blowsAt: undefined });
+                if (o.type.lid) Object.assign(o, { shut: !!o.type.lit, raiseAt: undefined, burnsUntil: undefined, coldUntil: undefined, blowsAt: undefined, crumbs: undefined });
                 if (o.type.fleeting) o.dead = true;
             }
             if (hide) m.hidden = true;
@@ -578,7 +735,9 @@ function bossTurn(floor, m, exposed, now, isBlocked, act) {
     if (snuff && snuffCandles(floor, m, snuff, angry, now, act)) return true;
     if (flit && angry && flitAway(floor, m, flit, exposed, now, isBlocked, act)) return true;
     if (bolt && aimBolt(floor, m, bolt, angry, exposed, now, act)) return true;
-    if (hurl && angry && hurlMetal(floor, m, hurl, exposed, now, act)) return true;
+    if (hurl && angry && hurlAt(floor, m, 'hurl', exposed, now, act)) return true;
+    if (spores && hurlAt(floor, m, 'spores', exposed, now, act)) return true;
+    if (larder && m.angered && raidPiles(floor, m, larder, exposed, now, isBlocked, act)) return true;
     if (frost && breatheFrost(floor, m, frost, now, act)) return true;
     if (bath && takeBath(floor, m, bath, exposed, now, isBlocked, act)) return true;
     if (charge && startCharge(floor, m, charge, angry, exposed, now, act)) return true;
@@ -626,11 +785,15 @@ export function runMonsters(floor, heroes, now, dt, act) {
             if (boss.belts) runBelts(floor, m, boss.belts, living, now, isBlocked, act);
             if (boss.steam) runVents(floor, m, boss, now, act);
             if (m.embers) runEmbers(m, exposed, now, act);
+            if (boss.mold) runMold(floor, m, boss.mold, exposed, now, act);
+            if (boss.larder) runLarder(floor, m, boss.larder, now, isBlocked, act);
+            if (boss.glare && runGlare(floor, m, boss.glare, exposed, now, isBlocked, act)) continue;
         }
         if (boss?.forge) runForges(floor, boss.forge, now, act);
         if ((!living.length && !m.returning) || now < m.busyUntil) continue;
         // The platform is out of bounds to the boss below it, until it loses its temper.
-        const isShut = boss?.platform && boss.flood && !m.angered ? (i, j) => isBlocked(i, j) || floor.platform.has(`${i},${j}`) : isBlocked;
+        const stays = m.type.rooted || (boss?.larder && !m.angered); // on its nest until it loses its temper
+        const isShut = stays ? () => true : boss?.platform && boss.flood && !m.angered ? (i, j) => isBlocked(i, j) || floor.platform.has(`${i},${j}`) : isBlocked;
         if (boss && bossTurn(floor, m, exposed, now, isShut, act)) continue;
 
         if (now < (m.fleeUntil ?? 0)) {
@@ -646,6 +809,7 @@ export function runMonsters(floor, heroes, now, dt, act) {
             }
             continue;
         }
+        if (m.type.carries && carryCrumbs(floor, m, now, isBlocked, act)) continue;
         if (m.watching && !m.awake) {
             m.busyUntil = now + 0.3; // a spectator, until someone hurts it
             continue;

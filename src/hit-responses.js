@@ -105,6 +105,12 @@ export const HIT_RESPONSES = {
     coldForge: { kind: 'chips', colors: [0x6a3a2c, 0x34343a, 0xff6a18] },
     brassBertha: { kind: 'chips', colors: [0xc08a34, 0x4a4440, 0xffe0a0] },
     steamVent: { kind: 'chips', colors: [0x44464c, 0xa87c34, 0xe8f0f4] },
+    queenQuota: { kind: 'chips', colors: [0x3a1a10, 0x7a3a20, 0xc89048] },
+    quotaWorker: { kind: 'chips', colors: [0x3a1a10, 0x7a3a20, 0xc89048] },
+    crumbPile: { kind: 'dust', colors: [0xd8b070, 0xa87838, 0xf0dca8] },
+    motherMildew: { kind: 'dust', colors: [0xe0c848, 0xb89a28, 0x8a7a30] },
+    rootKnot: { kind: 'slime', colors: [0x6a5a28, 0xb89a28, 0x4a3a20] },
+    buttercup: { kind: 'blood', colors: DARK_RED },
     troll: { kind: 'blood', colors: TROLL },
 };
 

@@ -82,7 +82,7 @@ export const roomAbilities = {
             const j = cell.j + dj;
             this.fires.push({ i, j, until: this.time + fire.seconds, nextBurn: this.time + 0.15, fire, by: id });
             out.push([{ except: id }, { t: 'flame', by: id, i, j, seconds: fire.seconds }]);
-            this.clearWeb(i, j, out);
+            this.clearFloor(i, j, out);
             this.fireOnWater(i, j, out);
         }
         return out;

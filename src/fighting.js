@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { createTypeModel, monsterBody } from './monsters.js';
 import { createFlameJet, createExplosion, createSparks, createHitSpray } from './effects.js';
 import { ACHIEVEMENTS } from './achievements.js';
-import { BOSSES, felt, isBoss, fallsDown, livingBoss, partnerOf } from './bosses.js';
+import { BOSSES, felt, hardWords, isBoss, fallsDown, livingBoss, partnerOf } from './bosses.js';
 import { hitResponse, sprayCount } from './hit-responses.js';
 import { itemBonus, useRevive } from './loot.js';
 import { randomPotionType } from './potions.js';
@@ -45,6 +45,7 @@ export const fightingMethods = {
         if (m.type.key === 'mimicChild') model.setRevealed?.(true);
         if (m.shut) model.setLid(true);
         if (m.burst) model.setBare?.(true);
+        if (m.laden) model.setLaden?.(true);
         model.group.position.copy(this.cellToWorld(m.i, m.j));
         model.group.rotation.y = m.type.shelf ? (m.id % 2) * (Math.PI / 2) : Math.random() * Math.PI * 2; // furniture stands straight
         model.group.visible = false;
@@ -379,7 +380,7 @@ export const fightingMethods = {
         } else if (type === 'hide') {
             this.bossHides(m, moves);
         } else if (type === 'raise') {
-            this.helpArrives(BOSSES[m.type.key].coffins.type, squares);
+            this.helpArrives((BOSSES[m.type.key].coffins ?? BOSSES[m.type.key].larder).type, squares);
         } else if (type === 'pry') {
             this.bossPries(m);
         } else if (type === 'opened') {
@@ -415,7 +416,24 @@ export const fightingMethods = {
         } else if (type === 'marked') {
             this.bossMarks(m, rest.what, squares);
         } else if (type === 'sear') {
-            this.scald(m, BOSSES[m.type.key].hurl.sear, 'burning metal');
+            if (rest.what === 'mold') this.scald(m, BOSSES[m.type.key].mold.sear, 'mold');
+            else this.scald(m, BOSSES[m.type.key].hurl.sear, 'burning metal');
+        } else if (type === 'load') {
+            this.setLaden(m, true);
+        } else if (type === 'emptied') {
+            this.setLid(m, true);
+        } else if (type === 'fed') {
+            this.bossFed(m, rest.by);
+        } else if (type === 'thinner') {
+            this.bossThinner(m);
+        } else if (type === 'mold') {
+            this.showMold(m);
+        } else if (type === 'glare') {
+            this.bossGlares(m, rest.warn, rest.holds);
+        } else if (type === 'gallop') {
+            this.bossGallops(m, true);
+        } else if (type === 'nuzzle') {
+            this.bossNuzzles(m);
         } else if (type === 'angered') {
             this.bossAngered(m);
         } else if (type === 'calmed') {
@@ -460,9 +478,11 @@ export const fightingMethods = {
         this.focusOn(target);
         if (amount <= 0 && !target.hidden) return this.log(message);
         const hpBefore = target.hp;
+        const full = amount;
         amount = felt(target, amount);
         if (target.inDark) message += ` In the dark he barely feels it (${amount}). Light the candles!`;
-        if (target.hard) message += BOSSES[type.key].forge ? ` Cold iron barely feels it (${amount}). Heat it at a forge!` : ` Her shell turns most of it aside (${amount}). Plug the vents!`;
+        if (target.hard) message += ` ${hardWords(type.key)[1].replace('#', amount)}`;
+        if (BOSSES[type.key]?.larder && amount !== full) message += amount < full ? ` She is so full that she barely feels it (${amount}). Take her food away!` : ` She has nothing left to live on. It hurts her badly (${amount})!`;
         if (target.hidden) amount += this.bossFound(target);
         if (type.disguise && !target.revealed) this.revealMimic(target);
         target.hp -= amount;

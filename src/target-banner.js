@@ -22,9 +22,14 @@ const INTENTS = {
     blast: 'About to burst! RUN',
     spores: 'Swelling with spores! Get off the red squares',
     glare: 'Her horn is lit! STAND STILL',
+    shards: 'Shaking the mirrors loose! Get off the red squares',
+    wheel: 'Spinning the wheel: knock him back',
+    red: 'RED wins! Get onto red, and knock him off it',
+    black: 'BLACK wins! Get onto black, and knock him off it',
+    gold: 'GOLD wins! Get onto gold, and knock him off it',
     pry: 'Prying a coffin open: strike now',
 };
-const URGENT = new Set([...Object.values(INTENTS).filter((words) => words !== INTENTS.pry && words !== INTENTS.snuff), ...Object.values(BREATHS).map((b) => b.doing)]); // about to hit you: get out of the way
+const URGENT = new Set([...Object.values(INTENTS).filter((words) => words !== INTENTS.pry && words !== INTENTS.snuff && words !== INTENTS.wheel), ...Object.values(BREATHS).map((b) => b.doing)]); // about to hit you: get out of the way
 
 /**
  * What `m` is doing at `now`, in words, for the banner: [doing, ...conditions]. The doing is the

@@ -24,7 +24,7 @@ const SHEET_CHECK_SECONDS = 1;
 const ATTACK_WORDS = {
     slam: 'slam', drop: 'drop', frost: 'frost', bolt: 'frost bolt', flood: 'flood', charge: 'charge', blast: 'blast', acid: 'acid',
     hurl: 'molten metal', steam: 'steam', embers: 'burning metal', furnace: 'furnace',
-    spores: 'spores', mold: 'mold', gallop: 'horn',
+    spores: 'spores', mold: 'mold', gallop: 'horn', shards: 'broken glass', spikes: 'bed of spikes', wheel: 'wheel',
 };
 
 export const OOF_SECONDS = 1; // walking into another crawler stops you this long
@@ -164,7 +164,7 @@ export const onlineMethods = {
                 }
                 continue;
             }
-            Object.assign(m, { i: state.i, j: state.j, hp: state.hp, awake: state.awake, entered: !!state.entered, shut: !!state.shut, down: !!state.down, aloft: !!state.aloft, furious: !!state.furious, called: !!state.called, round: state.round, angered: !!state.angered, bulk: state.bulk, mold: state.mold, move: null });
+            Object.assign(m, { i: state.i, j: state.j, hp: state.hp, awake: state.awake, entered: !!state.entered, shut: !!state.shut, down: !!state.down, aloft: !!state.aloft, furious: !!state.furious, called: !!state.called, round: state.round, angered: !!state.angered, bulk: state.bulk, mold: state.mold, meat: state.meat && { i: state.meat[0], j: state.meat[1] }, move: null });
             if (m.type.carries) this.setLaden(m, !!state.laden);
             if (state.burst) this.showBurst(m);
             if (m.type.lid) this.setLid(m, m.shut);
@@ -505,7 +505,7 @@ const SERVER_MESSAGES = {
         }
     },
 
-    monster({ ev, id, target, squares = [], facing, hp, maxHp, gone, bounced, charge, round, again = false, i, j, moves = [], what, burnt, by, bulk, warn, holds }) {
+    monster({ ev, id, target, squares = [], facing, hp, maxHp, gone, bounced, charge, round, again = false, i, j, moves = [], what, burnt, by, bulk, warn, holds, color, seconds }) {
         const m = this.monsterById(id);
         if (!m || m.dead) return;
         const { type } = m;
@@ -558,7 +558,9 @@ const SERVER_MESSAGES = {
         } else if (ev === 'hide') {
             this.bossHides(m, moves);
         } else if (ev === 'shut') {
-            this.coffinShut(m);
+            const carrier = m.type.cage && this.others.get(by);
+            if (carrier) carrier.meat = true;
+            this.coffinShut(m, by === this.netId);
         } else if (ev === 'opened') {
             this.coffinOpened(m);
         } else if (ev === 'pry') {
@@ -616,6 +618,36 @@ const SERVER_MESSAGES = {
         } else if (ev === 'gallop' || ev === 'nuzzle') {
             Object.assign(m, { i, j });
             ev === 'gallop' ? this.bossGallops(m, target === this.netId) : this.bossNuzzles(m);
+        } else if (ev === 'copies') {
+            this.bossCopies(m, target === this.netId);
+        } else if (ev === 'improvises') {
+            this.bossImprovises(m);
+        } else if (ev === 'pricked') {
+            m.hp = hp;
+            this.spikesBent(m, squares[0].join(), { byBoss: target === undefined, byMe: target === this.netId });
+        } else if (ev === 'wheel') {
+            this.wheelTurns(m);
+        } else if (ev === 'called') {
+            this.colorCalled(m, color, seconds, marked);
+        } else if (ev === 'shoved') {
+            Object.assign(m, { i, j });
+            this.bossShoved(m);
+        } else if (ev === 'payout') {
+            m.hp = hp;
+            this.wheelPays(m, marked, burnt);
+        } else if (ev === 'maul') {
+            const boss = this.monsterById(target);
+            if (boss) {
+                boss.hp = hp;
+                this.bossMauled(m, boss);
+            }
+        } else if (ev === 'meat') {
+            m.meat = { i, j };
+            const thrower = this.others.get(target);
+            if (thrower) thrower.meat = false;
+            this.meatLands();
+        } else if (ev === 'eaten') {
+            m.meat = undefined;
         } else if (ev === 'angered') {
             this.bossAngered(m);
         } else if (ev === 'health') {

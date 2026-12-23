@@ -110,6 +110,7 @@ export const placeMethods = {
     interact() {
         if (this.dead) return;
         const { stairs } = this.plan;
+        if (this.me.meat) return this.throwMeat();
         const coffin = this.coffinInReach();
         if (coffin && this.stairsSealed()) return this.shutCoffin(coffin); // also from on top of the stairs, which are shut
         if (this.cell.i === stairs.i && this.cell.j === stairs.j && !this.move) return this.stairsSealed() ? this.refuseStairs() : this.descend();

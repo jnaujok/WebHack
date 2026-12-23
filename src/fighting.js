@@ -2,7 +2,8 @@
 // powers, wounds, deaths and loot.
 // These are FloorMap methods (app.js adds them to the class), so `this` is the game.
 import * as THREE from 'three';
-import { createTypeModel, monsterBody } from './monsters.js';
+import { createDouble, createTypeModel, monsterBody } from './monsters.js';
+import { createWarrior } from './player.js';
 import { createFlameJet, createExplosion, createSparks, createHitSpray } from './effects.js';
 import { ACHIEVEMENTS } from './achievements.js';
 import { BOSSES, felt, hardWords, isBoss, fallsDown, livingBoss, partnerOf } from './bosses.js';
@@ -41,7 +42,7 @@ export const fightingMethods = {
     // id is the one floor-plan.js gave them, which the shared dungeon's server uses too.
     spawnMonster(planned, n) {
         const m = typeof planned.type === 'string' ? { ...planned, id: planned.id ?? n, type: scaleMonsterType(monsterType(planned.type), this.depth) } : planned;
-        const model = createTypeModel(m.type, monsterBody(m.id));
+        const model = m.type.double ? this.createMyDouble() : createTypeModel(m.type, monsterBody(m.id));
         if (m.type.key === 'mimicChild') model.setRevealed?.(true);
         if (m.shut) model.setLid(true);
         if (m.burst) model.setBare?.(true);
@@ -59,6 +60,12 @@ export const fightingMethods = {
             attackReadyAt: 0,
             dead: false,
         };
+    },
+
+    // The Understudy looks like whoever is looking at it.
+    createMyDouble() {
+        const { calling, weapon, body, colours } = this.hero;
+        return createDouble(createWarrior({ torchRadius: 1, calling, weapon, body, colours }));
     },
 
     monsterAt(i, j) {
@@ -326,8 +333,8 @@ export const fightingMethods = {
 
     thinkForMonsters(dt) {
         const sight = Math.max(1, MONSTER_SIGHT - itemBonus(this.hero, 'stealth'));
-        const heroes = [{ i: this.cell.i, j: this.cell.j, dead: this.dead, sight }];
-        const floor = { dungeon: this.dungeon, monsters: this.monsters, isSafe: (i, j) => this.isSafe(i, j), isMerchant: (i, j) => this.isMerchant(i, j), inArena: (i, j) => this.inArena(i, j), bossPost: this.plan.bossPost, stairs: this.plan.stairs, webs: this.plan.webs, waters: this.waters, platform: this.platform, belts: this.plan.belts, bossRoom: this.plan.bossRoom };
+        const heroes = [{ i: this.cell.i, j: this.cell.j, dead: this.dead, sight, meat: this.me.meat }];
+        const floor = { dungeon: this.dungeon, monsters: this.monsters, isSafe: (i, j) => this.isSafe(i, j), isMerchant: (i, j) => this.isMerchant(i, j), inArena: (i, j) => this.inArena(i, j), bossPost: this.plan.bossPost, stairs: this.plan.stairs, webs: this.plan.webs, waters: this.waters, platform: this.platform, belts: this.plan.belts, spikes: this.plan.spikes, bossRoom: this.plan.bossRoom };
         runMonsters(floor, heroes, this.time, dt, (event) => this.showMonsterEvent(event));
     },
 
@@ -380,7 +387,7 @@ export const fightingMethods = {
         } else if (type === 'hide') {
             this.bossHides(m, moves);
         } else if (type === 'raise') {
-            this.helpArrives((BOSSES[m.type.key].coffins ?? BOSSES[m.type.key].larder).type, squares);
+            this.helpArrives(rest.kind ?? (BOSSES[m.type.key].coffins ?? BOSSES[m.type.key].larder).type, squares);
         } else if (type === 'pry') {
             this.bossPries(m);
         } else if (type === 'opened') {
@@ -434,6 +441,24 @@ export const fightingMethods = {
             this.bossGallops(m, true);
         } else if (type === 'nuzzle') {
             this.bossNuzzles(m);
+        } else if (type === 'copies') {
+            this.bossCopies(m, true);
+        } else if (type === 'improvises') {
+            this.bossImprovises(m);
+        } else if (type === 'pricked') {
+            this.spikesBent(m, rest.square, { byBoss: !rest.hero, byMe: !!rest.hero });
+            if (rest.hero) this.scald(m, BOSSES[m.type.key].spikes.share, 'bed of spikes');
+        } else if (type === 'wheel') {
+            const { wheel } = m; // the rules keep more about it than the picture needs
+            this.wheelTurns(m);
+            m.wheel = wheel;
+        } else if (type === 'called') {
+            this.colorCalled(m, rest.color, rest.seconds, squares);
+        } else if (type === 'payout') {
+            this.wheelPays(m, squares, rest.burnt);
+            if (squares.some(({ i, j }) => i === this.cell.i && j === this.cell.j)) this.scald(m, BOSSES[m.type.key].wheel.share, 'wheel');
+        } else if (type === 'maul') {
+            this.bossMauled(m, rest.boss);
         } else if (type === 'angered') {
             this.bossAngered(m);
         } else if (type === 'calmed') {
@@ -486,6 +511,7 @@ export const fightingMethods = {
         if (target.hidden) amount += this.bossFound(target);
         if (type.disguise && !target.revealed) this.revealMimic(target);
         target.hp -= amount;
+        if (target.wheel && target.hp > 0) this.shoveBoss(target);
         target.model.hurt(Math.max(target.hp, 0) / type.maxHp);
         this.showWound(target, amount, target.hp <= 0, this.player.position);
         if (target.hp > 0) return this.log(message);

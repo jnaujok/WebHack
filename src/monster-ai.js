@@ -41,7 +41,7 @@
 //     heroes, `carried`: [{ hero, i, j, burnt }] (burnt: the furnace had them). `burnt`: it had the boss
 //   { type: 'turn', monster }                     turned the belts toward the furnace itself
 //   { type: 'marked', monster, what, squares }    began an attack its BOSSES entry has under `what` (hurl, steam,
-//     blast or spores): the caller settles it on these squares after its wind-up, then with settleMarked (bosses.js)
+//     blast, spores or shards): the caller settles it on these squares after its wind-up, then with settleMarked (bosses.js)
 //   { type: 'sear', monster, hero, what }         `hero` stands on burning metal (`what`: embers) or on mold
 //   { type: 'load', monster }                     one of its workers picked up a crumb
 //   { type: 'emptied', monster }                  and that was the last of this pile
@@ -52,6 +52,15 @@
 //   { type: 'gallop', monster, hero }             somebody moved, and it is beside them already: the caller settles
 //     that after `runs` seconds
 //   { type: 'nuzzle', monster }                   nobody moved: it stopped beside a hero, wide open
+//   { type: 'copies', monster, hero }             it copies this hero's steps from now on (each one is a `step`)
+//   { type: 'improvises', monster }               it stopped copying for a while, and comes for them
+//   { type: 'pricked', monster, hero, square }    somebody bent the spikes on `square` ('i,j') flat: `hero`, whom the caller
+//     hurts, or (null) the boss itself, who has paid for it already
+//   { type: 'wheel', monster }                    his wheel turns: a blow now knocks him back a square (shove, country-bosses.js)
+//   { type: 'called', monster, color, seconds, squares }  these squares will go up when it stops
+//   { type: 'payout', monster, squares, burnt }   they do: the caller hurts the heroes there. `burnt`: they had him too
+//   { type: 'maul', monster, boss }               one of his own beasts bit the boss, who has paid for it already
+//   { type: 'eaten', monster }                    nothing is left of the meat on the floor
 //   { type: 'angered', monster }                  passed half health, and will act differently (`anger`)
 //   { type: 'calmed', monster }                   every hero left: it is home, healed and asleep
 // Several heroes can share a floor: each monster goes after the nearest one it may reach.
@@ -61,6 +70,7 @@ import {
     ALOFT, BOSSES, CALM_SECONDS, slamSquares, slamOf, helpSquares, chargePath, shuffleSquares, dropSquares, partnerOf, isFurious, healingRate, floodSquares, movesOf, inTheDark, booksLeft, boltSquares, isHard, turnBelts, burnBoss, pilesLeft, feed,
 } from './bosses.js';
 import { shiftBelts } from './belts.js';
+import { isImprovising, maulBoss, preyOf, runCages, runMirror, runWheel } from './country-bosses.js';
 
 const NEIGHBOURS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 const manhattan = (a, b) => Math.abs(a.i - b.i) + Math.abs(a.j - b.j);
@@ -118,7 +128,7 @@ function step(monster, di, dj, now, act, fleeing = false) {
     monster.i += di;
     monster.j += dj;
     monster.facing = Math.atan2(di, dj);
-    monster.busyUntil = now + monster.type.stepSeconds * pace(monster);
+    monster.busyUntil = now + monster.type.stepSeconds * pace(monster) * (BOSSES[monster.type.key]?.mirror?.stroll ?? 1);
     act({ type: 'step', monster, di, dj, fleeing });
 }
 
@@ -682,7 +692,7 @@ function bossTurn(floor, m, exposed, now, isBlocked, act) {
     const { dungeon } = floor;
     const { rounds } = BOSSES[m.type.key];
     if (rounds && !m.returning && nextRound(floor, m, rounds, now, isBlocked, act)) return true;
-    const { slam: hasSlam, calls, charge, hide, coffins, webs, climb, bath, frost, flood, anger, snuff, flit, bolt, hurl, spores, larder } = movesOf(m);
+    const { slam: hasSlam, calls, charge, hide, coffins, webs, climb, bath, frost, flood, anger, snuff, flit, bolt, hurl, spores, shards, larder } = movesOf(m);
     const slam = hasSlam && slamOf(m);
     if (m.returning) {
         const home = (!hide && floor.bossPost) || m; // one that hides lies down wherever it is
@@ -696,9 +706,11 @@ function bossTurn(floor, m, exposed, now, isBlocked, act) {
                 bathAt: undefined, bathUntil: undefined, frostAt: undefined, floodAt: undefined, angered: false,
                 snuffAt: undefined, snuffing: undefined, flitAt: undefined, round: 0, inDark: false,
                 feedUntil: undefined, riding: false, turnAt: undefined, beltAt: undefined, embers: undefined, hurlAt: undefined, softUntil: undefined, bursting: false, burst: false,
-                bulk: undefined, hungryAt: undefined, workerAt: undefined, hired: 0, mold: undefined, glaring: undefined, glareAt: undefined });
+                bulk: undefined, hungryAt: undefined, workerAt: undefined, hired: 0, mold: undefined, glaring: undefined, glareAt: undefined,
+                copies: undefined, saw: undefined, bent: undefined, improvAt: undefined, improvUntil: undefined, wheel: undefined, wheelAt: undefined, lead: undefined,
+                meat: undefined, cageAt: undefined, emptied: false, sent: 0 });
             for (const o of floor.monsters) {
-                if (o.type.lid) Object.assign(o, { shut: !!o.type.lit, raiseAt: undefined, burnsUntil: undefined, coldUntil: undefined, blowsAt: undefined, crumbs: undefined });
+                if (o.type.lid) Object.assign(o, { shut: !!o.type.lit, raiseAt: undefined, burnsUntil: undefined, coldUntil: undefined, blowsAt: undefined, crumbs: undefined, refillAt: undefined });
                 if (o.type.fleeting) o.dead = true;
             }
             if (hide) m.hidden = true;
@@ -737,6 +749,7 @@ function bossTurn(floor, m, exposed, now, isBlocked, act) {
     if (bolt && aimBolt(floor, m, bolt, angry, exposed, now, act)) return true;
     if (hurl && angry && hurlAt(floor, m, 'hurl', exposed, now, act)) return true;
     if (spores && hurlAt(floor, m, 'spores', exposed, now, act)) return true;
+    if (shards && !isImprovising(m, now) && hurlAt(floor, m, 'shards', exposed, now, act)) return true;
     if (larder && m.angered && raidPiles(floor, m, larder, exposed, now, isBlocked, act)) return true;
     if (frost && breatheFrost(floor, m, frost, now, act)) return true;
     if (bath && takeBath(floor, m, bath, exposed, now, isBlocked, act)) return true;
@@ -756,11 +769,11 @@ function bossTurn(floor, m, exposed, now, isBlocked, act) {
 /**
  * Runs every monster on a floor for one frame.
  * - floor: { dungeon, monsters, isSafe(i, j), isMerchant(i, j), inArena(i, j), bossPost, stairs, webs,
- *   waters, platform, belts, bossRoom } (from inArena on for the floor's boss: whether a square is in its room,
+ *   waters, platform, belts, spikes, bossRoom } (from inArena on for the floor's boss: whether a square is in its room,
  *   where it stands guard, where it may not hide, the squares it has webs on, as 'i,j', the floor's
- *   water (water.js), the squares no flood reaches, a Set of 'i,j', its belts (belts.js) and its room's index)
+ *   water (water.js), the squares no flood reaches, a Set of 'i,j', its belts (belts.js), its spike plates as 'i,j' and its room's index)
  * - heroes: [{ i, j, dead, sight }] where sight is how far monsters notice that hero (stealth
- *   shortens it). Any extra fields are passed back unchanged in events.
+ *   shortens it), and meat whether they carry some. Any extra fields are passed back unchanged in events.
  * - now: the floor's clock in seconds; dt: seconds since the last frame.
  */
 export function runMonsters(floor, heroes, now, dt, act) {
@@ -787,12 +800,15 @@ export function runMonsters(floor, heroes, now, dt, act) {
             if (m.embers) runEmbers(m, exposed, now, act);
             if (boss.mold) runMold(floor, m, boss.mold, exposed, now, act);
             if (boss.larder) runLarder(floor, m, boss.larder, now, isBlocked, act);
+            if (boss.mirror) runMirror(floor, m, boss, exposed, now, isBlocked, act);
+            if (boss.wheel) runWheel(floor, m, boss.wheel, exposed, now, act);
+            if (boss.cages) runCages(floor, m, boss.cages, now, isBlocked, act);
             if (boss.glare && runGlare(floor, m, boss.glare, exposed, now, isBlocked, act)) continue;
         }
         if (boss?.forge) runForges(floor, boss.forge, now, act);
         if ((!living.length && !m.returning) || now < m.busyUntil) continue;
         // The platform is out of bounds to the boss below it, until it loses its temper.
-        const stays = m.type.rooted || (boss?.larder && !m.angered); // on its nest until it loses its temper
+        const stays = m.type.rooted || (boss?.larder && !m.angered) || (boss?.mirror && !isImprovising(m, now)); // on its nest until it loses its temper, or moved only by its hero's steps
         const isShut = stays ? () => true : boss?.platform && boss.flood && !m.angered ? (i, j) => isBlocked(i, j) || floor.platform.has(`${i},${j}`) : isBlocked;
         if (boss && bossTurn(floor, m, exposed, now, isShut, act)) continue;
 
@@ -834,9 +850,16 @@ export function runMonsters(floor, heroes, now, dt, act) {
             }
         }
 
+        const tamer = m.type.hungry && monsters.find((o) => !o.dead && BOSSES[o.type.key]?.cages);
+        const prey = tamer && preyOf(tamer, exposed);
+        if (prey && prey === tamer) {
+            maulBoss(floor, m, tamer, now, isBlocked, act);
+            continue;
+        }
+
         // Chase: an awake monster goes after the nearest exposed hero; a sleeping one wakes when it
         // sees one (the nearest it can see).
-        const byDistance = [...exposed].sort((a, b) => manhattan(m, a) - manhattan(m, b));
+        const byDistance = prey ? [prey] : [...exposed].sort((a, b) => manhattan(m, a) - manhattan(m, b));
         const target = m.awake ? byDistance[0] : byDistance.find((h) => canSee(dungeon, m, h, h.sight)) ?? byDistance[0];
         const wasAwake = m.awake;
         const action = target ? monsterDecision(dungeon, m, target, isShut, target.sight) : { kind: 'wait' };

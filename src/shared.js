@@ -55,6 +55,7 @@ export const DEATH_SOUNDS = {
     vicar: 'impDie', vigilCandle: 'clank', professor: 'skeletonDie', soulShelf: 'clank', showrunner: 'impDie', pilotPup: 'beastDie',
     foreman: 'trollDie', beltLever: 'clank', unfinished: 'clank', coldForge: 'clank', brassBertha: 'bugDie', steamVent: 'clank',
     queenQuota: 'bugDie', quotaWorker: 'bugDie', crumbPile: 'slimeDie', motherMildew: 'slimeDie', rootKnot: 'slimeDie', buttercup: 'beastDie',
+    understudy: 'goblinDie', croupier: 'goblinDie', ringmaster: 'trollDie', circusTiger: 'beastDie', circusDingo: 'beastDie', beastCage: 'clank',
     jackal: 'beastDie', sewerRat: 'ratDie', kobold: 'goblinDie', acidBlob: 'slimeDie', floatingEye: 'slimeDie',
     giantAnt: 'bugDie', hillOrc: 'trollDie', yellowMold: 'slimeDie', gasSpore: 'slimeDie', soldierAnt: 'bugDie',
     wolf: 'beastDie', giantBeetle: 'bugDie', ghoul: 'skeletonDie', owlbear: 'trollDie',
@@ -78,7 +79,7 @@ export const HIT_SOUNDS = {
     sexton: 'hitBone', openCoffin: 'clank', graveSkeleton: 'hitBone', widow: 'hitBone', lordLinen: 'hitBone', ladyLinen: 'hitBone',
     blockage: 'hitSlime', blockagePiece: 'hitSlime', drainLever: 'clank', vigilCandle: 'clank', soulShelf: 'clank', professor: 'hitBone',
     beltLever: 'clank', unfinished: 'clank', coldForge: 'clank', brassBertha: 'clank', steamVent: 'clank',
-    queenQuota: 'hitBone', quotaWorker: 'hitBone', crumbPile: 'hitSlime', motherMildew: 'hitSlime', rootKnot: 'hitSlime',
+    queenQuota: 'hitBone', quotaWorker: 'hitBone', crumbPile: 'hitSlime', motherMildew: 'hitSlime', rootKnot: 'hitSlime', understudy: 'clank', beastCage: 'clank',
     scatterer: 'hitBone', broodGuardian: 'hitBone', literalFireAnt: 'hitBone', brindledVespa: 'hitBone', brindleGrub: 'hitSlime',
     mindHorror: 'hitSlime', tusklingKnight: 'clank',
 };

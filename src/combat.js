@@ -404,7 +404,7 @@ export const MONSTER_TYPES = {
     },
     foreman: { // the boss of floor 13: an ogre in a hard hat who runs the belts
         name: 'foreman', maxHp: 400, dodge: 3, attack: 13, damage: { count: 2, sides: 6, bonus: 2 }, pierce: 1, armor: 6,
-        money: [1200, 3400], potionChance: 1, stepSeconds: 0.5, windup: 0.55, attackCooldown: 3, weight: 0, minDepth: 13, look: 'ogre', size: 1.1, hat: true,
+        money: [1200, 3400], potionChance: 1, stepSeconds: 0.5, windup: 0.55, attackCooldown: 3, weight: 0, minDepth: 13, look: 'ogre', size: 1.1, hat: 'hard',
     },
     beltLever: { // the levers that turn his belts around: a `lid` too, that springs back up
         name: 'belt lever', maxHp: 1, dodge: 0, attack: 0, damage: { sides: 1, bonus: 0 }, armor: 0, inert: true, prop: true, lid: true, turnsBelts: true,
@@ -449,6 +449,30 @@ export const MONSTER_TYPES = {
     buttercup: { // the boss of floor 18: a unicorn gone wrong
         name: 'unicorn', maxHp: 400, dodge: 4, attack: 15, damage: { count: 2, sides: 6, bonus: 3 }, pierce: 1, armor: 6,
         money: [1800, 4600], potionChance: 1, stepSeconds: 0.36, windup: 0.5, attackCooldown: 2.6, weight: 0, minDepth: 18, look: 'grayUnicorn', size: 1.2,
+    },
+    understudy: { // the boss of floor 19: your own reflection. The game draws it as the hero who sees it
+        name: 'understudy', maxHp: 300, dodge: 3, attack: 15, damage: { count: 2, sides: 6, bonus: 3 }, pierce: 1, armor: 6,
+        money: [1900, 4800], potionChance: 1, stepSeconds: 0.18, windup: 0.5, attackCooldown: 2.6, weight: 0, minDepth: 19, double: true,
+    },
+    croupier: { // the boss of floor 20: a leprechaun who runs a wheel
+        name: 'croupier', maxHp: 420, dodge: 4, attack: 15, damage: { count: 2, sides: 6, bonus: 3 }, pierce: 1, armor: 6,
+        money: [2400, 6400], potionChance: 1, stepSeconds: 0.36, windup: 0.5, attackCooldown: 2.4, weight: 0, minDepth: 20, look: 'leprechaun', size: 1.5, hat: 'visor',
+    },
+    ringmaster: { // the boss of floor 21: an orc in a top hat, with beasts
+        name: 'ringmaster', maxHp: 340, dodge: 3, attack: 15, damage: { count: 2, sides: 6, bonus: 3 }, pierce: 1, armor: 6,
+        money: [2100, 5400], potionChance: 1, stepSeconds: 0.46, windup: 0.55, attackCooldown: 2.8, weight: 0, minDepth: 21, look: 'hillOrc', size: 1.3, hat: 'top',
+    },
+    circusTiger: { // his beasts: `hungry` ones go for whoever is nearest to the meat, him included
+        name: 'circus tiger', maxHp: 60, dodge: 4, attack: 13, damage: { sides: 6, bonus: 3 }, pierce: 1, armor: 3, hungry: true, fleeting: true,
+        money: [0, 0], potionChance: 0, stepSeconds: 0.32, windup: 0.4, attackCooldown: 2.2, weight: 0, minDepth: 21, look: 'tiger',
+    },
+    circusDingo: {
+        name: 'circus dingo', maxHp: 40, dodge: 4, attack: 13, damage: { sides: 6, bonus: 1 }, pierce: 1, armor: 2, hungry: true, fleeting: true,
+        money: [0, 0], potionChance: 0, stepSeconds: 0.28, windup: 0.36, attackCooldown: 2, weight: 0, minDepth: 21, look: 'dingo',
+    },
+    beastCage: { // where they come from: a `lid` that is `shut` while no meat hangs on it
+        name: 'cage', maxHp: 1, dodge: 0, attack: 0, damage: { sides: 1, bonus: 0 }, armor: 0, inert: true, prop: true, lid: true, cage: true,
+        money: [0, 0], potionChance: 0, stepSeconds: 1, windup: 1, attackCooldown: 9, weight: 0, minDepth: 21,
     },
     troll: { // boss only
         name: 'troll', maxHp: 30, dodge: 2, attack: 2, damage: { sides: 8, bonus: 3 }, armor: 5,

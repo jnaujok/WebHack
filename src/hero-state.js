@@ -24,6 +24,7 @@ export function createHeroState(cell = { i: 0, j: 0 }) {
         lastHitAt: -Infinity,
         recentHits: [], // [{ at, amount }]: blows that spoil a spell being cast
         regenTimer: 0,
+        meat: false, // carrying a haunch from the Ringmaster's cages
     };
 }
 
@@ -37,6 +38,7 @@ export function reviveHeroState(state) {
     state.attackReadyAt = 0;
     state.lastHitAt = -Infinity;
     state.regenTimer = 0;
+    state.meat = false;
     return state;
 }
 

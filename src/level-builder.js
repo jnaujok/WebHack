@@ -93,6 +93,7 @@ export const levelMethods = {
         this.setupWater(); // before the decor, which shows the water
         this.createDecor();
         this.createBelts();
+        this.createBossFloor();
         this.createProps();
         this.createLocks();
         this.createSafeWards();

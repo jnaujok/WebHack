@@ -4,7 +4,7 @@
 import { readFileSync } from 'node:fs';
 import {
     ARENA_SIZE, BOSSES, CALM_SECONDS, RANKS, bossHealth, bossKeyFor, helpSquares, isBoss, livingBoss, rankFor, slamDamage, slamSquares, slamOf, ambush, chargePath, runCharge,
-    dropSquares, landDrop, drainSquares, floodSquares, healingRate, fallsDown, isFurious, bossName, felt, movesOf, booksLeft, boltSquares, isReady, turnBelts, settleMarked, isHard, feed, bulkOf, pilesLeft, cutRoot, clearMold,
+    dropSquares, landDrop, drainSquares, floodSquares, healingRate, fallsDown, isFurious, bossName, felt, movesOf, booksLeft, boltSquares, isReady, turnBelts, settleMarked, isHard, feed, bulkOf, pilesLeft, cutRoot, clearMold, isOpen,
 } from '../src/bosses.js';
 import { MONSTER_TYPES, distanceMap, monsterType, scaleMonsterType } from '../src/combat.js';
 import { createHeroState, giveBuff, isHeld, snag, cutFree } from '../src/hero-state.js';
@@ -20,6 +20,7 @@ import { FloorRoom } from '../server/floor-room.js';
 import { Leaderboard } from '../server/leaderboard.js';
 import { rollCharacter } from '../src/character.js';
 import { shiftBelts } from '../src/belts.js';
+import { dropMeat, feltColor, preyOf, shove, spikesUp } from '../src/country-bosses.js';
 import { seededRandom } from '../src/random.js';
 
 let fails = 0;
@@ -38,13 +39,14 @@ for (const [key, boss] of Object.entries(BOSSES)) {
     if (boss.calls) check(!!MONSTER_TYPES[boss.calls.type], `${key} calls a real monster`);
     for (const { guest, uses } of boss.rounds ?? []) check((!guest || MONSTER_TYPES[guest].fleeting) && uses.every((move) => boss[move]), `${key} has every move its rounds use`);
     if (boss.larder) check(MONSTER_TYPES[boss.larder.type]?.carries && MONSTER_TYPES[boss.crowd.type].food, `${key} has workers and something for them to carry`);
+    if (boss.cages) check(boss.cages.types.every((kind) => MONSTER_TYPES[kind].hungry && MONSTER_TYPES[kind].fleeting) && MONSTER_TYPES[boss.crowd.type].cage, `${key} has cages, and beasts to put in them`);
     if (boss.coffins) check(MONSTER_TYPES[boss.coffins.type]?.fleeting && MONSTER_TYPES[boss.crowd.type].lid, `${key} has coffins and something in them`);
     if (boss.partner) check(BOSSES[boss.partner].partner === key, `${key} and its partner belong together`);
 }
-check([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19].map(bossKeyFor).join() === 'grubb,nibbles,motherClutter,sexton,widow,lordLinen,blockage,oldRime,hrungk,vicar,professor,showrunner,foreman,unfinished,brassBertha,queenQuota,motherMildew,buttercup,troll', 'each floor has its own boss');
+check([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22].map(bossKeyFor).join() === 'grubb,nibbles,motherClutter,sexton,widow,lordLinen,blockage,oldRime,hrungk,vicar,professor,showrunner,foreman,unfinished,brassBertha,queenQuota,motherMildew,buttercup,understudy,croupier,ringmaster,troll', 'each floor has its own boss');
 check([1, 3, 4, 6, 7, 9, 10, 15, 16, 21, 22, 40].map(rankFor).join() === '0,0,1,1,2,2,3,3,4,4,5,5', 'ranks by floor');
 check(RANKS.length === 6 && BOX_TYPES.boss && Object.keys(rollBox({ type: 'boss', tier: 5 }, [], Math.random, 25)).length > 0, 'a Boss Box opens');
-check(['grubb', 'nibbles', 'motherClutter', 'sexton', 'widow', 'lordLinen', 'blockage', 'oldRime', 'hrungk', 'vicar', 'professor', 'showrunner', 'foreman', 'unfinished', 'brassBertha', 'queenQuota', 'motherMildew', 'buttercup'].every((key) => ACHIEVEMENTS[key]), 'beating each boss is an achievement');
+check(['grubb', 'nibbles', 'motherClutter', 'sexton', 'widow', 'lordLinen', 'blockage', 'oldRime', 'hrungk', 'vicar', 'professor', 'showrunner', 'foreman', 'unfinished', 'brassBertha', 'queenQuota', 'motherMildew', 'buttercup', 'understudy', 'croupier', 'ringmaster'].every((key) => ACHIEVEMENTS[key]), 'beating each boss is an achievement');
 check(bossHealth(50, 1) === 50 && bossHealth(50, 3) === 110, 'more health for more heroes');
 check(slamDamage(BOSSES.grubb.slam, { maxHealth: 14 }).afterArmor === 5 && slamDamage(BOSSES.grubb.slam, { maxHealth: 5 }).afterArmor === 3, 'a slam takes a share of full health');
 
@@ -52,12 +54,12 @@ check(slamDamage(BOSSES.grubb.slam, { maxHealth: 14 }).afterArmor === 5 && slamD
 let roomy = 0;
 let floors = 0;
 for (let s = 0; s < 60; s++) {
-    for (const depth of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]) {
+    for (const depth of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22]) {
         const { dungeon, plan, monsters, cell } = planFloor(`boss-${s}`, depth);
         const at = `boss-${s}/${depth}`;
         const rooms = roomIndexGrid(dungeon);
         const bosses = monsters.filter((m) => isBoss(m.type));
-        const { partner } = BOSSES[bossKeyFor(depth)];
+        const { partner, spikes } = BOSSES[bossKeyFor(depth)];
         check(bosses.length === (partner ? 2 : 1) && (!partner || bosses[1].type.key === partner) && bosses[0].type.key === bossKeyFor(depth), `${at}: one boss, the right one`);
         const [boss] = bosses;
         if (!boss) continue;
@@ -73,6 +75,7 @@ for (let s = 0; s < 60; s++) {
             const clear = belts.every(([i, j]) => rooms[i][j] === plan.bossRoom && !dungeon.blocked.has(`${i},${j}`) && !monsters.some((m) => m.i === i && m.j === j) && (i !== plan.stairs.i || j !== plan.stairs.j));
             check(plan.belts.length > 0 && plan.belts.every((lane) => lane.length >= 4 && lane.slice(1).every(([i, j], n) => Math.abs(i - lane[n][0]) + Math.abs(j - lane[n][1]) === 1)) && clear, `${at}: belts cross its room, with nothing on them`);
         }
+        if (spikes) check(plan.spikes.length === spikes.count && new Set(plan.spikes).size === spikes.count && plan.spikes.every((k) => { const [i, j] = k.split(',').map(Number); return rooms[i][j] === plan.bossRoom && !dungeon.blocked.has(k) && Math.abs(i - boss.i) + Math.abs(j - boss.j) > 1 && (i !== plan.stairs.i || j !== plan.stairs.j); }), `${at}: spike plates in its floor, none under it or on the stairs`);
         const company = monsters.filter((m) => !bosses.includes(m) && rooms[m.i][m.j] === plan.bossRoom);
         const { soul } = BOSSES[boss.type.key]; // a cramped library may have fewer shelves, but never a corner cut off by them
         check((soul ? company.length > 0 && company.length <= crowd.count : company.length === (crowd?.count ?? 0)) && company.every((m) => m.type.key === crowd.type), `${at}: only the boss and its crowd are in its room`);
@@ -967,13 +970,13 @@ const arenaOf = (key, others, heroes) => {
             now += 0.05;
             runMonsters(floor, heroes, now, 0.05, (event) => {
                 events.push({ ...event, at: now });
-                if (event.type === 'raise') monsters.push({ id: monsters.length, type: monsterType(BOSSES[key].larder.type), hp: 26, ...event.squares[0], awake: true, busyUntil: 0, attackReadyAt: 0 });
+                if (event.type === 'raise') monsters.push({ id: monsters.length, type: monsterType(event.kind ?? BOSSES[key].larder.type), hp: 26, ...event.squares[0], awake: true, busyUntil: 0, attackReadyAt: 0 });
             });
             each(now);
         }
         return events.slice(from);
     };
-    return { boss, monsters, run, clock: () => now };
+    return { boss, floor, monsters, run, clock: () => now };
 };
 const someone = (i, j) => ({ i, j, dead: false, sight: 6 });
 {
@@ -1064,6 +1067,145 @@ check(contextHint({ still: true, threat: 'unicorn' }).text === 'Stand still!' &&
     room.windUpGallop(boss, { id }, out);
     for (let t = 0; t < 0.6; t += 0.05) out.push(...room.tick(0.05));
     check(to(out, id).some((m) => m.ev === 'gallop' && m.target === id) && to(out, id).some((m) => m.t === 'hurt' && m.kind === 'gallop' && m.damage === 450), 'her horn takes its share of whoever moved');
+}
+
+// ---- The Understudy, the Croupier and the Ringmaster ----
+{
+    const hero = someone(5, 8);
+    const { boss, floor, run, clock } = arenaOf('understudy', [], [hero]);
+    const { spikes, mirror } = BOSSES.understudy;
+    floor.spikes = ['3,5', '7,8'];
+    check(run(2).some((e) => e.type === 'copies' && e.hero === hero) && boss.i === 5 && boss.j === 5, 'it copies the hero in its room, and stands still while they do');
+    check(boss.hard && felt(boss, 100) === 8, 'blows do nothing to a reflection');
+    hero.i++;
+    run(0.1);
+    check(boss.i === 4 && boss.j === 5, 'a step to the right takes it to the left');
+    hero.j++;
+    run(0.1);
+    hero.j--;
+    run(0.1);
+    check(boss.i === 4 && boss.j === 5, 'up is still up, and down is down');
+    const hp = boss.hp;
+    hero.i++;
+    const events = run(0.1);
+    const pricked = events.filter((e) => e.type === 'pricked');
+    check(boss.i === 3 && pricked.some((e) => !e.hero && e.square === '3,5') && boss.hp === hp - Math.round(boss.type.maxHp * spikes.cost) && isOpen(boss, clock()), 'it follows its hero onto the spikes, which costs it dear');
+    check(pricked.some((e) => e.hero === hero && e.square === '7,8') && !spikesUp(boss, '3,5', clock()) && spikesUp(boss, '3,5', clock() + spikes.resets), 'a hero can step on them too, and they stay flat for a while');
+    run(0.1);
+    check(!boss.hard && felt(boss, 100) === 100, 'blows count while it reels');
+    hero.i--;
+    run(0.1);
+    check(boss.i === 3, 'it copies nothing meanwhile');
+    run(spikes.stun);
+    check(boss.hard, 'and then it is a reflection again');
+    Object.assign(boss, { hp: 60, lastHp: 60 });
+    const late = run(mirror.holds + 2);
+    const from = late.find((e) => e.type === 'improvises');
+    check(late.some((e) => e.type === 'angered') && from && late.some((e) => e.type === 'step' && e.at > from.at), 'from half health on it stops copying now and then, and comes for its hero');
+    run(0.2);
+    check(boss.hard, 'and goes back to copying');
+}
+{
+    const hero = someone(5, 7);
+    const { boss, floor, run, clock } = arenaOf('croupier', [], [hero]);
+    const { wheel } = BOSSES.croupier;
+    check([[1, 0], [0, 1]].every(([di, dj]) => feltColor(3, 4) !== feltColor(3 + di, 4 + dj)) && new Set([feltColor(1, 1), feltColor(2, 1), feltColor(3, 1)]).size === 3, 'no two squares side by side share a color');
+    Object.assign(boss, { attackReadyAt: 999 });
+    const spin = run(wheel.first + wheel.lead + 0.2);
+    const called = spin.find((e) => e.type === 'called');
+    check(spin.some((e) => e.type === 'wheel') && called.color === feltColor(boss.i, boss.j) && !called.squares.some((q) => feltColor(q.i, q.j) === called.color) && called.squares.length === 54, 'the color under his own feet wins, and the rest of the floor loses');
+    const lucky = run(wheel.spins).find((e) => e.type === 'payout');
+    check(lucky && !lucky.burnt && boss.hp === boss.type.maxHp && boss.hard, 'left alone, the house wins');
+    check(!shove(boss, hero, floor.dungeon, () => false), 'nobody shoves him while the wheel stands still');
+    run(wheel.every + wheel.lead + 0.6);
+    const { color } = boss.wheel;
+    const from = { i: boss.i, j: boss.j };
+    check(shove(boss, { i: from.i, j: from.j + 1 }, floor.dungeon, () => false) && boss.j === from.j - 1 && feltColor(boss.i, boss.j) !== color, 'a blow knocks him off it');
+    const burnt = run(wheel.spins).find((e) => e.type === 'payout');
+    run(0.1);
+    check(burnt.burnt && boss.hp < boss.type.maxHp && isOpen(boss, clock()) && !boss.hard, 'and then he pays, and is out of luck for a while');
+    const wall = { type: boss.type, wheel: {}, i: 1, j: 5 };
+    check(shove(wall, { i: 2, j: 5 }, floor.dungeon, () => false) && wall.i === 1 && wall.j !== 5, 'against a wall he is knocked aside');
+    boss.angered = true;
+    const leads = [1, 2, 3, 4, 5, 6].map(() => {
+        boss.wheel = undefined;
+        Object.assign(boss, { wheelAt: 0, busyUntil: 0, hp: 100, lastHp: 100 });
+        run(0.1);
+        return boss.lead;
+    });
+    check(leads[1] > leads[0] && leads.at(-1) === wheel.latest && wheel.spins - wheel.latest > 1.5, 'from half health on he calls it later each time, but never too late to move');
+}
+{
+    const hero = someone(9, 9);
+    const { boss, floor, monsters, run, clock } = arenaOf('ringmaster', [['beastCage', 1, 1], ['beastCage', 9, 1]], [hero]);
+    const { cages } = BOSSES.ringmaster;
+    const beasts = () => monsters.filter((m) => m.type.hungry && !m.dead);
+    Object.assign(boss, { attackReadyAt: 999 });
+    run(cages.first + cages.every + 1);
+    check(beasts().length === cages.most && new Set(beasts().map((m) => m.type.key)).size === 2, 'his cages let out two beasts');
+    check(boss.hard && preyOf(boss, [hero]) === null, 'which hunt heroes as any beast would, while his whip keeps blows off him');
+    const friend = { ...someone(1, 5), meat: true };
+    check(preyOf(boss, [hero, friend]) === friend, 'one who carries meat comes first');
+    Object.assign(boss, { i: 5, j: 5 });
+    const at = dropMeat(boss, { i: boss.i, j: boss.j + 2 }, [0, -1], floor.dungeon, () => true, clock());
+    check(at.i === boss.i && at.j === boss.j + 1 && preyOf(boss, [{ ...hero, i: 9, j: 9 }]) === boss, 'meat lands in front of whoever throws it, and whoever is nearest to it is prey, the boss included');
+    Object.assign(hero, { i: 1, j: 9 });
+    const events = run(cages.lasts + 0.2);
+    const bites = events.filter((e) => e.type === 'maul').length;
+    check(bites > 0 && boss.hp === boss.type.maxHp - bites * Math.round(boss.type.maxHp * cages.cost) && !boss.hard, 'his own beasts go for him, and his whip is no use');
+    check(events.some((e) => e.type === 'eaten') && !boss.meat, 'and the meat is gone after a while');
+    monsters[1].shut = true;
+    check(run(cages.refills + 0.2).some((e) => e.type === 'opened' && e.monster === monsters[1]) && !monsters[1].shut, 'fresh meat goes on the hook');
+    Object.assign(boss, { hp: 60, lastHp: 60 });
+    run(3);
+    check(beasts().length === cages.angryMost, 'at half health every cage opens');
+}
+{
+    // On the server.
+    const room = new FloorRoom('boss-room', 21);
+    const { id } = room.join('Ana', hero('Ana'));
+    const bo = room.join('Bo', hero('Bo')).id;
+    const ana = room.players.get(id);
+    const boss = livingBoss(room.monsters);
+    const cages = room.monsters.filter((m) => m.type.cage);
+    const [spot] = helpSquares(room.dungeon, cages[0], 1, () => false);
+    ana.state.cell = spot;
+    const took = room.shutCoffin(id, cages[0].id);
+    check(ana.state.meat && to(took, bo).some((m) => m.ev === 'shut' && m.by === id), 'a hero takes the meat, and everyone sees who has it');
+    ana.state.cell = helpSquares(room.dungeon, cages[1], 1, () => false)[0];
+    check(!room.shutCoffin(id, cages[1].id).length && !cages[1].shut, 'one piece at a time');
+    const thrown = to(room.throwMeat(id, 1, 0), bo).find((m) => m.ev === 'meat');
+    check(thrown && boss.meat.i === thrown.i && boss.meat.j === thrown.j && !ana.state.meat && !room.throwMeat(id, 1, 0).length, 'and throws it once');
+    const late = to(room.join('Cy', hero('Cy')).out, 3).find((m) => m.t === 'welcome');
+    check(late.monsters.find((m) => m.type === 'ringmaster').meat.join() === `${thrown.i},${thrown.j}`, 'newcomers see where it lies');
+}
+{
+    const room = new FloorRoom('boss-room', 20);
+    const { id } = room.join('Ana', hero('Ana'));
+    const boss = livingBoss(room.monsters);
+    const { wheel } = BOSSES.croupier;
+    const [spot] = helpSquares(room.dungeon, boss, 1, () => false);
+    const ana = room.players.get(id);
+    ana.state.cell = spot;
+    Object.assign(boss, { awake: true, entered: true, busyUntil: 0, wheelAt: 0, slamReadyAt: 99, attackReadyAt: 99 });
+    const out = [];
+    const tick = (seconds) => { for (let t = 0; t < seconds; t += 0.05) out.push(...room.tick(0.05)); };
+    tick(wheel.lead + 0.2);
+    const from = `${boss.i},${boss.j}`;
+    room.woundMonster(boss, 10, id, 'weapon', out);
+    check(to(out, id).some((m) => m.ev === 'called') && to(out, id).some((m) => m.ev === 'shoved' && m.i === boss.i && m.j === boss.j) && `${boss.i},${boss.j}` !== from, 'a blow on the server knocks him back too');
+    tick(wheel.spins);
+    check(to(out, id).some((m) => m.ev === 'payout' && m.burnt && m.hp === boss.hp) && to(out, id).some((m) => m.t === 'hurt' && m.kind === 'wheel' && m.damage === 350), 'the losing squares burn him, and the hero on one');
+}
+{
+    const room = new FloorRoom('boss-room', 19);
+    const { id } = room.join('Ana', hero('Ana'));
+    const boss = livingBoss(room.monsters);
+    const [i, j] = room.plan.spikes[0].split(',').map(Number);
+    room.players.get(id).state.cell = { i, j };
+    Object.assign(boss, { awake: true, entered: true, busyUntil: 0 });
+    const out = room.tick(0.05);
+    check(to(out, id).some((m) => m.ev === 'copies' && m.target === id) && to(out, id).some((m) => m.ev === 'pricked' && m.target === id) && to(out, id).some((m) => m.t === 'hurt' && m.kind === 'spikes' && m.damage === 150), 'spikes hurt a hero on the server');
 }
 
 // ---- The page ----

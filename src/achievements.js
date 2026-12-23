@@ -177,6 +177,21 @@ export const ACHIEVEMENTS = {
         text: 'You stood perfectly still in front of a charging unicorn, and then you did something unforgivable to it. The children in the audience are being led out.',
         reward: { type: 'weapon', tier: 4 },
     },
+    understudy: {
+        title: 'Break a Leg',
+        text: 'You walked your own double onto a bed of spikes, one mirrored step at a time. It was a wonderful performance. There will not be another.',
+        reward: { type: 'adventurer', tier: 4 },
+    },
+    croupier: {
+        title: 'House Edge',
+        text: 'You pushed a croupier off the winning color and then stood on it. The casino has a word for people like you. The word is "banned".',
+        reward: { type: 'weapon', tier: 4 },
+    },
+    ringmaster: {
+        title: 'Do Not Feed the Performers',
+        text: 'You hit a man with a steak and let nature take its course. Children under eight enter free.',
+        reward: { type: 'adventurer', tier: 4 },
+    },
     trolls3: {
         title: 'Serial Bridge Inspector',
         text: 'Three trolls. The union letter has escalated to a strongly worded pamphlet.',

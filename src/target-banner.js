@@ -18,6 +18,8 @@ const INTENTS = {
     frost: 'Drawing a breath of frost! Get out of the water',
     bolt: 'Casting a frost bolt! Get out of its line',
     snuff: 'Snuffing out the candles',
+    hurl: 'Throwing molten metal! Get off the red squares',
+    blast: 'About to burst! RUN',
     pry: 'Prying a coffin open: strike now',
 };
 const URGENT = new Set([...Object.values(INTENTS).filter((words) => words !== INTENTS.pry && words !== INTENTS.snuff), ...Object.values(BREATHS).map((b) => b.doing)]); // about to hit you: get out of the way
@@ -42,6 +44,8 @@ export function monsterStatus(m, now) {
     const conditions = [];
     if (m.furious) conditions.push('Furious');
     if (m.inDark) conditions.push('Wrapped in the dark');
+    if (m.hard && m.awake) conditions.push(BOSSES[m.type.key].forge ? 'Cold iron: blows bounce off' : 'Armored in brass: blows bounce off');
+    if (m.riding) conditions.push('Riding the belt');
     if (isWet(m, now)) conditions.push('Wet');
     return [doing, ...conditions];
 }

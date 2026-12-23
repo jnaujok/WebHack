@@ -1,5 +1,5 @@
 // The Rogues' Gallery: a live contact sheet of every monster, in a grid by the floor it first appears on.
-// Open /gallery.html while the server runs. The monsters are the game's own (createMonsterModel), so
+// Open /gallery.html while the server runs. The monsters are the game's own (createTypeModel), so
 // the sheet always shows what the game draws; ones made in both a male and a female body show both.
 //
 // One canvas covers the window and draws each monster in view into its own cell. A cell's models are
@@ -11,7 +11,7 @@ import { BOSSES, bossName } from './bosses.js';
 import { bandFor, startsBand } from './depth-bands.js';
 import { generatedModelPaths, generatedMonsterPaths } from './generated-characters.js';
 import { preloadModels } from './models.js';
-import { createMonsterModel, MONSTER_MODEL_PATHS } from './monsters.js';
+import { createTypeModel, ownModelPaths, MONSTER_MODEL_PATHS } from './monsters.js';
 
 const TURN_SPEED = 0.45; // radians a second
 const REPEAT_EVERY = 2.2; // seconds between blows, or flinches, when that is what they are all doing
@@ -93,8 +93,7 @@ function boundsOf(object) {
 }
 
 function makeModel(type, body) {
-    const model = createMonsterModel(type.look ?? type.key, type.stepSeconds, body);
-    if (type.size) for (const part of model.group.children) part.scale.multiplyScalar(type.size), part.position.multiplyScalar(type.size); // as in fighting.js
+    const model = createTypeModel(type, body);
     model.setRevealed?.(true); // a mimic shows its teeth
     model.update(0.01, camera, false);
     return model;
@@ -138,8 +137,9 @@ const available = new Set(generatedModelPaths(downloads));
 const kits = preloadModels(MONSTER_MODEL_PATHS, null, downloads); // what monsters without a model of their own are drawn with
 
 async function loadCell(cell) {
-    const key = cell.monster.type.look ?? cell.monster.type.key;
-    const files = generatedMonsterPaths(key).filter((path) => available.has(path));
+    const { type } = cell.monster;
+    const own = ownModelPaths(type).filter((path) => available.has(path));
+    const files = own.length ? own : generatedMonsterPaths(type.look ?? type.key).filter((path) => available.has(path));
     const both = ['male', 'female'].filter((body) => files.some((path) => path.endsWith(`-${body}.glb`)));
     await Promise.all([kits, preloadModels(files, null, downloads)]);
     fillCell(cell, both.length ? both : ['male']);

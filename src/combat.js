@@ -395,11 +395,11 @@ export const MONSTER_TYPES = {
     },
     mimicChild: { // hers
         name: 'small mimic', maxHp: 8, dodge: 1, attack: 2, damage: { sides: 4, bonus: 0 }, armor: 2,
-        money: [20, 80], potionChance: 0.2, stepSeconds: 0.6, windup: 0.4, attackCooldown: 1.5, weight: 0, look: 'largeMimic', size: 0.8,
+        money: [20, 80], potionChance: 0.2, stepSeconds: 0.6, windup: 0.4, attackCooldown: 1.5, weight: 0, look: 'largeMimic', size: 0.8, kin: 'motherClutter',
     },
     junkChest: { // one of the chests she hides among: `prop` means it is no monster at all
         name: 'chest', maxHp: 1, dodge: 0, attack: 0, damage: { sides: 1, bonus: 0 }, armor: 0, inert: true, prop: true,
-        money: [0, 0], potionChance: 0, stepSeconds: 1, windup: 1, attackCooldown: 9, weight: 0, look: 'largeMimic', size: 1.1,
+        money: [0, 0], potionChance: 0, stepSeconds: 1, windup: 1, attackCooldown: 9, weight: 0, look: 'largeMimic', size: 1.1, kin: 'motherClutter',
     },
     sexton: { // the boss of floor 4: a gravedigger ghoul
         name: 'gravedigger', maxHp: 125, dodge: 3, attack: 6, damage: { sides: 6, bonus: 0 }, pierce: 1, armor: 3, undead: true, paralyze: 0.8,
@@ -473,6 +473,30 @@ export const MONSTER_TYPES = {
     pilotPup: { // his guest stars
         name: 'stunt pup', maxHp: 24, dodge: 3, attack: 10, damage: { sides: 6, bonus: 1 }, pierce: 1, armor: 3, fiend: true, fleeting: true,
         money: [0, 0], potionChance: 0, stepSeconds: 0.32, windup: 0.4, attackCooldown: 2.2, weight: 0, minDepth: 12, look: 'hellHoundPup', size: 1.1,
+    },
+    foreman: { // the boss of floor 13: an ogre in a hard hat who runs the belts
+        name: 'foreman', maxHp: 400, dodge: 3, attack: 13, damage: { count: 2, sides: 6, bonus: 2 }, pierce: 1, armor: 6,
+        money: [1200, 3400], potionChance: 1, stepSeconds: 0.5, windup: 0.55, attackCooldown: 3, weight: 0, minDepth: 13, look: 'ogre', size: 1.1, hat: true,
+    },
+    beltLever: { // the levers that turn his belts around: a `lid` too, that springs back up
+        name: 'belt lever', maxHp: 1, dodge: 0, attack: 0, damage: { sides: 1, bonus: 0 }, armor: 0, inert: true, prop: true, lid: true, turnsBelts: true,
+        money: [0, 0], potionChance: 0, stepSeconds: 1, windup: 1, attackCooldown: 9, weight: 0, minDepth: 13,
+    },
+    unfinished: { // the boss of floor 14: an iron statue nobody gave a face
+        name: 'iron statue', maxHp: 130, dodge: 1, attack: 13, damage: { count: 2, sides: 6, bonus: 3 }, pierce: 1, armor: 6,
+        money: [1300, 3600], potionChance: 1, stepSeconds: 0.62, windup: 0.65, attackCooldown: 3.2, weight: 0, minDepth: 14,
+    },
+    coldForge: { // the forges that soften it: a `lid` that is `shut` while it burns
+        name: 'forge', maxHp: 1, dodge: 0, attack: 0, damage: { sides: 1, bonus: 0 }, armor: 0, inert: true, prop: true, lid: true, forge: true,
+        money: [0, 0], potionChance: 0, stepSeconds: 1, windup: 1, attackCooldown: 9, weight: 0, minDepth: 14,
+    },
+    brassBertha: { // the boss of floor 15: a beetle the size of a cart, driven by steam
+        name: 'brass beetle', maxHp: 340, dodge: 3, attack: 14, damage: { count: 2, sides: 6, bonus: 3 }, pierce: 1, armor: 6,
+        money: [1400, 3800], potionChance: 1, stepSeconds: 0.5, windup: 0.5, attackCooldown: 2.4, weight: 0, minDepth: 15,
+    },
+    steamVent: { // her four vents: a `lid` that is `shut` once it is plugged
+        name: 'steam vent', maxHp: 1, dodge: 0, attack: 0, damage: { sides: 1, bonus: 0 }, armor: 0, inert: true, prop: true, lid: true, vent: true,
+        money: [0, 0], potionChance: 0, stepSeconds: 1, windup: 1, attackCooldown: 9, weight: 0, minDepth: 15,
     },
     troll: { // boss only
         name: 'troll', maxHp: 30, dodge: 2, attack: 2, damage: { sides: 8, bonus: 3 }, armor: 5,
@@ -647,7 +671,7 @@ export function scaleMonsterType(type, depth) {
 export function bossPost(dungeon, plan, start) {
     const { x, y, width, height } = dungeon.rooms[plan.bossRoom];
     const reachable = distanceMap(dungeon, start);
-    const platform = new Set(plan.platform);
+    const platform = new Set([...(plan.platform ?? []), ...(plan.belts ?? []).flat().map(([i, j]) => cellKey(i, j))]);
     let best = null;
     for (let i = x; i < x + width; i++) {
         for (let j = y; j < y + height; j++) {
@@ -659,11 +683,19 @@ export function bossPost(dungeon, plan, start) {
     return best && { i: best.i, j: best.j };
 }
 
-// Brings the seat farthest from everyone already `sitting` forward to seats[n].
-function farthestFirst(seats, n, sitting) {
+// Puts the seats with one square between them and a belt first: from there a hero can pull a lever
+// with the boss still on it. Returns how many there are.
+function besideBelts(seats, belts) {
+    const gap = (seat) => Math.min(...belts.flat().map(([i, j]) => Math.abs(seat.i - i) + Math.abs(seat.j - j)));
+    seats.sort((a, b) => (gap(b) === 2) - (gap(a) === 2));
+    return seats.filter((seat) => gap(seat) === 2).length;
+}
+
+// Brings the seat farthest from everyone already `sitting` forward to seats[n], out of the first `most`.
+function farthestFirst(seats, n, sitting, most) {
     const room = (seat) => Math.min(...sitting.map((o) => Math.hypot(o.i - seat.i, o.j - seat.j)));
     let best = n;
-    for (let k = n + 1; k < seats.length; k++) if (room(seats[k]) > room(seats[best])) best = k;
+    for (let k = n + 1; k < most; k++) if (room(seats[k]) > room(seats[best])) best = k;
     [seats[n], seats[best]] = [seats[best], seats[n]];
 }
 
@@ -709,6 +741,7 @@ export function spawnMonsters(dungeon, plan, start, depth = 1, random = Math.ran
         taken.add(cellKey(post.i, post.j));
         const { crowd, hide, partner, soul } = BOSSES[type.key];
         const room = dungeon.rooms[plan.bossRoom];
+        for (const [i, j] of (plan.belts ?? []).flat()) taken.add(cellKey(i, j)); // nothing stands on the belts
         const isTaken = (i, j) => taken.has(cellKey(i, j));
         if (hide) monsters[monsters.length - 1].hidden = true;
         if (partner) { // the other one sleeps beside it
@@ -733,12 +766,13 @@ export function spawnMonsters(dungeon, plan, start, depth = 1, random = Math.ran
             let seated = 0;
             const open = distanceMap(dungeon, start).size;
             const first = seats.length;
+            const best = crowd.beside === 'belts' ? besideBelts(seats, plan.belts) : 0;
             for (let n = 0; seated < crowd.count; n++) {
                 // Too few seats in a cramped room: any free square will have to do, even one that blocks off a
                 // corner (but not where a book, or the boss who goes to it, could end up behind it).
                 if (n === first) seats.push(...shuffleSquares(dungeon, post, inRoom, (i, j) => isTaken(i, j) || blocked.has(cellKey(i, j)), Infinity, random));
                 if (n >= seats.length) break;
-                if (crowd.spread && n < first) farthestFirst(seats, n, sitting);
+                if (crowd.spread && n < first) farthestFirst(seats, n, sitting, n < best ? best : first);
                 const { i, j } = seats[n];
                 // Nobody sits where they would cut the boss, the stairs or any corner of the room off from the heroes.
                 blocked.add(cellKey(i, j));

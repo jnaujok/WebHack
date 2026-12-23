@@ -21,6 +21,12 @@ import { BOX_TYPES, boxName } from './loot.js';
 import { STEP_SECONDS, HIT_SOUNDS, DEATH_SOUNDS, SQUARE_SIZE, signed } from './shared.js';
 
 const SHEET_CHECK_SECONDS = 1;
+// What a monster's attack is called in the log, by the server's `kind` of hurt.
+const ATTACK_WORDS = {
+    slam: 'slam', drop: 'drop', frost: 'frost', bolt: 'frost bolt', flood: 'flood', charge: 'charge', blast: 'blast', acid: 'acid',
+    hurl: 'molten metal', steam: 'steam', embers: 'burning metal', furnace: 'furnace',
+};
+
 export const OOF_SECONDS = 1; // walking into another crawler stops you this long
 export const BUMP_MEMORY = 2.5; // push into the same crawler again within this long (after the oof) and it's a swing // how often the character sheet is compared with the last one sent
 
@@ -158,7 +164,8 @@ export const onlineMethods = {
                 }
                 continue;
             }
-            Object.assign(m, { i: state.i, j: state.j, hp: state.hp, awake: state.awake, entered: !!state.entered, shut: !!state.shut, down: !!state.down, aloft: !!state.aloft, furious: !!state.furious, called: !!state.called, round: state.round, move: null });
+            Object.assign(m, { i: state.i, j: state.j, hp: state.hp, awake: state.awake, entered: !!state.entered, shut: !!state.shut, down: !!state.down, aloft: !!state.aloft, furious: !!state.furious, called: !!state.called, round: state.round, angered: !!state.angered, move: null });
+            if (state.burst) this.showBurst(m);
             if (m.type.lid) this.setLid(m, m.shut);
             if (isBoss(m.type) && BOSSES[m.type.key].hide) state.hidden ? this.coverUp(m) : this.uncover(m);
             if (state.maxHp) m.type = { ...m.type, maxHp: state.maxHp }; // a boss has more against more heroes
@@ -472,6 +479,11 @@ const SERVER_MESSAGES = {
         if (other.warrior.group.visible) this.audio.play('swing');
     },
 
+    // The Foreman's belts carried us along, or into his furnace (`by`).
+    carried({ i, j, by }) {
+        this.carriedAlong(i, j, by === undefined ? null : this.monsterById(by));
+    },
+
     // The server refused a step: back to where it has us.
     correct({ i, j }) {
         this.cell = { i, j };
@@ -492,7 +504,7 @@ const SERVER_MESSAGES = {
         }
     },
 
-    monster({ ev, id, target, squares = [], facing, hp, maxHp, gone, bounced, charge, round, again = false, i, j, moves = [] }) {
+    monster({ ev, id, target, squares = [], facing, hp, maxHp, gone, bounced, charge, round, again = false, i, j, moves = [], what, burnt }) {
         const m = this.monsterById(id);
         if (!m || m.dead) return;
         const { type } = m;
@@ -579,6 +591,13 @@ const SERVER_MESSAGES = {
             this.bossFlits(m);
         } else if (ev === 'round') {
             this.bossRound(m, round); // the guest follows as 'spawned'
+        } else if (ev === 'belt') {
+            if (hp !== undefined) m.hp = hp;
+            this.beltsShift(m, moves, burnt);
+        } else if (ev === 'turn') {
+            this.bossTurnsBelts(m);
+        } else if (ev === 'marked') {
+            this.bossMarks(m, what, marked);
         } else if (ev === 'angered') {
             this.bossAngered(m);
         } else if (ev === 'health') {
@@ -616,14 +635,7 @@ const SERVER_MESSAGES = {
         const attacker = m ? m.type : { name: name ?? 'A stranger', proper: true }; // a player's name takes no 'The'
         let label = attacker;
         if (m && kind === 'breath') label = { name: `${m.type.name}'s ${breathWords(m.type.breath).label}` };
-        if (m && kind === 'slam') label = { name: `${m.type.name}'s slam` };
-        if (m && kind === 'drop') label = { name: `${m.type.name}'s drop` };
-        if (m && kind === 'frost') label = { name: `${m.type.name}'s frost` };
-        if (m && kind === 'bolt') label = { name: `${m.type.name}'s frost bolt` };
-        if (m && kind === 'flood') label = { name: `${m.type.name}'s flood` };
-        if (m && kind === 'charge') label = { name: `${m.type.name}'s charge` };
-        if (m && kind === 'blast') label = { name: `${m.type.name}'s blast` };
-        if (m && kind === 'acid') label = { name: `${m.type.name}'s acid` };
+        if (m && ATTACK_WORDS[kind]) label = { name: `${m.type.name}'s ${ATTACK_WORDS[kind]}` };
         if (m && kind === 'spores') label = { name: `cloud of ${m.type.name} spores` };
         if (kind === 'shock') label = { name: player === this.netId ? 'Your own Shock' : `${name ?? 'A stranger'}'s Shock`, proper: true };
         if (kind === 'shock' && player === this.netId) this.achieve('selfShock');

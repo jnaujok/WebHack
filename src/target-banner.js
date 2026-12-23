@@ -3,7 +3,7 @@
 // or that last went for you, else the nearest awake one you can see. These are FloorMap methods
 // (app.js adds them to the class), so `this` is the game.
 import { isWet } from './water.js';
-import { BOSSES, booksLeft, healingRate, isBoss, isOpen, partnerOf } from './bosses.js';
+import { BOSSES, booksLeft, bulkOf, hardWords, healingRate, isBoss, isOpen, partnerOf } from './bosses.js';
 import { BREATHS, breathWords } from './combat-rules.js';
 
 export const FOCUS_SECONDS = 6; // a monster you fought stays the target this long after the last blow
@@ -20,6 +20,8 @@ const INTENTS = {
     snuff: 'Snuffing out the candles',
     hurl: 'Throwing molten metal! Get off the red squares',
     blast: 'About to burst! RUN',
+    spores: 'Swelling with spores! Get off the red squares',
+    glare: 'Her horn is lit! STAND STILL',
     pry: 'Prying a coffin open: strike now',
 };
 const URGENT = new Set([...Object.values(INTENTS).filter((words) => words !== INTENTS.pry && words !== INTENTS.snuff), ...Object.values(BREATHS).map((b) => b.doing)]); // about to hit you: get out of the way
@@ -44,7 +46,8 @@ export function monsterStatus(m, now) {
     const conditions = [];
     if (m.furious) conditions.push('Furious');
     if (m.inDark) conditions.push('Wrapped in the dark');
-    if (m.hard && m.awake) conditions.push(BOSSES[m.type.key].forge ? 'Cold iron: blows bounce off' : 'Armored in brass: blows bounce off');
+    if (m.hard && m.awake) conditions.push(hardWords(m.type.key)[0]);
+    if (BOSSES[m.type.key]?.larder && m.awake) conditions.push(['Starving: she feels everything', 'Hungry', 'Hungry', 'Well fed', 'Well fed', 'Stuffed: blows sink in', 'Stuffed: blows sink in'][bulkOf(m)]);
     if (m.riding) conditions.push('Riding the belt');
     if (isWet(m, now)) conditions.push('Wet');
     return [doing, ...conditions];

@@ -553,3 +553,33 @@ export function createDrips(spots, ceiling, onSplash) {
         },
     };
 }
+
+/** Patches of yellow mold on squares of floor. show(spots) moves them to `spots` (the squares' centres). */
+export function createMoldPatches(size) {
+    const MOST = 400;
+    const TUFTS = 5;
+    const group = new THREE.Group();
+    const mats = new THREE.InstancedMesh(new THREE.CircleGeometry(size * 0.72, 9).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color: 0x6e6a34, transparent: true, opacity: 0.8, depthWrite: false }), MOST);
+    const tufts = new THREE.InstancedMesh(new THREE.SphereGeometry(0.15, 7, 5), new THREE.MeshLambertMaterial({ color: 0xa8a050, emissive: 0x1c1a08 }), MOST * TUFTS);
+    mats.frustumCulled = tufts.frustumCulled = false; // their bounds are those of a single square
+    group.add(mats, tufts);
+    group.show = (spots) => {
+        mats.count = Math.min(MOST, spots.length);
+        tufts.count = mats.count * TUFTS;
+        const place = new THREE.Matrix4();
+        for (let n = 0; n < mats.count; n++) {
+            const { x, y, z } = spots[n];
+            const seed = Math.abs(Math.round(x * 7 + z * 13));
+            mats.setMatrixAt(n, place.makeRotationY(seed).setPosition(x, y + 0.03 + (seed % 5) * 0.004, z));
+            for (let k = 0; k < TUFTS; k++) {
+                const angle = seed + k * 2.4;
+                const out = size * (0.12 + 0.07 * k);
+                const big = 0.7 + ((seed + k * 3) % 5) * 0.16;
+                tufts.setMatrixAt(n * TUFTS + k, place.makeScale(big, big * 0.8, big).setPosition(x + Math.cos(angle) * out, y + 0.06, z + Math.sin(angle) * out));
+            }
+        }
+        mats.instanceMatrix.needsUpdate = tufts.instanceMatrix.needsUpdate = true;
+    };
+    group.show([]);
+    return group;
+}

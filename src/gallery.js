@@ -11,8 +11,8 @@ function bossFloors() {
     const found = new Map();
     for (let depth = 1; depth <= DEEPEST; depth++) {
         const boss = bossKeyFor(depth);
-        const { partner, crowd, calls, coffins, rounds = [] } = BOSSES[boss];
-        for (const key of [boss, partner, crowd?.type, calls?.type, coffins?.type, ...rounds.map((round) => round.guest)]) {
+        const { partner, crowd, calls, coffins, larder, rounds = [] } = BOSSES[boss];
+        for (const key of [boss, partner, crowd?.type, calls?.type, coffins?.type, larder?.type, ...rounds.map((round) => round.guest)]) {
             if (!key) continue;
             const entry = found.get(key) ?? { min: depth, boss };
             entry.max = depth === DEEPEST ? Infinity : depth;

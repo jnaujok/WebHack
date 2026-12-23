@@ -779,6 +779,91 @@ BUILDERS.brassBertha = (body) => {
     };
 };
 
+// A heap of crumbs from somebody's enormous sandwich, for Queen Quota's workers to carry off.
+const crumbMaterials = () => [0xd8b070, 0xa87838, 0xf0dca8].map((color) => lambert(color));
+BUILDERS.crumbPile = (body) => {
+    const colors = crumbMaterials();
+    const heap = joint(body, 0, 0, 0);
+    for (let k = 0; k < 26; k++) {
+        const out = Math.sqrt(k / 26) * 0.75;
+        const lump = part(heap, new THREE.DodecahedronGeometry(0.13 + (k % 4) * 0.035, 0), colors[k % 3], Math.cos(k * 2.4) * out, 0.1 + (0.75 - out) * 0.75, Math.sin(k * 2.4) * out);
+        lump.rotation.set(k, k * 2, 0);
+    }
+    const dust = part(body, new THREE.CircleGeometry(0.6, 12).rotateX(-Math.PI / 2), lambert(0x8a6a40), 0, 0.03, 0);
+    let gone = false;
+    return {
+        height: 1.1,
+        weapon: null,
+        setLid: (value) => (gone = value),
+        idle: () => {
+            heap.visible = !gone;
+            dust.visible = gone;
+        },
+    };
+};
+
+// Mother Mildew: a heap of yellow mold taller than a man, with folds, fruiting stalks and a slow, wet mouth.
+BUILDERS.motherMildew = (body) => {
+    const flesh = new THREE.MeshPhongMaterial({ color: 0xc8a830, shininess: 25, specular: 0x6a5a20 });
+    const pale = lambert(0xe8d878);
+    const dark = lambert(0x5a4818);
+    const lumps = Array.from({ length: 15 }, (_, k) => {
+        const ring = k < 8 ? 0 : k < 13 ? 1 : 2;
+        const angle = k * 2.4;
+        const out = [0.72, 0.42, 0.1][ring];
+        const lump = part(body, new THREE.SphereGeometry([0.5, 0.46, 0.44][ring], 14, 10), flesh, Math.cos(angle) * out, [0.35, 0.95, 1.5][ring], Math.sin(angle) * out);
+        lump.scale.y = 0.8;
+        return lump;
+    });
+    const stalks = Array.from({ length: 11 }, (_, k) => {
+        const angle = k * 2.1 + 0.4;
+        const stalk = joint(body, Math.cos(angle) * (0.75 - (k % 3) * 0.22), 0.65 + (k % 3) * 0.55, Math.sin(angle) * (0.75 - (k % 3) * 0.22));
+        stalk.rotation.set(Math.sin(angle) * 0.6, 0, -Math.cos(angle) * 0.6);
+        part(stalk, new THREE.CylinderGeometry(0.025, 0.045, 0.5, 6), pale, 0, 0.25, 0);
+        part(stalk, new THREE.SphereGeometry(0.1, 10, 7), pale, 0, 0.52, 0);
+        return stalk;
+    });
+    const face = joint(body, 0, 1.15, 0.72);
+    const mouth = part(face, new THREE.SphereGeometry(0.3, 14, 10), dark, 0, -0.12, 0.02);
+    mouth.scale.set(1.2, 0.6, 0.5);
+    [-1, 1].forEach((side) => part(face, new THREE.SphereGeometry(0.075, 10, 8), glow(0xff7a20), side * 0.24, 0.24, 0.08));
+    return {
+        height: 2.3,
+        weapon: face,
+        idle: (t) => {
+            lumps.forEach((lump, k) => lump.scale.set(1 + 0.05 * Math.sin(t * 1.5 + k), 0.8 + 0.06 * Math.sin(t * 1.5 + k + 1), 1 + 0.05 * Math.sin(t * 1.5 + k)));
+            stalks.forEach((stalk, k) => (stalk.rotation.y = 0.25 * Math.sin(t * 1.2 + k)));
+            mouth.scale.y = 0.45 + 0.2 * Math.sin(t * 1.1);
+        },
+    };
+};
+
+// One of the knots she feeds through: roots as thick as an arm around a glowing bulb, or a cut stump.
+BUILDERS.rootKnot = (body) => {
+    const bark = lambert(0x6a5228);
+    const roots = Array.from({ length: 7 }, (_, k) => {
+        const arm = joint(body, 0, 0.12, 0);
+        arm.rotation.y = k * 0.9;
+        const arch = part(arm, new THREE.TorusGeometry(0.34, 0.085, 7, 12, Math.PI), bark, 0.38, 0, 0);
+        arch.scale.y = 1 + (k % 3) * 0.35;
+        return arch;
+    });
+    const bulb = part(body, new THREE.SphereGeometry(0.34, 14, 10), new THREE.MeshLambertMaterial({ color: 0xe0c848, emissive: 0x806010 }), 0, 0.62, 0);
+    let cut = false;
+    return {
+        height: 1.2,
+        weapon: null,
+        setLid: (value) => (cut = value),
+        idle: (t) => {
+            bulb.scale.setScalar(cut ? 0.35 : 1 + 0.1 * Math.sin(t * 3));
+            bulb.position.y = cut ? 0.12 : 0.62;
+            bulb.material.emissive.setHex(cut ? 0x000000 : 0x806010);
+            bulb.material.color.setHex(cut ? 0x4a3a20 : 0xe0c848);
+            for (const arch of roots) arch.rotation.z = cut ? -0.9 : 0;
+        },
+    };
+};
+
 // The Foreman's hard hat, to sit on a head of about 0.3 m.
 function createHardHat() {
     const yellow = new THREE.MeshPhongMaterial({ color: 0xf0b818, shininess: 60 });
@@ -1516,8 +1601,8 @@ export const BAT = 'vampireBat'; // what the Vicar crosses his room as
 export function floorMonsterModelPaths(depth, available) {
     const have = new Set(available);
     // The floor's boss and everyone in its fight, whatever floor their models are from.
-    const { crowd, calls, coffins, partner, rounds, flit } = BOSSES[bossKeyFor(depth)];
-    const cast = new Set([bossKeyFor(depth), partner, crowd?.type, calls?.type, coffins?.type, ...(rounds ?? []).map((round) => round.guest), flit?.to === 'dark' && BAT].filter(Boolean)
+    const { crowd, calls, coffins, larder, partner, rounds, flit } = BOSSES[bossKeyFor(depth)];
+    const cast = new Set([bossKeyFor(depth), partner, crowd?.type, calls?.type, coffins?.type, larder?.type, ...(rounds ?? []).map((round) => round.guest), flit?.to === 'dark' && BAT].filter(Boolean)
         .flatMap((key) => [key, MONSTER_TYPES[key].look, MONSTER_TYPES[key].kin].filter(Boolean)));
     return Object.values(MONSTER_TYPES)
         .filter((type) => type.key === 'troll' || cast.has(type.key) || livesOn(type, depth))
@@ -1543,9 +1628,22 @@ export function createTypeModel(type, body = 'male') {
     const made = ownModelPaths(type, body).some(hasGeneratedModel);
     const model = createMonsterModel(made ? own : type.look ?? type.key, type.stepSeconds, body);
     if (type.hat && !made) wearHat(model.group);
+    const load = type.carries && createLoad();
     const size = made ? (type.kin ? type.size / MONSTER_TYPES[type.kin].size : 1) : type.size ?? 1;
     if (size !== 1) for (const part of model.group.children) part.scale.multiplyScalar(size), part.position.multiplyScalar(size);
+    if (load) {
+        model.group.add(load);
+        model.setLaden = (laden) => (load.visible = laden);
+    }
     return model;
+}
+
+// The crumb a worker ant carries home, held up over its head.
+function createLoad() {
+    const crumb = new THREE.Mesh(new THREE.DodecahedronGeometry(0.26, 0), crumbMaterials()[0]);
+    crumb.position.set(0, 0.95, 0.25);
+    crumb.visible = false;
+    return crumb;
 }
 
 /** The files a model made for `type` itself (or its `kin`) may be in, best first. */

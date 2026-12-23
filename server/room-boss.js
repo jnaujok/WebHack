@@ -1,7 +1,7 @@
 // The floor boss's side of a FloorRoom (floor-room.js adds these methods to it): its slam, its call
 // for help, more health for more heroes, the sealed stairs and the prizes. The rules it shares with
 // the browser are in src/bosses.js and src/monster-ai.js.
-import { BOSSES, ambush, booksLeft, bossHealth, drainSquares, healingRate, isBoss, isReady, landDrop, livingBoss, rankFor, runCharge, settleMarked, slamDamage, slamOf, turnBelts } from '../src/bosses.js';
+import { BOSSES, ambush, booksLeft, bossHealth, clearMold, cutRoot, drainSquares, healingRate, isBoss, isReady, landDrop, livingBoss, rankFor, runCharge, settleMarked, slamDamage, slamOf, turnBelts } from '../src/bosses.js';
 import { canReach, monsterType, scaleMonsterType } from '../src/combat.js';
 import { isParrying, parried } from '../src/combat-rules.js';
 import { paralyse } from '../src/hero-state.js';
@@ -130,6 +130,13 @@ export const roomBoss = {
             const boss = this.monsters.find((m) => !m.dead && BOSSES[m.type.key]?.belts);
             if (boss) turnBelts(boss, this.plan.belts, BOSSES[boss.type.key].belts.feeds, this.time);
         }
+        if (coffin.type.root) {
+            const boss = this.monsters.find((m) => !m.dead && BOSSES[m.type.key]?.roots);
+            if (boss) {
+                cutRoot(boss);
+                out.push(['all', { t: 'monster', ev: 'health', id: boss.id, hp: boss.hp, maxHp: boss.type.maxHp }]);
+            }
+        }
         if (!coffin.type.lever) return;
         const left = this.monsters.filter((m) => m.type.lever && !m.dead && !m.shut).length;
         this.surfaceChanged(this.waters.drain(drainSquares(this.waters, (i, j) => this.inArena(i, j), this.plan.bossPost, left), this.time), out);
@@ -198,23 +205,51 @@ export const roomBoss = {
 
     // Heat from a boss's room rather than a blow: there is nothing to parry.
     scald(boss, player, share, kind, out) {
-        if (player && !player.state.dead) this.hurt(player, slamDamage({ share }, player.hero), { monster: boss, kind }, out);
+        if (player && !player.state.dead) this.hurt(player, slamDamage({ share, least: 1 }, player.hero), { monster: boss, kind }, out);
     },
 
-    // Everyone sees the squares that molten metal, steam or a bursting shell will hit.
+    // Everyone sees the squares that molten metal, steam, spores or a bursting shell will hit.
     windUpMarked(boss, what, squares, out) {
         const attack = BOSSES[boss.type.key][what];
         out.push(['all', { t: 'monster', ev: 'marked', what, id: boss.id, squares: squares.map(({ i, j }) => [i, j]) }]);
         this.schedule(attack.windup, (later) => {
             if (boss.dead || !boss.awake) return;
             settleMarked(boss, what, squares, this.time);
+            if (what === 'spores') this.moldGrows(boss, squares, later);
             if (what === 'blast') later.push(['all', { t: 'monster', ev: 'health', id: boss.id, hp: boss.hp, maxHp: boss.type.maxHp }]);
             for (const player of this.players.values()) {
                 const { cell, dead } = player.state;
                 if (dead || !squares.some(({ i, j }) => i === cell.i && j === cell.j)) continue;
-                if (what === 'hurl') this.bigHit(boss, player, attack, what, later);
+                if (what === 'hurl' || what === 'spores') this.bigHit(boss, player, attack, what, later);
                 else this.scald(boss, player, attack.share, what, later);
             }
+        });
+    },
+
+    // ---- Queen Quota's meals, Mother Mildew's mold and Buttercup's horn ----
+
+    reportMeal(boss, { type, by }, out) {
+        out.push(['all', { t: 'monster', ev: type, id: boss.id, by: by?.id, bulk: boss.bulk, hp: boss.hp }]);
+    },
+
+    moldGrows(boss, squares, out) {
+        out.push(['all', { t: 'monster', ev: 'mold', id: boss.id, squares: squares.map(({ i, j }) => [i, j]) }]);
+    },
+
+    /** A blow or a fire on the bare square (i, j) takes what lies on it: a web, or mold. */
+    clearFloor(i, j, out) {
+        this.clearWeb(i, j, out);
+        const boss = this.monsters.find((m) => m.mold && !m.dead);
+        if (clearMold(boss, i, j)) out.push(['all', { t: 'monster', ev: 'scrubbed', id: boss.id, squares: [[i, j]] }]);
+    },
+
+    // Somebody moved while her horn was lit. She is on them a moment later, wherever they are by then.
+    windUpGallop(boss, { id }, out) {
+        const { glare } = BOSSES[boss.type.key];
+        out.push(['all', { t: 'monster', ev: 'gallop', id: boss.id, i: boss.i, j: boss.j, target: id }]);
+        this.schedule(glare.runs, (later) => {
+            const player = this.players.get(id);
+            if (!boss.dead && player && !player.state.dead) this.bigHit(boss, player, glare, 'gallop', later);
         });
     },
 

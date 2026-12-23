@@ -209,6 +209,34 @@ void body;
     check('a hand without a grip point holds at the fist', other.parent === held.bones.LeftHand);
 }
 
+// A four-legged model that stands back to front on its skeleton is noticed by which end has the head.
+{
+    const bones = ['Head', 'Tail'].map((name) => Object.assign(new THREE.Bone(), { name }));
+    const model = (heads, tails) => {
+        const geometry = new THREE.BufferGeometry();
+        const at = [...Array(heads).fill(0), ...Array(tails).fill(1)];
+        geometry.setAttribute('position', new THREE.Float32BufferAttribute(at.flatMap(() => [0, 0, 0]), 3));
+        geometry.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(at.flatMap((b) => [0, b, 0, 0]), 4));
+        geometry.setAttribute('skinWeight', new THREE.Float32BufferAttribute(at.flatMap(() => [0.2, 0.8, 0, 0]), 4));
+        const mesh = new THREE.SkinnedMesh(geometry);
+        mesh.bind(new THREE.Skeleton(bones));
+        return new THREE.Group().add(mesh);
+    };
+    check('a head on the head bones faces forward', !gen.isBackwards(model(9, 3)));
+    check('a head on the tail bones is back to front', gen.isBackwards(model(3, 9)));
+}
+{
+    // Turned round, a bite still swings the head forward and down (+x turn in the world).
+    const character = new THREE.Group();
+    const spine = new THREE.Bone();
+    const head = new THREE.Bone();
+    character.add(spine.add(head));
+    character.rotation.y = Math.PI;
+    gen.applyTurns({ character, backwards: true, bones: { Head: head } }, [['Head', gen.AXIS_X, 0.3]]);
+    const forward = new THREE.Vector3(0, 0, 1).applyQuaternion(head.getWorldQuaternion(new THREE.Quaternion()).multiply(character.quaternion.clone().invert()));
+    check('a turned model bites downward', forward.y < -0.25 && forward.z > 0.9);
+}
+
 // A type without a generated file still gets its built-in model.
 const kobold = createMonsterModel('kobold', 0.32);
 check('a missing or broken file falls back', !kobold.group.getObjectByName('Hips'));

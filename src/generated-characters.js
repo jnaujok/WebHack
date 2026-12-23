@@ -276,9 +276,35 @@ export function holdInHand(rig, side, object, rotation = new THREE.Euler(), { cl
     return object;
 }
 
+const TAIL_BONES = ['Tail', 'Tail1', 'Tail2'];
+const NECK_BONES = ['Neck', 'Head'];
+/**
+ * Whether a four-legged model stands back to front on its skeleton: some come out of the harness
+ * with the mesh facing -z, so its real head hangs on the tail bones. A head and neck always have more
+ * vertices than a tail, so the end with more of them is the front.
+ */
+export function isBackwards(character) {
+    let head = 0;
+    let tail = 0;
+    character.traverse((mesh) => {
+        if (!mesh.isSkinnedMesh) return;
+        const names = mesh.skeleton.bones.map((bone) => bone.name);
+        const { skinIndex, skinWeight } = mesh.geometry.attributes;
+        for (let i = 0; i < skinIndex.count; i++) {
+            let strongest = 0;
+            for (let k = 1; k < 4; k++) if (skinWeight.getComponent(i, k) > skinWeight.getComponent(i, strongest)) strongest = k;
+            const name = names[skinIndex.getComponent(i, strongest)];
+            if (NECK_BONES.includes(name)) head++;
+            else if (TAIL_BONES.includes(name)) tail++;
+        }
+    });
+    return tail > head;
+}
+const backwards = new Map(); // path -> isBackwards, worked out once for each file
+
 /**
  * Sets up a copy of a generated model: { character, mixer, idle, walk, run, bones, height, hipHeight,
- * creature, winged, insect, worm, tentacled, walkSpeed?, runSpeed?, resetPose() }. walk and run are the same action when the file has no Run clip. The loops all play;
+ * creature, winged, backwards, insect, worm, tentacled, walkSpeed?, runSpeed?, resetPose() }. walk and run are the same action when the file has no Run clip. The loops all play;
  * the caller sets their weights. resetPose() puts the procedurally turned bones back to rest, for
  * bones that no clip drives (call it before mixer.update).
  */
@@ -301,6 +327,17 @@ export function createGeneratedRig(path) {
     // flapping in place (Idle) when still and flying (Fly) when it moves. Its clips keep the feet
     // on the floor, so the caller lifts it into the air.
     const winged = !humanoid && plan === 'skeleton' && !!clip('Fly');
+    // One that is back to front on its skeleton is turned round, its clips' steps run in reverse
+    // (monsters.js) and it bites and flinches with the tail bones, where its head and neck are.
+    const isQuadruped = creature && !winged;
+    if (isQuadruped && !backwards.has(path)) backwards.set(path, isBackwards(character));
+    const turned = isQuadruped && backwards.get(path);
+    if (turned) {
+        const [neck, head] = TAIL_BONES.map((name) => character.getObjectByName(name));
+        for (const bone of [neck, head]) if (bone) rest.push([bone, bone.quaternion.clone()]);
+        Object.assign(bones, { Neck: neck, Head: head, Spine: undefined, Spine1: undefined, Spine2: undefined }); // the spine leads to its hind legs
+        character.rotation.y = Math.PI;
+    }
     // Insects carry their clips' exact ground speeds (m/s at timeScale 1, guide 5.2).
     const { walkSpeed, runSpeed } = character.getObjectByName('rig')?.userData ?? {};
 
@@ -343,6 +380,7 @@ export function createGeneratedRig(path) {
         hipHeight,
         creature,
         winged,
+        backwards: turned,
         insect,
         worm,
         tentacled,
@@ -548,5 +586,5 @@ export const FALLEN_TURNS = [['RightHand', AXIS_X, 2.0]];
 
 /** Applies turns from swingPose/flinchPose (or any [[boneName, axis, angle]] list) to a rig, `weight` 0..1. */
 export function applyTurns(rig, turns, weight = 1) {
-    for (const [name, axis, angle] of turns) turnBone(rig.character, rig.bones[name], axis, angle * weight);
+    for (const [name, axis, angle] of turns) turnBone(rig.character, rig.bones[name], axis, angle * weight * (rig.backwards ? -1 : 1)); // a turned character's own x axis points the other way
 }

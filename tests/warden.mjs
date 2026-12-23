@@ -83,7 +83,7 @@ for (let s = 0; s < 40; s++) {
     const rest = restingPlace(dungeon, plan.stairs, plan.stairs);
     check(rest.i !== plan.stairs.i || rest.j !== plan.stairs.j, `${s}: the switch never lies on the stairs`);
     const hunt = {};
-    const none = () => false;
+    const none = (i, j) => merchants.has(`${i},${j}`); // the game keeps them off a merchant's square too
     check(!nextHunters({ dungeon, monsters: [] }, depth, plan.stairs, hunt, 0, none), `${s}: a moment's peace`);
     const wave = nextHunters({ dungeon, monsters: [] }, depth, plan.stairs, hunt, HUNT.first, none);
     check(wave && MONSTER_TYPES[wave.type] && wave.squares.every((q) => seen.has(`${q.i},${q.j}`)), `${s}: then they come`);

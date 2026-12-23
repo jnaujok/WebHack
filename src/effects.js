@@ -562,7 +562,6 @@ export function createShroud() {
     return group;
 }
 
-/** Darkness lying on squares (their centres in the world). */
 /** Molten metal lying on `spots` for `seconds`, cooling as it goes. */
 export function createEmbers(spots, size, seconds) {
     const material = new THREE.MeshBasicMaterial({ color: 0xff6a18, transparent: true, opacity: 0.8, depthWrite: false });
@@ -582,9 +581,9 @@ export function createEmbers(spots, size, seconds) {
     };
 }
 
-/** Steam bursting up from `spots`. */
-export function createSteamBlast(spots, seconds = 0.9) {
-    const material = new THREE.MeshBasicMaterial({ color: 0xe8f0f4, transparent: true, opacity: 0.6, depthWrite: false });
+/** Steam (or, in another `color`, spores) bursting up from `spots`. */
+export function createSteamBlast(spots, seconds = 0.9, color = 0xe8f0f4) {
+    const material = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.6, depthWrite: false });
     const group = new THREE.Group();
     const puffs = spots.flatMap((at) => [0, 1, 2].map((k) => {
         const puff = new THREE.Mesh(new THREE.SphereGeometry(0.42, 8, 6), material);
@@ -608,10 +607,37 @@ export function createSteamBlast(spots, seconds = 0.9) {
     };
 }
 
+/** Darkness lying on squares (their centres in the world). */
 export function createGloom(spots, size) {
     const material = new THREE.MeshBasicMaterial({ color: 0x080314, transparent: true, opacity: 0.62, depthWrite: false });
     const gloom = new THREE.InstancedMesh(new THREE.PlaneGeometry(size, size).rotateX(-Math.PI / 2), material, spots.length);
     spots.forEach((at, n) => gloom.setMatrixAt(n, new THREE.Matrix4().makeTranslation(at.x, at.y + 0.04, at.z)));
     gloom.frustumCulled = false; // its bounds are those of a single square
     return gloom;
+}
+
+/** A unicorn's horn (over `target`, its group) lighting up: growing for `warn` seconds, then blazing until `seconds`, or until isOver(). */
+export function createHornGlow(target, warn, seconds, isOver) {
+    const group = new THREE.Group();
+    const soft = (color, opacity) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, side: THREE.DoubleSide });
+    const star = new THREE.Mesh(new THREE.SphereGeometry(0.22, 14, 10), soft(0xffe0ff, 0.95));
+    const halo = new THREE.Mesh(new THREE.SphereGeometry(0.5, 16, 12), soft(0xe060ff, 0.35));
+    star.position.y = halo.position.y = 2.6;
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.9, 1, 48).rotateX(-Math.PI / 2), soft(0xe060ff, 0.7));
+    ring.position.y = 0.08;
+    group.add(star, halo, ring);
+    let age = 0;
+    return {
+        group,
+        update(dt) {
+            age += dt;
+            group.position.copy(target.position);
+            const lit = Math.min(1, age / warn);
+            star.scale.setScalar(0.2 + lit * (0.9 + 0.15 * Math.sin(age * 20)));
+            halo.scale.setScalar(0.3 + lit * (1.2 + 0.2 * Math.sin(age * 13)));
+            ring.scale.setScalar(1 + lit * 9); // it reaches as far as she can see
+            ring.material.opacity = lit < 1 ? 0.7 : 0.35 + 0.25 * Math.sin(age * 10);
+            return age < seconds && !isOver();
+        },
+    };
 }

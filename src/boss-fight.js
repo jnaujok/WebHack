@@ -4,13 +4,13 @@
 // These are FloorMap methods (app.js adds them to the class), so `this` is the game.
 import * as THREE from 'three';
 import {
-    ALOFT, BOSSES, RANKS, rankFor, isBoss, livingBoss, bossName, isOpen, slamDamage, slamOf, runCharge, landDrop, partnerOf, ambush, drainSquares, inTheDark, inCandlelight, booksLeft, floodSquares, movesOf, isReady, isHard, turnBelts, settleMarked,
+    ALOFT, BOSSES, RANKS, rankFor, isBoss, livingBoss, bossName, isOpen, slamDamage, slamOf, runCharge, landDrop, partnerOf, ambush, drainSquares, inTheDark, inCandlelight, booksLeft, floodSquares, movesOf, isReady, isHard, turnBelts, settleMarked, bulkOf, clearMold, cutRoot,
 } from './bosses.js';
 import { snag, cutFree } from './hero-state.js';
-import { createWeb } from './props.js';
+import { createMoldPatches, createWeb } from './props.js';
 import { isParrying, parried } from './combat-rules.js';
 import { canReach, monsterType, scaleMonsterType } from './combat.js';
-import { createDangerSquares, createSparks, createFlood, createFlameJet, createFlight, createShroud, createGloom, createEmbers, createSteamBlast } from './effects.js';
+import { createDangerSquares, createSparks, createFlood, createFlameJet, createFlight, createShroud, createGloom, createEmbers, createSteamBlast, createHornGlow } from './effects.js';
 import { BAT, createMonsterModel } from './monsters.js';
 import { FROZEN_FEET_SECONDS } from './water.js';
 import { boxName } from './loot.js';
@@ -54,8 +54,9 @@ export const bossMethods = {
 
     // Every hero left it alone: it is back at its post, healed and asleep.
     bossCalmed(m) {
-        Object.assign(m, { awake: false, entered: false, hp: m.type.maxHp, aloft: false, down: false, furious: false, round: 0, burst: false, bursting: false, embers: undefined, feedUntil: undefined, angered: false });
+        Object.assign(m, { awake: false, entered: false, hp: m.type.maxHp, aloft: false, down: false, furious: false, round: 0, burst: false, bursting: false, embers: undefined, bulk: undefined, mold: undefined, intent: null, feedUntil: undefined, angered: false });
         m.model.setBare?.(false);
+        this.showMold(m);
         m.model.hurt(1);
         if (!m.move) m.model.group.position.copy(this.cellToWorld(m.i, m.j)); // it may have been up on the ceiling
         for (const o of this.monsters) if (o.type.lid && !o.dead) this.setLid(o, !!o.type.lit);
@@ -196,6 +197,8 @@ export const bossMethods = {
         if (coffin.type.turnsBelts) return this.beltsTurned(coffin);
         if (coffin.type.forge) return this.forgeLit(coffin);
         if (coffin.type.vent) return this.ventPlugged(coffin);
+        if (coffin.type.food) return this.crumbsTaken(coffin);
+        if (coffin.type.root) return this.rootCut(coffin);
         if (coffin.model.group.visible) this.audio.play('door');
         const open = this.monsters.filter((o) => o.type.lid && !o.dead && !o.shut).length;
         this.log(open ? `The lid slams shut. ${open} coffin${open > 1 ? 's' : ''} still open.` : 'The last lid slams shut. Now there is only the Sexton.', 'good');
@@ -267,7 +270,7 @@ export const bossMethods = {
 
     // Heat from a boss's room rather than a blow: there is nothing to parry.
     scald(m, share, what) {
-        this.damagePlayer(slamDamage({ share }, this.hero), { name: `${m.type.name}'s ${what}` }, null);
+        this.damagePlayer(slamDamage({ share, least: 1 }, this.hero), { name: `${m.type.name}'s ${what}` }, null);
     },
 
     // ---- The Unfinished's forges and Bertha's vents ----
@@ -300,7 +303,7 @@ export const bossMethods = {
             if (!this.net) settleMarked(m, what, squares, this.time);
             this.showMarked(m, what, spots);
             if (this.net || this.dead || !squares.some(({ i, j }) => i === this.cell.i && j === this.cell.j)) return;
-            if (what === 'hurl') this.bigHit(m, attack, 'molten metal');
+            if (what === 'hurl' || what === 'spores') this.bigHit(m, attack, what === 'hurl' ? 'molten metal' : 'spores');
             else this.scald(m, attack.share, what);
         });
     },
@@ -310,6 +313,10 @@ export const bossMethods = {
         const seen = m.model.group.visible;
         if (what === 'steam') return this.addEffect(createSteamBlast(spots));
         if (seen) this.audio.play('explosion');
+        if (what === 'spores') {
+            if (!this.net) this.showMold(m); // online the server says where it took ('mold')
+            return this.addEffect(createSteamBlast(spots, 1.4, 0xd8c040));
+        }
         if (what === 'hurl') return this.addEffect(createEmbers(spots, SQUARE_SIZE, attack.burns));
         this.addEffect(createSteamBlast(spots));
         this.showBurst(m);
@@ -322,6 +329,99 @@ export const bossMethods = {
     showBurst(m) {
         Object.assign(m, { burst: true, bursting: false });
         m.model.setBare?.(true);
+    },
+
+    // ---- Queen Quota's crumbs ----
+
+    crumbsTaken(pile) {
+        if (pile.model.group.visible) this.audio.play('pickup');
+        const left = this.monsters.filter((o) => o.type.food && !o.dead && !o.shut).length;
+        this.log(left ? `You sweep up the crumbs before the workers can. ${left} pile${left > 1 ? 's' : ''} to go.` : 'That was the last of the crumbs. The workers put down their quotas and look at you.', 'good');
+    },
+
+    setLaden(m, laden) {
+        m.laden = laden;
+        m.model.setLaden?.(laden);
+    },
+
+    // She had a meal: a crumb from a worker, or a whole pile.
+    bossFed(m, by) {
+        if (by?.type.food) {
+            this.setLid(by, true);
+            this.log('Queen Quota eats a whole pile of crumbs in one bite, and swells up!', 'bad');
+        } else if (by) {
+            this.setLaden(by, false);
+            this.log('A worker feeds the queen. She grows. Take the crumbs away from them!', 'bad');
+        }
+        m.model.hurt(m.hp / m.type.maxHp);
+        if (m.model.group.visible) this.audio.play('hitSlime');
+    },
+
+    bossThinner(m) {
+        this.log(bulkOf(m) ? 'Nobody has fed the queen for a while. She shrinks!' : 'Queen Quota is starving. Every blow tells now!', 'good');
+    },
+
+    // ---- Mother Mildew's roots and mold ----
+
+    rootCut(root) {
+        const boss = this.monsters.find((m) => BOSSES[m.type.key]?.roots && !m.dead);
+        if (root.model.group.visible) this.audio.play('hitSlime');
+        if (boss && !this.net) { // online the server says what it cost her ('health')
+            cutRoot(boss);
+            boss.model.hurt(boss.hp / boss.type.maxHp);
+        }
+        const left = this.monsters.filter((o) => o.type.root && !o.dead && !o.shut).length;
+        this.log(left ? `The root comes apart, and the whole room flinches. ${left} to go.` : 'The last root is cut. She has nothing to close her wounds with now. Hit her!', 'good');
+    },
+
+    // Draws the mold as it is now.
+    showMold(m) {
+        const squares = m.mold ?? [];
+        if (!squares.length && !m.moldModel) return;
+        if (!m.moldModel || m.moldModel.parent !== this.levelGroup) this.levelGroup.add((m.moldModel = createMoldPatches(SQUARE_SIZE)));
+        m.moldModel.show(squares.map((square) => this.cellToWorld(...square.split(',').map(Number))));
+    },
+
+    scrubMold(m, i, j) {
+        if (!clearMold(m, i, j)) return false;
+        this.showMold(m);
+        if (this.isVisible(i, j)) this.audio.play('hitSlime');
+        return true;
+    },
+
+    // ---- Buttercup's horn ----
+
+    bossGlares(m, warn, holds) {
+        m.intent = { what: 'glare', until: this.time + warn + holds };
+        this.focusOn(m);
+        this.audio.play('windup');
+        this.addEffect(createHornGlow(m.model.group, warn, warn + holds, () => m.dead || m.intent?.what !== 'glare'));
+        this.log('Her horn lights up. STAND STILL! (You can still swing.)', 'bad');
+    },
+
+    // She runs straight to where she is now: at someone who moved, or up to someone who didn't.
+    bossRuns(m) {
+        const to = this.cellToWorld(m.i, m.j);
+        m.intent = null;
+        m.move = { from: m.model.group.position.clone(), to, t: 0, seconds: BOSSES[m.type.key].glare.runs };
+        const at = this.cell;
+        if (Math.abs(at.i - m.i) + Math.abs(at.j - m.j) === 1) m.facing = Math.atan2(at.i - m.i, at.j - m.j);
+    },
+
+    bossGallops(m, atMe) {
+        const { glare } = BOSSES[m.type.key];
+        this.bossRuns(m);
+        m.model.attack(glare.runs);
+        this.audio.play('trollRoar');
+        this.log(atMe ? 'You moved. She saw.' : 'Somebody moved. She saw.', 'bad');
+        if (!this.net) this.schedule(glare.runs, () => !m.dead && !this.dead && this.bigHit(m, glare, 'horn'));
+    },
+
+    bossNuzzles(m) {
+        const { glare } = BOSSES[m.type.key];
+        this.bossRuns(m);
+        m.openUntil = this.time + glare.runs + glare.calm;
+        this.log('The light goes out. She trots up and puts her head down, as if she remembered something. Strike now!', 'good');
     },
 
     leverPulled(lever) {
@@ -436,8 +536,10 @@ export const bossMethods = {
         if (cutFree(this.me, this.time)) this.log('You cut yourself free of the web.', 'good');
     },
 
-    // A blow or a flame on an empty square takes the web there with it.
+    // A blow or a flame on an empty square takes the web, or the mold, there with it.
     destroyWeb(i, j) {
+        const moldy = !this.net && this.monsters.find((m) => m.mold && !m.dead);
+        if (moldy && this.scrubMold(moldy, i, j)) return;
         if (this.net || !this.clearWebs([cellKey(i, j)])) return; // online the server says so ('webs')
         this.audio.play('swing');
         this.log('The web comes apart.');
@@ -693,6 +795,7 @@ export const bossMethods = {
     animateBossRoom(m) {
         if (m.aloft) m.model.group.visible = m.move !== null; // seen only on its way up
         if (this.time < (m.batUntil ?? 0)) m.model.group.visible = false;
+        if (m.intent?.what === 'glare' && this.inArena(this.cell.i, this.cell.j)) m.model.group.visible = true; // by the light of her own horn
         if (BOSSES[m.type.key]?.dark) this.shroud(m);
         if (BOSSES[m.type.key]?.hard) {
             if (this.net) m.hard = isHard(m, this.monsters, this.time); // the server doesn't say, but anyone can see it
@@ -709,6 +812,11 @@ export const bossMethods = {
             const { scale } = m.model.group;
             scale.setScalar(scale.x + ((m.called ? shrinks : 1) - scale.x) * 0.1);
         }
+        if (BOSSES[m.type.key]?.larder) {
+            const { scale } = m.model.group; // as big as her last meals
+            scale.setScalar(scale.x + (0.7 + 0.11 * bulkOf(m) - scale.x) * 0.1);
+        }
+        if (m.mold?.length && !m.moldModel) this.showMold(m); // from a save, or already there when we came
         if (m.hidden) m.model.group.scale.y = 1 + 0.07 * Math.sin(this.time * 3);
         else if (m.watching && !m.awake) m.model.group.position.y = this.monsters.some((o) => o.entered && !o.dead) ? Math.abs(Math.sin(this.time * 6 + m.id)) * 0.3 : 0;
         else if (m.watching && !m.move) m.model.group.position.y = 0;
@@ -753,6 +861,8 @@ export const bossMethods = {
         if (m.shroud) m.shroud.visible = false;
         for (const belt of this.beltModels) belt.run(0);
         this.drawGloom(null);
+        m.mold = undefined;
+        this.showMold(m);
         this.clearProps();
         this.clearWebs();
         this.crumble();

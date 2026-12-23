@@ -13,6 +13,7 @@ const INTENTS = {
     attack: 'Winding up a blow',
     swell: 'Swelling',
     slam: 'Raising a slam! Get off the red squares',
+    charge: 'About to charge! Get out of its line',
 };
 const URGENT = new Set([...Object.values(INTENTS), ...Object.values(BREATHS).map((b) => b.doing)]); // about to hit you: get out of the way
 
@@ -26,6 +27,7 @@ export function monsterStatus(m, now) {
     else if (now < (m.stunnedUntil ?? 0)) doing = 'Stunned';
     else if (now < (m.staggeredUntil ?? 0)) doing = 'Staggered';
     else if (isOpen(m, now)) doing = 'Off balance: strike now';
+    else if (m.hidden) doing = 'Hiding: which chest is breathing?';
     else if (m.returning) doing = 'Giving up';
     else if (now < (m.heldUntil ?? 0)) doing = m.heldBy === 'ice' ? 'Frozen in the ice' : 'Held fast';
     else if (now < (m.fleeUntil ?? 0)) doing = 'Fleeing';

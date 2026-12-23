@@ -61,7 +61,9 @@ A boss guards the stairs down on every floor, and the stairs stay sealed until i
 squares light up red it is about to slam them: that blow goes straight through armor, so step off (or
 parry it), then hit the boss while it is off balance. If everyone leaves its room, it walks home,
 heals and goes back to sleep. Beating it opens the stairs, maps the floor, and earns a Boss Box and a
-star. Floor 1 belongs to Grubb, the shop steward. Until the deeper floors get bosses of their own, the
+star. Floor 1 belongs to Grubb, the shop steward. On floor 2 Nibbles, a gerbil the size of a dog, charges in
+straight lines and stuns itself on whatever it hits when you step aside. On floor 3 Mother Clutter hides
+among five chests, and only one of them is breathing. Until the deeper floors get bosses of their own, the
 Stairwell Troll fills in.
 
 ## The shared dungeon (early test)

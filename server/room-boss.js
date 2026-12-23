@@ -1,7 +1,7 @@
 // The floor boss's side of a FloorRoom (floor-room.js adds these methods to it): its slam, its call
 // for help, more health for more heroes, the sealed stairs and the prizes. The rules it shares with
 // the browser are in src/bosses.js and src/monster-ai.js.
-import { BOSSES, bossHealth, isBoss, livingBoss, rankFor, slamDamage } from '../src/bosses.js';
+import { BOSSES, ambush, bossHealth, isBoss, livingBoss, rankFor, runCharge, slamDamage } from '../src/bosses.js';
 import { monsterType, scaleMonsterType } from '../src/combat.js';
 import { isParrying, parried } from '../src/combat-rules.js';
 
@@ -64,13 +64,40 @@ export const roomBoss = {
         });
     },
 
-    callHelp(boss, squares, out) {
+    // Everyone sees the line it will run down. The server runs it and tells them how it ended.
+    windUpCharge(boss, { dir, squares, bounced }, out) {
+        const { charge } = BOSSES[boss.type.key];
+        out.push(['all', { t: 'monster', ev: 'charge', id: boss.id, squares: squares.map(({ i, j }) => [i, j]), facing: boss.facing, bounced: bounced || undefined }]);
+        this.schedule(bounced ? charge.bounceWindup : charge.windup, (later) => {
+            if (boss.dead) return;
+            const heroes = [...this.players.values()].filter((p) => !p.state.dead).map((player) => ({ ...player.state.cell, player }));
+            const solid = (i, j) => this.isMerchant(i, j) || this.isSafe(i, j) || this.monsters.some((m) => !m.dead && m !== boss && m.i === i && m.j === j);
+            const { hit, crash, steps, bounces } = runCharge(boss, { dir, bounced }, heroes, this.dungeon, solid, this.time);
+            later.push(['all', { t: 'monster', ev: 'charged', id: boss.id, i: boss.i, j: boss.j, hp: boss.hp, charge: { crash, steps, bounces } }]);
+            if (!hit) return;
+            const { player } = hit;
+            if (isParrying(player.state, this.time)) {
+                parried(player.state, boss, this.time);
+                later.push([player.id, { t: 'missed', id: boss.id, why: 'parried' }], ['all', { t: 'monster', ev: 'staggered', id: boss.id }]);
+            } else {
+                this.hurt(player, slamDamage(charge, player.hero), { monster: boss, kind: 'charge' }, later);
+            }
+        });
+    },
+
+    // A blow found the boss in hiding. Returns the extra damage it does.
+    findBoss(boss, out) {
+        out.push(['all', { t: 'monster', ev: 'found', id: boss.id }]);
+        return ambush(boss, this.time);
+    },
+
+    callHelp(boss, squares, gone, out) {
         const type = scaleMonsterType(monsterType(BOSSES[boss.type.key].calls.type), this.depth);
         const first = Math.max(...this.monsters.map((m) => m.id)) + 1;
         const arrived = squares.map(({ i, j }, n) => ({ id: first + n, type, hp: type.maxHp, i, j, awake: true, busyUntil: this.time + 0.5, attackReadyAt: 0, facing: 0, dead: false }));
         this.monsters.push(...arrived);
         out.push(
-            ['all', { t: 'monster', ev: 'call', id: boss.id }],
+            ['all', { t: 'monster', ev: 'call', id: boss.id, gone: gone.length ? gone : undefined }],
             ['all', { t: 'spawned', monsters: arrived.map((m) => ({ id: m.id, type: m.type.key, i: m.i, j: m.j, hp: m.hp, awake: true })) }]
         );
     },

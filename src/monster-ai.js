@@ -16,11 +16,16 @@
 //   { type: 'entrance', monster }                 the fight begins
 //   { type: 'slam', monster, hero, squares }      began a slam that will hit these squares
 //   { type: 'call', monster, squares }            called for help, which arrives on these squares
+//     (`gone`: ids of the chests that turned out to be that help)
+//   { type: 'charge', monster, dir, squares, bounced }  began a charge over these squares: the caller
+//     settles it after its wind-up with runCharge (bosses.js)
+//   { type: 'emerge', monster }                   came out of hiding by itself
+//   { type: 'hide', monster, moves }              hid, and the chests shuffled: [[id, i, j], ...]
 //   { type: 'calmed', monster }                   every hero left: it is home, healed and asleep
 // Several heroes can share a floor: each monster goes after the nearest one it may reach.
 import { canMove } from './dungeon.js';
 import { canSee, canReach, stepTowards, monsterDecision } from './combat.js';
-import { BOSSES, CALM_SECONDS, slamSquares, helpSquares } from './bosses.js';
+import { BOSSES, CALM_SECONDS, slamSquares, helpSquares, chargePath, shuffleSquares } from './bosses.js';
 
 const NEIGHBOURS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 const manhattan = (a, b) => Math.abs(a.i - b.i) + Math.abs(a.j - b.j);
@@ -101,31 +106,107 @@ function watchArena(floor, m, living, now, act) {
     }
 }
 
+// A boss lying among the chests: it wakes when a hero comes into its room, and stays where it is
+// until it is found (ambush in bosses.js), someone lingers beside it, or it loses patience.
+function lieInWait(floor, m, hide, exposed, now, act) {
+    const near = exposed.some((h) => canReach(floor.dungeon, m, h));
+    if (!m.awake) {
+        m.awake = exposed.some((h) => floor.inArena(h.i, h.j));
+        m.springAt = now + hide.patience;
+    }
+    m.nearSince = near ? m.nearSince ?? now : null;
+    if (m.awake && (now >= (m.springAt ??= now + hide.patience) || (near && now - m.nearSince >= hide.spring))) {
+        Object.assign(m, { hidden: false, nearSince: null, slamReadyAt: 0, fightUntil: undefined });
+        m.busyUntil = now + 0.4;
+        act({ type: 'emerge', monster: m });
+    }
+    return true;
+}
+
+function goIntoHiding(floor, m, hide, exposed, now, isBlocked, act) {
+    const chests = floor.monsters.filter((o) => o.type.prop && !o.dead);
+    const crowded = (i, j) => exposed.some((h) => manhattan(h, { i, j }) <= 1) || (isBlocked(i, j) && ![m, ...chests].some((o) => o.i === i && o.j === j))
+        || (floor.stairs?.i === i && floor.stairs?.j === j);
+    const lying = [m, ...chests];
+    const squares = shuffleSquares(floor.dungeon, floor.bossPost ?? m, floor.inArena, crowded, lying.length);
+    if (squares.length < lying.length) { // no room to hide in: fight on
+        m.fightUntil = now + hide.fight;
+        return false;
+    }
+    lying.forEach((o, n) => Object.assign(o, squares[n]));
+    Object.assign(m, { hidden: true, springAt: now + hide.patience, nearSince: null });
+    m.busyUntil = now + 0.6;
+    act({ type: 'hide', monster: m, moves: lying.map((o) => [o.id, o.i, o.j]) });
+    return true;
+}
+
+// Charges the nearest hero in its row or column, or (bouncing off a wall) roughly at the nearest one.
+function startCharge(floor, m, charge, angry, exposed, now, act) {
+    const solid = (i, j) => floor.isMerchant(i, j) || floor.isSafe(i, j) || floor.monsters.some((o) => !o.dead && o !== m && o.i === i && o.j === j);
+    const path = (dir) => chargePath(floor.dungeon, m, dir, charge.range, solid).squares;
+    const byDistance = [...exposed].sort((a, b) => manhattan(m, a) - manhattan(m, b));
+    const bouncing = !!m.bouncing;
+    m.bouncing = false;
+    let dir = null;
+    if (bouncing && byDistance.length) {
+        const di = byDistance[0].i - m.i;
+        const dj = byDistance[0].j - m.j;
+        const ways = [[Math.sign(di), 0, Math.abs(di)], [0, Math.sign(dj), Math.abs(dj)]].filter(([, , far]) => far).sort((a, b) => b[2] - a[2]);
+        dir = ways.map(([x, y]) => [x, y]).find((way) => path(way).length) ?? null;
+    } else if (now >= (m.chargeReadyAt ?? 0)) {
+        for (const h of byDistance) {
+            if ((h.i === m.i) === (h.j === m.j)) continue;
+            const way = [Math.sign(h.i - m.i), Math.sign(h.j - m.j)];
+            if (path(way).some((q) => q.i === h.i && q.j === h.j)) {
+                dir = way;
+                break;
+            }
+        }
+    }
+    if (!dir) return false;
+    const windup = bouncing ? charge.bounceWindup : charge.windup;
+    m.facing = Math.atan2(...dir);
+    m.busyUntil = now + windup + 1; // runCharge sets it again when the charge lets go
+    m.chargeReadyAt = now + windup + (angry ? charge.angryCooldown : charge.cooldown);
+    act({ type: 'charge', monster: m, dir, squares: path(dir), bounced: bouncing });
+    return true;
+}
+
 // The boss's own moves. Returns true when it has taken its turn.
 function bossTurn(floor, m, exposed, now, isBlocked, act) {
-    if (!m.awake) return false;
+    if (!m.awake && !m.hidden) return false;
     const { dungeon } = floor;
-    const { slam, calls } = BOSSES[m.type.key];
+    const { slam, calls, charge, hide } = BOSSES[m.type.key];
     if (m.returning) {
-        const home = floor.bossPost ?? m;
+        const home = (!hide && floor.bossPost) || m; // one that hides lies down wherever it is
         const atHome = m.i === home.i && m.j === home.j;
         const way = atHome || isBlocked(home.i, home.j) ? null : stepTowards(dungeon, m, home, isBlocked);
         if (way) {
             step(m, way[0], way[1], now, act);
         } else { // home, or as near as it can get
-            Object.assign(m, { awake: false, returning: false, entered: false, leftAt: null, hp: m.type.maxHp, lastHp: m.type.maxHp });
+            Object.assign(m, { awake: false, returning: false, entered: false, leftAt: null, hp: m.type.maxHp, lastHp: m.type.maxHp, bouncing: false, fightUntil: undefined });
+            if (hide) m.hidden = true;
             m.busyUntil = now + 1;
             act({ type: 'calmed', monster: m });
         }
         return true;
     }
+    if (m.hidden) return lieInWait(floor, m, hide, exposed, now, act);
     const angry = m.hp <= m.type.maxHp / 2;
     if (calls && angry && !m.called) {
         m.called = true; // once per floor, even if it calms down and heals
         m.busyUntil = now + 1.2;
-        act({ type: 'call', monster: m, squares: helpSquares(dungeon, m, calls.count, isBlocked) });
+        const hatching = floor.monsters.filter((o) => o.type.prop && !o.dead).slice(0, calls.count);
+        for (const chest of hatching) chest.dead = true;
+        const squares = [...hatching.map(({ i, j }) => ({ i, j })), ...helpSquares(dungeon, m, calls.count - hatching.length, isBlocked)];
+        act({ type: 'call', monster: m, squares, gone: hatching.map((o) => o.id) });
         return true;
     }
+    if (hide) {
+        m.fightUntil ??= now + hide.fight;
+        if (now >= m.fightUntil) return goIntoHiding(floor, m, hide, exposed, now, isBlocked, act);
+    }
+    if (charge && startCharge(floor, m, charge, angry, exposed, now, act)) return true;
     const target = slam && now >= (m.slamReadyAt ?? 0) && exposed.find((h) => canReach(dungeon, m, h));
     if (!target) return false;
     const dir = [target.i - m.i, target.j - m.j];
@@ -138,8 +219,8 @@ function bossTurn(floor, m, exposed, now, isBlocked, act) {
 
 /**
  * Runs every monster on a floor for one frame.
- * - floor: { dungeon, monsters, isSafe(i, j), isMerchant(i, j), inArena(i, j), bossPost } (the last two for
- *   the floor's boss: whether a square is in its room, and where it stands guard)
+ * - floor: { dungeon, monsters, isSafe(i, j), isMerchant(i, j), inArena(i, j), bossPost, stairs } (the last three
+ *   for the floor's boss: whether a square is in its room, where it stands guard, and where it may not hide)
  * - heroes: [{ i, j, dead, sight }] where sight is how far monsters notice that hero (stealth
  *   shortens it). Any extra fields are passed back unchanged in events.
  * - now: the floor's clock in seconds; dt: seconds since the last frame.
@@ -170,6 +251,10 @@ export function runMonsters(floor, heroes, now, dt, act) {
             } else {
                 m.busyUntil = now + 0.3;
             }
+            continue;
+        }
+        if (m.watching && !m.awake) {
+            m.busyUntil = now + 0.3; // a spectator, until someone hurts it
             continue;
         }
         if (m.type.inert) {

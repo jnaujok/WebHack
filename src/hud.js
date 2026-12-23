@@ -57,7 +57,7 @@ export const hudMethods = {
         const stars = (hero.bossStars ?? []).reduce((sum, n) => sum + n, 0);
         this.dom.hpText.textContent = `${hero.name}${stars ? ` ★${stars}` : ''} · Health ${hero.health} / ${hero.maxHealth}`;
         const timer = this.net ? this.collapseText() : '';
-        this.dom.stats.textContent = `Depth ${this.depth} · Rooms ${explored}/${total} · Kills ${this.levelKills}/${this.monsters.length} · ${formatMoney(hero.money)}${timer}`;
+        this.dom.stats.textContent = `Depth ${this.depth} · Rooms ${explored}/${total} · Kills ${this.levelKills}/${this.monsters.filter((m) => !m.type.prop).length} · ${formatMoney(hero.money)}${timer}`;
         const ready = Object.values(hero.skills).some((s) => s.ready) ? ' · Ready to train!' : '';
         const weapon = weaponOf(hero);
         const trained = Object.entries(hero.skills)

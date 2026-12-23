@@ -2,7 +2,7 @@
 // (Attack and damage rolls follow the DragonSpawn rules in character.js.)
 // No three.js / DOM dependencies, so it can be tested in Node.
 import { canMove } from './dungeon.js';
-import { ARENA_SIZE, bossKeyFor } from './bosses.js';
+import { ARENA_SIZE, BOSSES, bossKeyFor, shuffleSquares } from './bosses.js';
 
 // Monsters as DragonSpawn-style stat blocks: health, dodge, attack bonus (added to the d20),
 // damage dice (+ bonus), and armor rank. `acid` attacks only count half of the target's armor;
@@ -312,6 +312,22 @@ export const MONSTER_TYPES = {
         name: 'shop steward', maxHp: 50, dodge: 2, attack: 2, damage: { sides: 4, bonus: 0 }, armor: 3,
         money: [300, 900], potionChance: 1, stepSeconds: 0.5, windup: 0.7, attackCooldown: 2.4, weight: 0, look: 'troll',
     },
+    nibbles: { // the boss of floor 2: a frenzied gerbil the size of a dog
+        name: 'champion gerbil', maxHp: 100, dodge: 3, attack: 3, damage: { sides: 4, bonus: 0 }, armor: 2,
+        money: [300, 900], potionChance: 1, stepSeconds: 0.3, windup: 0.4, attackCooldown: 1.6, weight: 0, look: 'frenziedGerbil', size: 3,
+    },
+    motherClutter: { // the boss of floor 3: the mother of all mimics
+        name: 'mother mimic', maxHp: 100, dodge: 1, attack: 3, damage: { sides: 6, bonus: 0 }, armor: 3,
+        money: [400, 1200], potionChance: 1, stepSeconds: 0.6, windup: 0.5, attackCooldown: 1.9, weight: 0, look: 'largeMimic', size: 1.1,
+    },
+    mimicChild: { // hers
+        name: 'small mimic', maxHp: 8, dodge: 1, attack: 2, damage: { sides: 4, bonus: 0 }, armor: 2,
+        money: [20, 80], potionChance: 0.2, stepSeconds: 0.6, windup: 0.4, attackCooldown: 1.5, weight: 0, look: 'largeMimic', size: 0.8,
+    },
+    junkChest: { // one of the chests she hides among: `prop` means it is no monster at all
+        name: 'chest', maxHp: 1, dodge: 0, attack: 0, damage: { sides: 1, bonus: 0 }, armor: 0, inert: true, prop: true,
+        money: [0, 0], potionChance: 0, stepSeconds: 1, windup: 1, attackCooldown: 9, weight: 0, look: 'largeMimic', size: 1.1,
+    },
     troll: { // boss only
         name: 'troll', maxHp: 30, dodge: 2, attack: 2, damage: { sides: 8, bonus: 3 }, armor: 5,
         money: [300, 900], potionChance: 1, stepSeconds: 0.55, windup: 0.7, attackCooldown: 2.2, weight: 0,
@@ -455,7 +471,8 @@ export function bossPost(dungeon, plan, start) {
 
 /**
  * Places monsters in every room except the start and shop rooms: 0-2 regular monsters per room
- * (one more in big rooms). The boss room holds only the floor's boss, beside the stairs it guards.
+ * (one more in big rooms). The boss room holds only the floor's boss, beside the stairs it
+ * guards, and the crowd that belongs to it (bosses.js).
  * Stats scale with `depth`.
  */
 export function spawnMonsters(dungeon, plan, start, depth = 1, random = Math.random) {
@@ -489,6 +506,29 @@ export function spawnMonsters(dungeon, plan, start, depth = 1, random = Math.ran
     if (post) {
         const type = scaleMonsterType(MONSTER_TYPES[bossKeyFor(depth)], depth);
         monsters.push({ id: monsters.length, type, hp: type.maxHp, ...post, awake: false });
+        taken.add(cellKey(post.i, post.j));
+        const { crowd, hide } = BOSSES[type.key];
+        if (hide) monsters[monsters.length - 1].hidden = true;
+        if (crowd) {
+            const room = dungeon.rooms[plan.bossRoom];
+            const isTaken = (i, j) => taken.has(cellKey(i, j));
+            const crowdType = scaleMonsterType(MONSTER_TYPES[crowd.type], depth);
+            const seats = shuffleSquares(dungeon, post, (i, j) => i >= room.x && i < room.x + room.width && j >= room.y && j < room.y + room.height, isTaken, Infinity, random, crowd.edge);
+            const blocked = new Set(dungeon.blocked);
+            let seated = 0;
+            for (const { i, j } of seats) {
+                if (seated === crowd.count) break;
+                // Nobody sits where they would cut the boss or the stairs off from the heroes.
+                blocked.add(cellKey(i, j));
+                const reach = distanceMap({ ...dungeon, blocked }, start);
+                if (!reach.has(cellKey(post.i, post.j)) || !reach.has(cellKey(plan.stairs.i, plan.stairs.j))) {
+                    blocked.delete(cellKey(i, j));
+                    continue;
+                }
+                seated++;
+                monsters.push({ id: monsters.length, type: crowdType, hp: crowdType.maxHp, i, j, awake: false, watching: !crowdType.prop });
+            }
+        }
     }
     return monsters;
 }

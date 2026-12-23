@@ -4,6 +4,7 @@
 // rigged Quaternius characters at their authored (real-world) size, animated with the Universal
 // Animation Library; skeletons and slimes, which the kits don't have, are built from primitives.
 // Rigged models fall back to primitives if not loaded.
+import { bossKeyFor } from './bosses.js';
 import * as THREE from 'three';
 import { getModel, isLoaded, characterClips, attachSkinned, trimToBones, ANIMATION_LIBRARY } from './models.js';
 import {
@@ -1180,8 +1181,9 @@ function createGeneratedMonster(path, spec, stepSeconds) {
  */
 export function floorMonsterModelPaths(depth, available) {
     const have = new Set(available);
+    const bossLook = MONSTER_TYPES[bossKeyFor(depth)].look; // the floor's boss, whatever floor its model is from
     return Object.values(MONSTER_TYPES)
-        .filter((type) => type.key === 'troll' || (depth >= spawnDepths(type).min && depth <= spawnDepths(type).max))
+        .filter((type) => type.key === 'troll' || type.key === bossLook || (depth >= spawnDepths(type).min && depth <= spawnDepths(type).max))
         .flatMap((type) => generatedMonsterPaths(type.key).filter((path) => have.has(path)));
 }
 

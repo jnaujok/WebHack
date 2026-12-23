@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { createMonsterModel, monsterBody } from './monsters.js';
 import { createFlameJet, createExplosion, createSparks, createHitSpray } from './effects.js';
+import { ACHIEVEMENTS } from './achievements.js';
 import { isBoss } from './bosses.js';
 import { hitResponse, sprayCount } from './hit-responses.js';
 import { itemBonus, useRevive } from './loot.js';
@@ -40,6 +41,8 @@ export const fightingMethods = {
     spawnMonster(planned, n) {
         const m = typeof planned.type === 'string' ? { ...planned, id: planned.id ?? n, type: scaleMonsterType(monsterType(planned.type), this.depth) } : planned;
         const model = createMonsterModel(m.type.look ?? m.type.key, m.type.stepSeconds, monsterBody(m.id));
+        if (m.type.size) for (const part of model.group.children) part.scale.multiplyScalar(m.type.size), part.position.multiplyScalar(m.type.size);
+        if (m.type.key === 'mimicChild') model.setRevealed(true);
         model.group.position.copy(this.cellToWorld(m.i, m.j));
         model.group.rotation.y = Math.random() * Math.PI * 2;
         model.group.visible = false;
@@ -82,7 +85,7 @@ export const fightingMethods = {
             this.focusOn(target);
             const riposte = takeRiposte(this.me, target, this.time);
             const open = this.bossOpen(target); // off balance after a slam: as sure a hit as a riposte
-            const blow = heroBlow(hero, type, Math.random, { riposte: riposte || open });
+            const blow = heroBlow(hero, type, Math.random, { riposte: riposte || open || target.hidden });
             if (!blow.hit) {
                 this.audio.play('whiff');
                 this.log(`You miss the ${type.name} (${blow.roll}${signed(blow.bonus)} vs dodge ${blow.dodge}).`);
@@ -93,7 +96,7 @@ export const fightingMethods = {
                 this.audio.play('critical');
                 this.achieve('critical');
             }
-            if (damage.afterArmor === 0) {
+            if (damage.afterArmor === 0 && !target.hidden) {
                 this.audio.play('clank');
                 this.log(`Your blow glances off the ${type.name}'s hide (${damage.total} vs armor ${type.armor}).`);
                 this.touched(target);
@@ -319,7 +322,7 @@ export const fightingMethods = {
     thinkForMonsters(dt) {
         const sight = Math.max(1, MONSTER_SIGHT - itemBonus(this.hero, 'stealth'));
         const heroes = [{ i: this.cell.i, j: this.cell.j, dead: this.dead, sight }];
-        const floor = { dungeon: this.dungeon, monsters: this.monsters, isSafe: (i, j) => this.isSafe(i, j), isMerchant: (i, j) => this.isMerchant(i, j), inArena: (i, j) => this.inArena(i, j), bossPost: this.plan.bossPost };
+        const floor = { dungeon: this.dungeon, monsters: this.monsters, isSafe: (i, j) => this.isSafe(i, j), isMerchant: (i, j) => this.isMerchant(i, j), inArena: (i, j) => this.inArena(i, j), bossPost: this.plan.bossPost, stairs: this.plan.stairs };
         runMonsters(floor, heroes, this.time, dt, (event) => this.showMonsterEvent(event));
     },
 
@@ -333,7 +336,7 @@ export const fightingMethods = {
                 continue;
             }
             if (m.move) {
-                m.move.t = Math.min(m.move.t + dt / m.type.stepSeconds, 1);
+                m.move.t = Math.min(m.move.t + dt / (m.move.seconds ?? m.type.stepSeconds), 1);
                 m.model.group.position.lerpVectors(m.move.from, m.move.to, m.move.t);
                 if (m.move.t === 1) m.move = null;
             }
@@ -343,6 +346,7 @@ export const fightingMethods = {
             m.model.group.rotation.y += turn * Math.min(1, dt * 10);
             // You only see monsters that your light reaches with nothing in between.
             m.model.group.visible = this.heroSees(m);
+            this.animateBossRoom(m);
             m.model.update(dt, this.camera, m.move !== null);
         }
         // War drums fade in while monsters are hunting you.
@@ -351,7 +355,7 @@ export const fightingMethods = {
     },
 
     // Draws, plays and settles one thing a monster decided to do (see monster-ai.js for the list).
-    showMonsterEvent({ type, monster: m, squares }) {
+    showMonsterEvent({ type, monster: m, squares, gone, dir, bounced, moves }) {
         if (type === 'step') {
             // The AI has already moved it; the model slides from where it stands to the new square.
             m.move = { from: m.model.group.position.clone(), to: this.cellToWorld(m.i, m.j), t: 0 };
@@ -363,7 +367,13 @@ export const fightingMethods = {
         } else if (type === 'slam') {
             this.bossSlam(m, squares);
         } else if (type === 'call') {
-            this.bossCalls(m, squares);
+            this.bossCalls(m, squares, gone);
+        } else if (type === 'charge') {
+            this.bossCharge(m, dir, squares, bounced);
+        } else if (type === 'emerge') {
+            this.bossEmerges(m);
+        } else if (type === 'hide') {
+            this.bossHides(m, moves);
         } else if (type === 'calmed') {
             this.bossCalmed(m);
         } else if (type === 'attack') {
@@ -404,8 +414,9 @@ export const fightingMethods = {
         const { type } = target;
         target.awake = true;
         this.focusOn(target);
-        if (amount <= 0) return this.log(message);
+        if (amount <= 0 && !target.hidden) return this.log(message);
         const hpBefore = target.hp;
+        if (target.hidden) amount += this.bossFound(target);
         if (type.disguise && !target.revealed) this.revealMimic(target);
         target.hp -= amount;
         target.model.hurt(Math.max(target.hp, 0) / type.maxHp);
@@ -432,6 +443,7 @@ export const fightingMethods = {
         target.dead = true;
         target.model.die();
         this.audio.play((DEATH_SOUNDS[type.key] ?? 'goblinDie'));
+        if (type.prop) return this.log('Only a chest, and an empty one. Something nearby is trying not to laugh.');
         const loot = this.net ? null : rollLoot(type); // the shared dungeon's server drops the loot for everyone
         if (!loot) {
             // nothing here: 'items' or 'remains' follows from the server
@@ -526,7 +538,7 @@ export const fightingMethods = {
     killAchievements(target, source, overkill) {
         if (source === 'self') return; // the gas spore did that itself
         const name = target.type.key === 'grubb' ? 'troll' : target.type.name; // a shop steward is still a troll
-        if (target.type.key === 'grubb') this.achieve('grubb');
+        if (isBoss(target.type) && ACHIEVEMENTS[target.type.key]) this.achieve(target.type.key); // each boss has its own
         this.achieve('firstBlood');
         const ofType = this.count(`kills_${name}`);
         const total = this.count('kills');

@@ -104,7 +104,7 @@ check('hero files: the body, then the old one-body file for the class\'s usual b
 {
     const plan = (names) => gen.bodyPlan((n) => names.includes(n)).plan;
     check('body plans are told apart by their bones', plan(gen.WORM_BONES) === 'worm' && plan(gen.TENTACLED_BONES) === 'tentacled'
-        && plan(gen.INSECT_BONES) === 'insect' && plan([...gen.GENERATED_BONES, 'Tail', 'Tail1', 'Tail2', 'Tail3']) === 'skeleton');
+        && plan(gen.INSECT_BONES) === 'insect' && plan(gen.BLOB_BONES) === 'blob' && plan([...gen.GENERATED_BONES, 'Tail', 'Tail1', 'Tail2', 'Tail3']) === 'skeleton');
     const reared = gen.wormStrikePose(0.99), struck = gen.wormStrikePose(1.35);
     const turn = (pose, bone) => pose.turns.find(([b]) => b === bone)[2];
     check('worm strike: rears up, then lashes down and forward', turn(reared, 'Spine1') < -0.4 && turn(struck, 'Spine1') > 0 && struck.lunge > 0.2);

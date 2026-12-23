@@ -1644,7 +1644,7 @@ function createGeneratedMonster(path, spec, stepSeconds) {
         o.frustumCulled = false; // skinned bounds don't follow the animation
     });
 
-    if (spec?.weapon && !rig.creature && !rig.insect && !rig.worm && !rig.tentacled) {
+    if (spec?.weapon && !rig.creature && !rig.insect && !rig.worm && !rig.tentacled && !rig.blob) {
         // Held out of the fist, pointing forward, placed in the rest pose (the bone's own axes
         // depend on which rigger made it). Giants keep their scaled-up weapon.
         const weapon = spec.weapon.make === 'club' ? createClub() : getModel(spec.weapon.path);
@@ -1686,8 +1686,10 @@ function createGeneratedMonster(path, spec, stepSeconds) {
         if (!dying) {
             rig.resetPose();
             mixer.update(dt);
-            idle.setEffectiveWeight(1 - walking);
-            walk.setEffectiveWeight(walking);
+            // While a blob's Attack clip plays, it alone moves the lobes.
+            const attacking = rig.attackAction?.isRunning() ? 1 : 0;
+            idle.setEffectiveWeight((1 - walking) * (1 - attacking));
+            walk.setEffectiveWeight(walking * (1 - attacking));
             if (swing >= 0) {
                 swing += swing < 1 ? dt / windup : dt / BLOW_SECONDS;
                 if (swing >= 2 || moving) swing = -1;
@@ -1696,7 +1698,9 @@ function createGeneratedMonster(path, spec, stepSeconds) {
                 flinch += dt / FLINCH_SECONDS;
                 if (flinch >= 1) flinch = -1;
             }
-            if (rig.worm || rig.tentacled) {
+            if (rig.blob) {
+                // its own Attack clip, started by attack()
+            } else if (rig.worm || rig.tentacled) {
                 // A worm rears and strikes; tentacles draw back and whip forward.
                 const strike = (rig.worm ? wormStrikePose : tentacleLashPose)(swing);
                 applyTurns(rig, strike.turns);
@@ -1731,7 +1735,8 @@ function createGeneratedMonster(path, spec, stepSeconds) {
             deadTime += dt;
             const p = Math.min(deadTime / FALL_SECONDS, 1);
             const fallen = (Math.PI / 2) * (1 - (1 - p) * (1 - p));
-            if (rig.tentacled) fall.rotation.x = fallen * 0.3; // sags as it drops to the floor
+            if (rig.blob) fall.scale.y = 1 - 0.8 * (fallen / (Math.PI / 2)); // it slumps flat
+            else if (rig.tentacled) fall.rotation.x = fallen * 0.3; // sags as it drops to the floor
             else if (rig.worm) fall.rotation.z = fallen; // rolls onto its side
             else if (rig.insect) fall.rotation.z = 2 * fallen; // an insect flips onto its back, legs in the air
             else if (rig.winged) fall.rotation.x = fallen;
@@ -1759,6 +1764,7 @@ function createGeneratedMonster(path, spec, stepSeconds) {
             if (deadTime >= 0) return;
             windup = Math.max(0.05, windupSeconds);
             swing = 0;
+            rig.attackAction?.reset().play();
         },
         hurt: (hpFraction) => {
             hurtTime = 0;
@@ -1770,7 +1776,8 @@ function createGeneratedMonster(path, spec, stepSeconds) {
             swing = flinch = -1;
             bar.visible = false;
             character.position.z = 0;
-            if (!rig.creature && !rig.insect && !rig.worm && !rig.tentacled) applyTurns(rig, FALLEN_TURNS); // the pose then stays as it is while it falls
+            rig.attackAction?.stop();
+            if (!rig.creature && !rig.insect && !rig.worm && !rig.tentacled && !rig.blob) applyTurns(rig, FALLEN_TURNS); // the pose then stays as it is while it falls
         },
         setHeat: (value) => {
             if (heat > 0 && value <= 0) for (const m of flashMaterials) m.emissive.setRGB(0, 0, 0);

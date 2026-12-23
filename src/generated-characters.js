@@ -41,6 +41,9 @@ export function generatedMonsterPaths(key, body = 'male') {
     return [...new Set(named)].map(generatedMonsterPath);
 }
 
+/** The file of a monster's second look, for a boss that loses its armour mid-fight (brass-bertha-bare.glb). */
+export const generatedBarePath = (key) => generatedMonsterPath(`${key.replace(/([a-z0-9])([A-Z])/g, '$1-$2').toLowerCase()}-bare`);
+
 /** The bones every generated character has (the harness guide, section 4.4). */
 export const GENERATED_BONES = [
     'Hips', 'Spine', 'Spine1', 'Spine2', 'Neck', 'Head',
@@ -54,6 +57,22 @@ export const INSECT_BONES = [
     'Hips', 'Head', 'Abdomen', 'Abdomen1', 'LeftJaw', 'RightJaw',
     ...['Left', 'Right'].flatMap((side) => [1, 2, 3].flatMap((n) => ['Upper', 'Lower', 'Foot'].map((part) => `${side}Leg${n}${part}`))),
 ];
+const legs = (count) => ['Left', 'Right'].flatMap((side) => Array.from({ length: count }, (_, k) => k + 1).flatMap((n) => ['Upper', 'Lower', 'Foot'].map((part) => `${side}Leg${n}${part}`)));
+/** A spider (guide 4.4): the insect's body with eight legs, palps and no antennae. */
+export const SPIDER_BONES = ['Hips', 'Head', 'Abdomen', 'Abdomen1', 'LeftJaw', 'RightJaw', ...legs(4)];
+/** A scorpion (guide 4.4): eight legs, two claws of four bones and a five-bone tail with the sting. */
+export const SCORPION_BONES = [
+    'Hips', 'Head', 'Abdomen', 'Abdomen1', 'Tail', 'Tail1', 'Tail2', 'Tail3', 'Tail4',
+    ...['Left', 'Right'].flatMap((side) => ['', '1', '2', 'Finger'].map((part) => `${side}Claw${part}`)),
+    ...legs(4),
+];
+/** A winged insect (guide 4.4): the insect with two three-bone wings. */
+export const WINGED_INSECT_BONES = [...INSECT_BONES, ...['Left', 'Right'].flatMap((side) => ['', '1', '2'].map((n) => `${side}Wing${n}`))];
+/** A mimic (guide 4.4): the bottom's corners, belly and body, a two-piece lid and a six-bone tongue. */
+export const MIMIC_BONES = [
+    'Hips', 'Body', 'Belly', 'Lid', 'Lid1', 'Tongue', 'Tongue1', 'Tongue2', 'Tongue3', 'Tongue4', 'Tongue5',
+    'LeftFrontCorner', 'RightFrontCorner', 'LeftBackCorner', 'RightBackCorner',
+];
 /** A worm's bones (guide 4.4): one chain along the middle, from the tail's tip to the head. */
 export const WORM_BONES = ['Hips', 'Spine', 'Spine1', 'Spine2', 'Head', 'Tail', 'Tail1', 'Tail2', 'Tail3'];
 /** A floating body with tentacles (guide 4.4): body, head and eight tentacles of four bones. */
@@ -62,7 +81,11 @@ export const TENTACLED_BONES = ['Hips', 'Head', ...[1, 2, 3, 4, 5, 6, 7, 8].flat
 export const BLOB_BONES = ['Hips', 'Top', 'Bottom', 'LeftSide', 'RightSide', 'FrontSide', 'BackSide'];
 /** Which body plan a skeleton's bone names belong to, and the bones that plan must have. */
 export function bodyPlan(has) {
+    if (has('LeftClaw')) return { plan: 'scorpion', bones: SCORPION_BONES };
+    if (has('LeftLeg4Upper')) return { plan: 'spider', bones: SPIDER_BONES };
+    if (has('LeftLeg1Upper') && has('LeftWing')) return { plan: 'wingedInsect', bones: WINGED_INSECT_BONES };
     if (has('LeftLeg1Upper')) return { plan: 'insect', bones: INSECT_BONES };
+    if (has('Lid') && has('Tongue')) return { plan: 'mimic', bones: MIMIC_BONES };
     if (has('Tentacle1_1')) return { plan: 'tentacled', bones: TENTACLED_BONES };
     if (has('FrontSide')) return { plan: 'blob', bones: BLOB_BONES };
     if (has('Tail3') && !has('LeftArm')) return { plan: 'worm', bones: WORM_BONES };
@@ -317,7 +340,10 @@ export function createGeneratedRig(path) {
     const clip = (name) => THREE.AnimationClip.findByName(animations, name);
     // An insect bites with its jaws; a worm rears and strikes; a tentacled body floats and lashes.
     const { plan, bones: boneNames } = bodyPlan((name) => !!character.getObjectByName(name));
-    const insect = plan === 'insect';
+    // Spiders, scorpions and winged insects bite (or sting) and fall over as insects do.
+    const insect = ['insect', 'spider', 'scorpion', 'wingedInsect'].includes(plan);
+    const scorpion = plan === 'scorpion';
+    const mimic = plan === 'mimic';
     const worm = plan === 'worm';
     const tentacled = plan === 'tentacled';
     const blob = plan === 'blob';
@@ -330,7 +356,7 @@ export function createGeneratedRig(path) {
     // A winged creature (the guide's winged template) has a Fly clip: in the game it always flies,
     // flapping in place (Idle) when still and flying (Fly) when it moves. Its clips keep the feet
     // on the floor, so the caller lifts it into the air.
-    const winged = !humanoid && plan === 'skeleton' && !!clip('Fly');
+    const winged = !humanoid && (plan === 'skeleton' || plan === 'wingedInsect') && !!clip('Fly');
     // One that is back to front on its skeleton is turned round, its clips' steps run in reverse
     // (monsters.js) and it bites and flinches with the tail bones, where its head and neck are.
     const isQuadruped = creature && !winged;
@@ -373,6 +399,9 @@ export function createGeneratedRig(path) {
     // where it should for the pose seen most: Idle lowers the arms from the rest A-pose, which would
     // otherwise tilt a held staff outwards.
     mixer.update(0);
+    function once(oneClip) {
+        return oneClip ? Object.assign(mixer.clipAction(oneClip), { loop: THREE.LoopOnce, clampWhenFinished: false }) : null;
+    }
     return {
         character,
         mixer,
@@ -389,8 +418,13 @@ export function createGeneratedRig(path) {
         worm,
         tentacled,
         blob,
-        // A blob's own Attack clip (it rears up and falls forward), played once per attack.
-        attackAction: blob && clip('Attack') ? Object.assign(mixer.clipAction(clip('Attack')), { loop: THREE.LoopOnce, clampWhenFinished: false }) : null,
+        scorpion,
+        mimic,
+        // A blob's own Attack clip (it rears up and falls forward), or a mimic's Bite, played once per attack.
+        attackAction: once((blob && clip('Attack')) || (mimic && clip('Bite'))),
+        // A mimic sits closed (Idle) until it is found out: then it opens once and waits open (Gape).
+        openAction: once(mimic && clip('Open')),
+        gape: mimic && clip('Gape') ? mixer.clipAction(clip('Gape')) : null,
         walkSpeed: walkSpeed > 0 ? walkSpeed : undefined,
         runSpeed: runSpeed > 0 ? runSpeed : undefined,
         resetPose: () => {
@@ -519,6 +553,41 @@ export function insectBitePose(p) {
             ['Abdomen', AXIS_X, -0.15 * head],
             ['LeftJaw', AXIS_Y, 0.6 * jaws], // +x is the insect's left: the left jaw swings out that way
             ['RightJaw', AXIS_Y, -0.6 * jaws],
+        ],
+        lunge,
+    };
+}
+
+/**
+ * A sting, for a scorpion: the tail curls further over the back and the claws open, then the tail
+ * stabs forward over the head and the claws snap shut as the body lunges. `p` runs as in
+ * swingPose; returns { turns, lunge } as bitePose.
+ */
+export function scorpionStingPose(p) {
+    if (p <= 0 || p >= 2) return { turns: [], lunge: 0 };
+    let sting;
+    let claws;
+    let lunge;
+    if (p < 1) {
+        const e = Math.sin((p * Math.PI) / 2);
+        sting = -e;
+        claws = e;
+        lunge = -0.08 * e;
+    } else {
+        const q = p - 1;
+        const strike = Math.min(q / 0.35, 1);
+        const back = Math.max(0, (q - 0.35) / 0.65);
+        sting = THREE.MathUtils.lerp(-1, 1, strike) * (1 - back);
+        claws = (1 - strike) * (1 - back);
+        lunge = THREE.MathUtils.lerp(-0.08, 0.3, strike) * (1 - back);
+    }
+    return {
+        turns: [
+            ...['Tail1', 'Tail2', 'Tail3'].map((bone) => [bone, AXIS_X, 0.35 * sting]), // + tips the curled tail forward over the head
+            ['LeftClaw', AXIS_Y, 0.4 * claws],
+            ['RightClaw', AXIS_Y, -0.4 * claws],
+            ['LeftClawFinger', AXIS_Y, 0.5 * claws],
+            ['RightClawFinger', AXIS_Y, -0.5 * claws],
         ],
         lunge,
     };

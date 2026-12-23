@@ -92,6 +92,16 @@ export const ACHIEVEMENTS = {
         text: 'You killed Grubb, the shop steward. The grievance procedure is now suspended. So is Grubb.',
         reward: { type: 'weapon', tier: 1 },
     },
+    nibbles: {
+        title: 'Down for the Count',
+        text: 'You beat Nibbles, undefeated champion of the Kobold Ring. Several kobolds now owe other kobolds a great deal of money.',
+        reward: { type: 'weapon', tier: 1 },
+    },
+    motherClutter: {
+        title: 'Spring Cleaning',
+        text: 'You killed Mother Clutter. Everything must go, and so did she.',
+        reward: { type: 'adventurer', tier: 2 },
+    },
     trolls3: {
         title: 'Serial Bridge Inspector',
         text: 'Three trolls. The union letter has escalated to a strongly worded pamphlet.',

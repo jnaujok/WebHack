@@ -77,6 +77,10 @@ export const HIT_RESPONSES = {
     frenziedGerbil: { kind: 'blood', colors: RED },
     feralGoose: { kind: 'blood', colors: RED },
     grubb: { kind: 'blood', colors: TROLL },
+    nibbles: { kind: 'blood', colors: RED },
+    motherClutter: { kind: 'chips', colors: [0x4a2a10, 0x7a4a20, 0xb07a40] },
+    mimicChild: { kind: 'chips', colors: [0x4a2a10, 0x7a4a20, 0xb07a40] },
+    junkChest: { kind: 'chips', colors: [0x4a2a10, 0x7a4a20, 0xb07a40] },
     troll: { kind: 'blood', colors: TROLL },
 };
 

@@ -15,7 +15,7 @@ import { SHOCK_STUN_SECONDS, FROZEN_FEET_SECONDS } from './water.js';
 import { RIPOSTE_SECONDS, breathWords } from './combat-rules.js';
 import { SEARCHABLE } from './inventory.js';
 import { ACHIEVEMENTS } from './achievements.js';
-import { isBoss } from './bosses.js';
+import { BOSSES, isBoss } from './bosses.js';
 import { BOX_TYPES, boxName } from './loot.js';
 import { STEP_SECONDS, HIT_SOUNDS, DEATH_SOUNDS, SQUARE_SIZE, signed } from './shared.js';
 
@@ -158,6 +158,7 @@ export const onlineMethods = {
                 continue;
             }
             Object.assign(m, { i: state.i, j: state.j, hp: state.hp, awake: state.awake, entered: !!state.entered, move: null });
+            if (isBoss(m.type) && BOSSES[m.type.key].hide) state.hidden ? this.coverUp(m) : this.uncover(m);
             if (state.maxHp) m.type = { ...m.type, maxHp: state.maxHp }; // a boss has more against more heroes
             m.model.group.position.copy(this.cellToWorld(m.i, m.j));
             if (m.hp < m.type.maxHp) m.model.hurt(m.hp / m.type.maxHp);
@@ -484,7 +485,7 @@ const SERVER_MESSAGES = {
         }
     },
 
-    monster({ ev, id, target, squares = [], facing, hp, maxHp }) {
+    monster({ ev, id, target, squares = [], facing, hp, maxHp, gone, bounced, charge, i, j, moves = [] }) {
         const m = this.monsterById(id);
         if (!m || m.dead) return;
         const { type } = m;
@@ -520,13 +521,25 @@ const SERVER_MESSAGES = {
             this.bossEntrance(m);
         } else if (ev === 'slam') {
             m.facing = facing ?? m.facing;
-            this.bossSlam(m, squares.map(([i, j]) => ({ i, j })));
+            this.bossSlam(m, squares.map(([x, y]) => ({ i: x, j: y })));
         } else if (ev === 'call') {
-            this.showBossCall(m); // the help itself follows as 'spawned'
+            this.showBossCall(m, gone); // the help itself follows as 'spawned'
+        } else if (ev === 'charge') {
+            m.facing = facing ?? m.facing;
+            this.bossCharge(m, null, squares.map(([x, y]) => ({ i: x, j: y })), bounced);
+        } else if (ev === 'charged') {
+            Object.assign(m, { i, j, hp });
+            this.showCharge(m, charge);
+        } else if (ev === 'emerge') {
+            this.bossEmerges(m);
+        } else if (ev === 'found') {
+            this.showBossFound(m);
+        } else if (ev === 'hide') {
+            this.bossHides(m, moves);
         } else if (ev === 'health') {
             m.type = { ...type, maxHp };
             m.hp = hp;
-            m.model.hurt(hp / maxHp);
+            if (!m.hidden) m.model.hurt(hp / maxHp);
         } else if (ev === 'calmed') {
             m.type = { ...type, maxHp };
             this.bossCalmed(m);
@@ -552,6 +565,7 @@ const SERVER_MESSAGES = {
         let label = attacker;
         if (m && kind === 'breath') label = { name: `${m.type.name}'s ${breathWords(m.type.breath).label}` };
         if (m && kind === 'slam') label = { name: `${m.type.name}'s slam` };
+        if (m && kind === 'charge') label = { name: `${m.type.name}'s charge` };
         if (m && kind === 'blast') label = { name: `${m.type.name}'s blast` };
         if (m && kind === 'acid') label = { name: `${m.type.name}'s acid` };
         if (m && kind === 'spores') label = { name: `cloud of ${m.type.name} spores` };

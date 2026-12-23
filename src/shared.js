@@ -49,7 +49,7 @@ export {
 export const REGEN_DELAY = 8;
 export const REGEN_SECONDS = 4;
 export const DEATH_SOUNDS = {
-    goblin: 'goblinDie', skeleton: 'skeletonDie', slime: 'slimeDie', imp: 'impDie', troll: 'trollDie', grubb: 'trollDie',
+    goblin: 'goblinDie', skeleton: 'skeletonDie', slime: 'slimeDie', imp: 'impDie', troll: 'trollDie', grubb: 'trollDie', nibbles: 'beastDie', motherClutter: 'trollDie', mimicChild: 'trollDie', junkChest: 'clank',
     jackal: 'beastDie', sewerRat: 'ratDie', kobold: 'goblinDie', acidBlob: 'slimeDie', floatingEye: 'slimeDie',
     giantAnt: 'bugDie', hillOrc: 'trollDie', yellowMold: 'slimeDie', gasSpore: 'slimeDie', soldierAnt: 'bugDie',
     wolf: 'beastDie', giantBeetle: 'bugDie', ghoul: 'skeletonDie', owlbear: 'trollDie',
@@ -69,7 +69,7 @@ export const HIT_SOUNDS = {
     skeleton: 'hitBone', slime: 'hitSlime', acidBlob: 'hitSlime', floatingEye: 'hitSlime', yellowMold: 'hitSlime',
     gasSpore: 'hitSlime', giantAnt: 'hitBone', soldierAnt: 'hitBone', giantBeetle: 'hitBone', ghoul: 'hitBone',
     giantSpider: 'hitBone', scorpion: 'hitBone', humanMummy: 'hitBone', gargoyle: 'clank', gelatinousCube: 'hitSlime',
-    ochreJelly: 'hitSlime', largeMimic: 'clank', lich: 'hitBone',
+    ochreJelly: 'hitSlime', largeMimic: 'clank', motherClutter: 'clank', mimicChild: 'clank', junkChest: 'clank', lich: 'hitBone',
     scatterer: 'hitBone', broodGuardian: 'hitBone', literalFireAnt: 'hitBone', brindledVespa: 'hitBone', brindleGrub: 'hitSlime',
     mindHorror: 'hitSlime', tusklingKnight: 'clank',
 };

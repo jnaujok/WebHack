@@ -4,12 +4,13 @@
 import { readFileSync } from 'node:fs';
 import {
     ARENA_SIZE, BOSSES, CALM_SECONDS, RANKS, bossHealth, bossKeyFor, helpSquares, isBoss, livingBoss, rankFor, slamDamage, slamSquares, slamOf, ambush, chargePath, runCharge,
-    dropSquares, landDrop, fallsDown, isFurious, bossName,
+    dropSquares, landDrop, drainSquares, floodSquares, healingRate, fallsDown, isFurious, bossName,
 } from '../src/bosses.js';
 import { MONSTER_TYPES, distanceMap, monsterType, scaleMonsterType } from '../src/combat.js';
 import { createHeroState, giveBuff, isHeld, snag, cutFree } from '../src/hero-state.js';
 import { monsterBlow } from '../src/combat-rules.js';
 import { contextHint } from '../src/hints.js';
+import { Waters, WET_SECONDS, ICE_SECONDS } from '../src/water.js';
 import { EMPTY, ROOM, roomIndexGrid } from '../src/dungeon.js';
 import { planFloor } from '../src/floor-plan.js';
 import { runMonsters } from '../src/monster-ai.js';
@@ -37,10 +38,10 @@ for (const [key, boss] of Object.entries(BOSSES)) {
     if (boss.coffins) check(MONSTER_TYPES[boss.coffins.type]?.fleeting && MONSTER_TYPES[boss.crowd.type].lid, `${key} has coffins and something in them`);
     if (boss.partner) check(BOSSES[boss.partner].partner === key, `${key} and its partner belong together`);
 }
-check([1, 2, 3, 4, 5, 6, 7].map(bossKeyFor).join() === 'grubb,nibbles,motherClutter,sexton,widow,lordLinen,troll', 'each floor has its own boss');
+check([1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(bossKeyFor).join() === 'grubb,nibbles,motherClutter,sexton,widow,lordLinen,blockage,oldRime,hrungk,troll', 'each floor has its own boss');
 check([1, 3, 4, 6, 7, 9, 10, 15, 16, 21, 22, 40].map(rankFor).join() === '0,0,1,1,2,2,3,3,4,4,5,5', 'ranks by floor');
 check(RANKS.length === 6 && BOX_TYPES.boss && Object.keys(rollBox({ type: 'boss', tier: 5 }, [], Math.random, 25)).length > 0, 'a Boss Box opens');
-check(['grubb', 'nibbles', 'motherClutter', 'sexton', 'widow', 'lordLinen'].every((key) => ACHIEVEMENTS[key]), 'beating each boss is an achievement');
+check(['grubb', 'nibbles', 'motherClutter', 'sexton', 'widow', 'lordLinen', 'blockage', 'oldRime', 'hrungk'].every((key) => ACHIEVEMENTS[key]), 'beating each boss is an achievement');
 check(bossHealth(50, 1) === 50 && bossHealth(50, 3) === 110, 'more health for more heroes');
 check(slamDamage(BOSSES.grubb.slam, { maxHealth: 14 }).afterArmor === 5 && slamDamage(BOSSES.grubb.slam, { maxHealth: 5 }).afterArmor === 3, 'a slam takes a share of full health');
 
@@ -48,7 +49,7 @@ check(slamDamage(BOSSES.grubb.slam, { maxHealth: 14 }).afterArmor === 5 && slamD
 let roomy = 0;
 let floors = 0;
 for (let s = 0; s < 60; s++) {
-    for (const depth of [1, 2, 3, 4, 5, 6, 12]) {
+    for (const depth of [1, 2, 3, 4, 5, 6, 7, 8, 9, 12]) {
         const { dungeon, plan, monsters, cell } = planFloor(`boss-${s}`, depth);
         const at = `boss-${s}/${depth}`;
         const rooms = roomIndexGrid(dungeon);
@@ -58,7 +59,12 @@ for (let s = 0; s < 60; s++) {
         const [boss] = bosses;
         if (!boss) continue;
         floors++;
-        const { crowd } = BOSSES[boss.type.key];
+        const { crowd, pool, platform } = BOSSES[boss.type.key];
+        if (pool) check(plan.decor.pools.some(([i, j]) => rooms[i][j] === plan.bossRoom), `${at}: its room has a pool`);
+        if (platform) {
+            const dry = plan.platform.filter((k) => !dungeon.blocked.has(k));
+            check(dry.length >= 4 && !dry.includes(`${boss.i},${boss.j}`) && dry.every((k) => plan.terrain.dais.some((q) => q.join() === k)), `${at}: its room has a platform to stand on, and it starts below`);
+        }
         const company = monsters.filter((m) => !bosses.includes(m) && rooms[m.i][m.j] === plan.bossRoom);
         check(company.length === (crowd?.count ?? 0) && company.every((m) => m.type.key === crowd.type), `${at}: only the boss and its crowd are in its room`);
         check(boss.i !== plan.stairs.i || boss.j !== plan.stairs.j, `${at}: not on the stairs`);
@@ -315,6 +321,103 @@ const arena = (key = 'grubb') => {
     void now;
 }
 
+// ---- The Blockage: heals in its pool until the pool is drained ----
+const pooled = (key, squares) => {
+    const set = arena(key);
+    set.floor.waters = new Waters(set.floor.dungeon, { decor: { pools: squares, props: [] } });
+    return set;
+};
+const POOL = [[4, 5], [5, 5], [6, 5], [4, 6], [5, 6], [6, 6]];
+{
+    const { boss, floor, events, run, count, now } = pooled('blockage', POOL);
+    const { waters } = floor;
+    const { bath } = BOSSES.blockage;
+    const far = { i: 10, j: 10, dead: false, sight: 12, id: 1 };
+    boss.awake = true;
+    boss.hp = 200;
+    boss.busyUntil = 2;
+    run([far], 1);
+    check(Math.abs(boss.hp - 200 - boss.type.maxHp * bath.heal) < 2, 'it heals while it stands in the water');
+    boss.busyUntil = 0;
+    Object.assign(boss, { i: 9, j: 9, hp: 200 });
+    run([far], 1);
+    check(boss.hp === 200, 'and nowhere else');
+    run([far], bath.out + 6);
+    check(waters.isWater(boss.i, boss.j, now()), 'after a while it goes back to soak');
+    run([far], bath.stay + 3);
+    check(!waters.isWater(boss.i, boss.j, now()) || boss.hp === boss.type.maxHp, 'and comes out again');
+
+    const levers = [2, 1, 0].map((left) => waters.drain(drainSquares(waters, floor.inArena, floor.bossPost, left), now()).length);
+    check(levers.join() === '2,2,2' && !waters.openWater(now()).length, 'three levers empty the pool between them');
+    check(!waters.isWater(5, 5, now() + 500), 'for good');
+    boss.hp = 200;
+    Object.assign(boss, { i: 5, j: 5 });
+    run([far], bath.out + 5);
+    check(boss.hp === 200, 'a drained pool heals nobody');
+    check(waters.refill(POOL).length === 6 && waters.isWater(5, 5, now()), 'if it calms down the pool fills');
+    boss.hp = 100;
+    run([far], 3);
+    check(count('call') === 1 && events.find((e) => e.type === 'call').squares.length === 1, 'at half health it comes apart in two');
+}
+
+// ---- Old Rime: freezes the pool, then slips on it ----
+{
+    const { boss, floor, events, run, now } = pooled('oldRime', POOL);
+    const hero = { i: 1, j: 9, dead: false, sight: 12, id: 1 };
+    run([hero], 6);
+    const frost = events.find((e) => e.type === 'frost');
+    check(frost?.squares.length === 6, 'she freezes all the water in her room');
+    const { charge } = BOSSES.oldRime;
+    const onIce = (i, j) => floor.waters.stateAt(i, j, now()) === 'ice';
+    const none = () => false;
+    const wolf = (over = {}) => ({ ...boss, i: 5, j: 2, hp: boss.type.maxHp, ...over });
+    const before = wolf();
+    const target = { i: 5, j: 8 };
+    check(runCharge(before, { dir: [0, 1] }, [target], floor.dungeon, none, 0, onIce).hit === target, 'over open water her charge lands');
+    floor.waters.freeze(POOL, now());
+    const slipped = wolf();
+    const result = runCharge(slipped, { dir: [0, 1] }, [target], floor.dungeon, none, 0, onIce);
+    check(!result.hit && result.slips && slipped.j === 6, 'over ice she slides to its end and hits nobody');
+    check(slipped.openUntil > charge.slip.stun && slipped.hp === boss.type.maxHp - Math.round(boss.type.maxHp * charge.slip.cost), 'which hurts, and leaves her open');
+    check(runCharge(wolf(), { dir: [0, 1] }, [{ i: 5, j: 4 }], floor.dungeon, none, 0, onIce).hit, 'a hero on her side of the ice is hit all the same');
+    const wall = wolf({ i: 2 });
+    const stopped = runCharge(wall, { dir: [-1, 0] }, [], floor.dungeon, none, 0, onIce);
+    check(!stopped.slips && !stopped.bounces && wall.hp === boss.type.maxHp && !(wall.openUntil > 1), 'walls do not trouble her');
+    check(!onIce(5, 5) || floor.waters.stateAt(5, 5, now() + ICE_SECONDS + 1) === 'water', 'the ice thaws in the end');
+}
+
+// ---- Hrungk: heals while he is dry, and floods his room ----
+{
+    const { boss, floor, events, run, count, now } = pooled('hrungk', []);
+    const { flood, heal } = BOSSES.hrungk;
+    floor.dungeon.rooms = [{ x: 0, y: 0, width: ROOM_SIZE, height: ROOM_SIZE }];
+    floor.bossRoom = 0;
+    floor.platform = new Set(Array.from({ length: ROOM_SIZE }, (_, i) => [`${i},0`, `${i},1`]).flat());
+    const up = { i: 5, j: 0, dead: false, sight: 12, id: 1 };
+    boss.awake = true;
+    boss.hp = 200;
+    run([up], 1);
+    check(Math.abs(boss.hp - 200 - boss.type.maxHp * heal) < 1, 'he heals all the time');
+    run([up], flood.first + 1);
+    const wave = events.find((e) => e.type === 'flood');
+    check(wave?.squares.length === ROOM_SIZE * (ROOM_SIZE - 2) && !wave.squares.some((q) => q.j < 2), 'the flood reaches everywhere but the platform');
+    check(boss.j === 2 && count('attack') === 0, 'he waits below it for a hero out of his reach');
+    floor.waters.flood(wave.squares.map(({ i, j }) => [i, j]), flood.stands, now());
+    check(floor.waters.isWater(5, 5, now()) && !floor.waters.isWater(5, 1, now()) && floor.waters.snapshot(now()).length === wave.squares.length, 'the water stands there');
+    floor.waters.soak(boss, boss.i, boss.j, now());
+    check(healingRate(boss, floor.waters, now()) === 0 && healingRate(boss, floor.waters, now() + WET_SECONDS + 1) === heal, 'soaked, he stops healing until he dries');
+    check(!floor.waters.isWater(5, 5, now() + flood.stands + 0.1), 'and the water runs off');
+    boss.hp = 120;
+    run([up], 4);
+    check(count('angered') === 1 && boss.j < 2 && count('attack') + count('slam') > 0, 'at half health he comes up after you');
+    run([up], flood.every);
+    const waves = events.filter((e) => e.type === 'flood');
+    run([up], flood.angryEvery * 2);
+    const later = events.filter((e) => e.type === 'flood').slice(waves.length);
+    check(later.length === 2 && later[1].time - later[0].time < flood.angryEvery + 0.2, 'and the floods come faster');
+    check(floodSquares(floor.dungeon, floor.dungeon.rooms[0], floor.inArena, null).length === ROOM_SIZE ** 2, 'with no platform it would reach everywhere');
+}
+
 // ---- Blows, saves and hints ----
 {
     const armoured = Object.assign(rollCharacter(seededRandom('armour'), 'warrior'), { armor: 0 });
@@ -325,6 +428,7 @@ const arena = (key = 'grubb') => {
     }
     check(worst === 1, 'some of a deep boss\'s blow gets past any armor');
     check(contextHint({ coffin: true, search: { name: 'urn' } }).text === 'E: shut the coffin', 'the hint says how to shut a coffin');
+    check(contextHint({ lever: true }).text === 'E: pull the drain lever', 'and how to pull a lever');
 }
 
 // ---- The shared dungeon ----
@@ -498,6 +602,68 @@ const hero = (name) => Object.assign(rollCharacter(seededRandom(name), 'warrior'
     room.woundMonster(lady, 9999, id, 'weapon', out);
     check(lord.dead && lady.dead && to(out, id).filter((m) => m.t === 'died').length === 2, 'both down: both dead');
     check(to(out, id).filter((m) => m.t === 'prize').length === 1 && scores.top('boss-room')[0].bosses === 1 && !room.stairsSealedFor(id), 'one prize, and the stairs open');
+}
+
+{
+    // The Blockage on the server.
+    const room = new FloorRoom('boss-room', 7);
+    const { id } = room.join('Ana', hero('Ana'));
+    const boss = livingBoss(room.monsters);
+    const levers = room.monsters.filter((m) => m.type.lever);
+    const water = () => room.waters.openWater(room.time, (i, j) => room.inArena(i, j)).length;
+    const full = water();
+    const out = [];
+    levers.forEach((lever) => room.woundMonster(lever, 5, id, 'weapon', out));
+    check(full > 0 && water() === 0 && to(out, id).filter((m) => m.t === 'surface').length === 3 && levers.every((m) => m.shut && !m.dead), 'the levers empty the pool for everyone');
+    const late = to(room.join('Bo', hero('Bo')).out, 2).find((m) => m.t === 'welcome');
+    const waters = new Waters(room.dungeon, room.plan);
+    waters.apply(JSON.parse(JSON.stringify(late.surfaces)), 0);
+    check(waters.openWater(500, (i, j) => room.inArena(i, j)).length === 0, 'newcomers find it empty, and it stays so');
+    room.calmBoss(boss, out);
+    check(water() === full, 'and it fills again if everyone leaves');
+    boss.awake = true;
+    boss.hp = 100;
+    [boss.i, boss.j] = room.waters.openWater(room.time, (i, j) => room.inArena(i, j))[0];
+    boss.busyUntil = 99;
+    const heard = [];
+    for (let t = 0; t < 1; t += 0.05) heard.push(...room.tick(0.05));
+    check(to(heard, id).filter((m) => m.ev === 'health' && m.hp > 100).length >= 2, 'everyone hears that it is healing');
+}
+{
+    // Old Rime and Hrungk on the server.
+    const room = new FloorRoom('boss-room', 8);
+    const { id } = room.join('Ana', hero('Ana'));
+    const ana = room.players.get(id);
+    const boss = livingBoss(room.monsters);
+    room.monsters = [boss];
+    boss.busyUntil = 99;
+    const squares = room.waters.openWater(room.time, (i, j) => room.inArena(i, j)).map(([i, j]) => ({ i, j }));
+    ana.state.cell = { ...squares[0] };
+    const heard = [];
+    room.windUpFrost(boss, squares, heard);
+    for (let t = 0; t < BOSSES.oldRime.frost.windup + 0.1; t += 0.05) heard.push(...room.tick(0.05));
+    check(to(heard, id).some((m) => m.t === 'hurt' && m.kind === 'frost' && m.damage === 300) && to(heard, id).some((m) => m.t === 'paralysed' && m.why === 'ice'), 'frost hurts and holds whoever stands in the water');
+    check(squares.every(({ i, j }) => room.waters.stateAt(i, j, room.time) === 'ice'), 'and the pool is ice');
+}
+{
+    const room = new FloorRoom('boss-room', 9);
+    const { id } = room.join('Ana', hero('Ana'));
+    const bo = room.players.get(room.join('Bo', hero('Bo')).id);
+    const ana = room.players.get(id);
+    const boss = livingBoss(room.monsters);
+    room.monsters = [boss];
+    boss.busyUntil = 99;
+    boss.awake = true;
+    const squares = floodSquares(room.dungeon, room.dungeon.rooms[room.plan.bossRoom], (i, j) => room.inArena(i, j), room.platform);
+    ana.state.cell = { ...squares.find((q) => q.i !== boss.i || q.j !== boss.j) };
+    const [i, j] = room.plan.platform.find((k) => !room.dungeon.blocked.has(k)).split(',').map(Number);
+    bo.state.cell = { i, j };
+    const heard = [];
+    room.windUpFlood(boss, squares, heard);
+    for (let t = 0; t < BOSSES.hrungk.flood.windup + 0.2; t += 0.05) heard.push(...room.tick(0.05));
+    const drenched = (p) => to(heard, p.id).some((m) => m.t === 'hurt' && m.kind === 'flood' && m.damage === 400);
+    check(drenched(ana) && !drenched(bo) && to(heard, bo.id).some((m) => m.ev === 'flooded'), 'the flood hits everyone who is not on the platform');
+    check(healingRate(boss, room.waters, room.time) === 0, 'and soaks him');
 }
 
 // ---- The page ----

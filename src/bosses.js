@@ -2,6 +2,7 @@
 // is worth. The stairs stay sealed until the floor's boss is dead. No three.js or DOM, so the
 // browser and the shared dungeon's server play the same fight (monster-ai.js runs the boss's turns).
 import { canMove } from './dungeon.js';
+import { isWet } from './water.js';
 
 export const ARENA_SIZE = 7; // squares: the boss room is at least this wide and deep where the floor has one
 export const CALM_SECONDS = 10; // with every hero out of the arena this long, the boss gives up and goes home
@@ -24,7 +25,8 @@ export function rankFor(depth) {
 //   calls: help that arrives once, at half health ({ type, count }).
 //   charge: a run down a row or column, `range` squares at most, that hurts the first hero in the
 //     way. Running into anything solid instead costs it `crash` of its own health and stuns it for
-//     `stun` seconds (at half health it first bounces off into a second charge).
+//     `stun` seconds (at half health it first bounces off into a second charge). One with a `slip`
+//     ({ cost, stun }) stops short of walls, but loses its feet on ice: that costs it as much.
 //   hide: it lies among the chests of its `crowd` until a hero finds it, stands beside it for
 //     `spring` seconds, or `patience` runs out. After `fight` seconds in the open it hides again and
 //     the chests shuffle. The first blow on it in hiding takes an extra `ambush` of its health.
@@ -43,6 +45,17 @@ export function rankFor(depth) {
 //     other after `raise.after` seconds, with `raise.share` of its health. When one of them is below
 //     half health and more than `fury.gap` of its health behind the other, the healthier one's slam
 //     takes `fury.share` until they are `fury.even` apart. pair: what the two are called together.
+//   pool: its room has a pool this many squares across from the middle (decor.js).
+//   bath: it gains `heal` of its health a second while it stands in water. When hurt it goes back to
+//     the water every `out` seconds, and stays in for `stay`. Its crowd are levers: each one a hero
+//     pulls (E, or any blow) lets out part of the pool, and the last one empties it.
+//   frost: every `every` seconds (the first after `first`) it freezes all the open water in its room,
+//     which takes a `share` of full health from heroes standing in it and holds their feet.
+//   heal: the share of its health it gains every second, unless it is wet.
+//   platform: its room has a raised strip along one wall (terrain.js). It keeps off it until half health.
+//   flood: every `every` seconds (`angryEvery` from half health on) water crashes through the room,
+//     everywhere but on the platform: a `share` of full health. It stands for `stands` seconds.
+//   anger: what is said at half health, if nothing else shows it. shrinks: its size after it has called help.
 export const BOSSES = {
     grubb: {
         title: 'Grubb, Shop Steward',
@@ -100,6 +113,36 @@ export const BOSSES = {
         raise: { after: 10, share: 0.4 },
         fury: { gap: 0.2, even: 0.08, share: 0.4 },
     },
+    blockage: {
+        title: 'The Blockage',
+        intro: 'Forty years of adventurers went down this drain. None of them came out. It has become quite attached to them.',
+        theme: 'flooded',
+        pool: 2,
+        slam: { windup: 1, share: 0.3, recover: 1.6, cooldown: 6, angryCooldown: 5 },
+        bath: { heal: 0.06, out: 9, stay: 5 },
+        calls: { type: 'blockagePiece', count: 1, words: 'The Blockage quivers, stretches, and comes apart in two!' },
+        shrinks: 0.75,
+        crowd: { type: 'drainLever', count: 3, edge: true },
+    },
+    oldRime: {
+        title: 'Old Rime',
+        intro: 'She was here before the caves had water in them. She prefers it hard. Please do not run on the ice. She will.',
+        theme: 'flooded',
+        pool: 2,
+        frost: { first: 3, every: 6, windup: 1.4, share: 0.3 },
+        charge: { windup: 0.9, range: 8, stepSeconds: 0.05, share: 0.35, slip: { cost: 0.15, stun: 3.2 }, cooldown: 6, angryCooldown: 4.5 },
+        calls: { type: 'rimeWolf', count: 2, words: 'Old Rime howls. Two winter wolves howl back, and they are not far away!' },
+    },
+    hrungk: {
+        title: 'Hrungk, Regional Manager',
+        intro: 'He manages every troll from here to the surface. He has read your file. He has some concerns about Grubb.',
+        theme: 'barracks',
+        platform: true,
+        slam: { windup: 0.9, share: 0.3, recover: 1.6, cooldown: 6, angryCooldown: 4.5 },
+        heal: 0.03,
+        flood: { first: 8, every: 30, angryEvery: 20, windup: 3.5, share: 0.4, stands: 5 },
+        anger: 'Hrungk loosens his tie. The floods will come faster now, and he is coming up after you!',
+    },
     // Every floor whose own boss isn't built yet.
     troll: {
         title: 'The Stairwell Troll',
@@ -108,7 +151,7 @@ export const BOSSES = {
 };
 
 /** The monster type that is the boss of floor `depth`. */
-export const bossKeyFor = (depth) => ({ 1: 'grubb', 2: 'nibbles', 3: 'motherClutter', 4: 'sexton', 5: 'widow', 6: 'lordLinen' })[depth] ?? 'troll';
+export const bossKeyFor = (depth) => ({ 1: 'grubb', 2: 'nibbles', 3: 'motherClutter', 4: 'sexton', 5: 'widow', 6: 'lordLinen', 7: 'blockage', 8: 'oldRime', 9: 'hrungk' })[depth] ?? 'troll';
 
 export const isBoss = (type) => Object.hasOwn(BOSSES, type.key);
 
@@ -180,22 +223,30 @@ export function chargePath(dungeon, from, [di, dj], range, isSolid) {
 /**
  * Settles a charge when it lets go. The boss runs until a hero from `heroes` ([{ i, j }]) or something
  * solid stops it, and its place, health and timers are changed to match. Returns { hit: the hero it
- * ran into or null, crash, steps: squares it covered, bounces: it will charge again at once }.
+ * ran into or null, crash, steps: squares it covered, bounces: it will charge again at once, slips:
+ * it lost its feet on the ice (isIce(i, j)) }.
  */
-export function runCharge(boss, { dir, bounced }, heroes, dungeon, isSolid, now) {
+export function runCharge(boss, { dir, bounced }, heroes, dungeon, isSolid, now, isIce = () => false) {
     const { charge } = BOSSES[boss.type.key];
     const { squares, crash } = chargePath(dungeon, boss, dir, charge.range, isSolid);
     const at = squares.findIndex((q) => heroes.some((h) => h.i === q.i && h.j === q.j));
-    const steps = at < 0 ? squares.length : at; // it stops in front of whoever it hits
+    const clear = at < 0 ? squares : squares.slice(0, at); // it stops in front of whoever it hits
+    const ice = charge.slip ? clear.findIndex((q) => isIce(q.i, q.j)) : -1;
+    let steps = clear.length;
+    if (ice >= 0) for (steps = ice + 1; steps < clear.length && isIce(clear[steps].i, clear[steps].j);) steps++; // it slides to where the ice ends
     if (steps) Object.assign(boss, { i: squares[steps - 1].i, j: squares[steps - 1].j });
     const arrives = now + steps * charge.stepSeconds;
+    if (ice >= 0) {
+        chargeCost(boss, charge.slip.cost);
+        boss.openUntil = boss.busyUntil = arrives + charge.slip.stun;
+        return { hit: null, crash: false, steps, bounces: false, slips: true };
+    }
     const hit = at < 0 ? null : heroes.find((h) => h.i === squares[at].i && h.j === squares[at].j);
-    if (hit || !crash) {
+    if (hit || !crash || !charge.crash) {
         boss.busyUntil = arrives + 0.6;
         return { hit, crash: false, steps, bounces: false };
     }
-    boss.hp = Math.max(1, boss.hp - Math.round(boss.type.maxHp * charge.crash)); // the last blow is always a hero's
-    boss.lastHp = boss.hp;
+    chargeCost(boss, charge.crash);
     if (!bounced && boss.hp <= boss.type.maxHp / 2) {
         boss.bouncing = true; // monster-ai.js: off again as soon as it arrives
         boss.busyUntil = arrives + 0.1;
@@ -203,6 +254,39 @@ export function runCharge(boss, { dir, bounced }, heroes, dungeon, isSolid, now)
     }
     boss.openUntil = boss.busyUntil = arrives + charge.stun;
     return { hit: null, crash: true, steps, bounces: false };
+}
+
+function chargeCost(boss, share) {
+    boss.hp = Math.max(1, boss.hp - Math.round(boss.type.maxHp * share)); // the last blow is always a hero's
+    boss.lastHp = boss.hp;
+}
+
+/** The share of its health `boss` gains each second as things stand: in its bath, or while it is dry. */
+export function healingRate(boss, waters, now) {
+    const { bath, heal } = BOSSES[boss.type.key] ?? {};
+    if (bath) return waters?.isWater(boss.i, boss.j, now) ? bath.heal : 0;
+    return heal && !isWet(boss, now) ? heal : 0;
+}
+
+/**
+ * The squares of the boss's pool that empty when a lever is pulled and `left` of them are still up:
+ * its share of the water, the squares farthest from `post` first. The last lever takes it all.
+ */
+export function drainSquares(waters, inArena, post, left) {
+    const squares = [...waters.squares].map((k) => k.split(',').map(Number)).filter(([i, j]) => inArena(i, j) && !waters.isDrained(i, j));
+    const away = ([i, j]) => Math.abs(i - post.i) + Math.abs(j - post.j);
+    return squares.sort((a, b) => away(b) - away(a)).slice(0, Math.ceil(squares.length / (left + 1)));
+}
+
+/** The squares a flood reaches: all of the boss's room that can be walked on, but for the platform. */
+export function floodSquares(dungeon, room, inArena, platform) {
+    const squares = [];
+    for (let i = room.x; i < room.x + room.width; i++) {
+        for (let j = room.y; j < room.y + room.height; j++) {
+            if (inArena(i, j) && !dungeon.blocked?.has(`${i},${j}`) && !platform?.has(`${i},${j}`)) squares.push({ i, j });
+        }
+    }
+    return squares;
 }
 
 /** A blow finds a boss in hiding: it is out, and off balance. Returns the extra damage that does. */

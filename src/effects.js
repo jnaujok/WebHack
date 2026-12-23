@@ -380,6 +380,29 @@ export function createDangerSquares(spots, size, seconds) {
     };
 }
 
+/** Water crashing over squares (their centres in the world), standing for `seconds`, then running off. */
+export function createFlood(spots, size, seconds) {
+    const RISE = 0.25;
+    const RUN_OFF = 1;
+    const DEPTH = 0.3;
+    const material = new THREE.MeshPhongMaterial({ color: 0x2f6078, transparent: true, opacity: 0.7, shininess: 140, specular: 0xaaccdd, emissive: 0x0a1c26, depthWrite: false });
+    const water = new THREE.InstancedMesh(new THREE.PlaneGeometry(size, size).rotateX(-Math.PI / 2), material, spots.length);
+    spots.forEach((at, n) => water.setMatrixAt(n, new THREE.Matrix4().makeTranslation(at.x, at.y, at.z)));
+    water.frustumCulled = false; // its bounds are those of a single square
+    const group = new THREE.Group().add(water);
+    let age = 0;
+    return {
+        group,
+        update(dt) {
+            age += dt;
+            const depth = Math.min(1, age / RISE) * Math.min(1, Math.max(0, seconds + RUN_OFF - age) / RUN_OFF);
+            water.position.y = 0.02 + DEPTH * depth + Math.sin(age * 5) * 0.02;
+            material.opacity = 0.7 * Math.min(1, depth * 2);
+            return age < seconds + RUN_OFF;
+        },
+    };
+}
+
 /** Sparks where a parried blow met the guard: a white-gold burst that falls away. */
 export function createSparks(at) {
     const group = new THREE.Group();

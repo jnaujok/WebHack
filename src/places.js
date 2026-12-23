@@ -106,7 +106,7 @@ export const placeMethods = {
     },
 
     // E: descend on the stairs, trade with a merchant beside you, enter the Training Guild, shut a
-    // boss's coffin, or search.
+    // boss's coffin (or pull its lever), or search.
     interact() {
         if (this.dead) return;
         const { stairs } = this.plan;

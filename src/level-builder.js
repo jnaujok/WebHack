@@ -89,6 +89,7 @@ export const levelMethods = {
         this.parchment = createParchmentMap({ dungeon: this.dungeon, plan: this.plan, squareSize: SQUARE_SIZE, renderer: this.renderer });
         this.parchment.mesh.position.y = lowestFloor(this.heights) - 0.04; // just under every floor
         this.levelGroup.add(this.parchment.mesh);
+        this.platform = new Set(this.plan.platform); // the squares of the boss's room no flood reaches
         this.setupWater(); // before the decor, which shows the water
         this.createDecor();
         this.createProps();
@@ -96,6 +97,7 @@ export const levelMethods = {
         this.createSafeWards();
         if (saved) {
             this.createMonsters(saved.monsters);
+            this.restoreDrains();
             for (const { kind, amount, i, j, potionType } of saved.items) this.addItem(kind, i, j, amount, potionType ?? 'healing');
             for (const { i, j } of saved.traps) this.addTrap(i, j);
             for (const { i, j, name, find } of saved.remains ?? []) this.addRemains(i, j, name, find);

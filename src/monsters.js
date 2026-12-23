@@ -555,6 +555,30 @@ BUILDERS.openCoffin = (body) => {
     };
 };
 
+// A drain lever on its iron stand: up, with a red light, or pulled down, with a green one.
+BUILDERS.drainLever = (body) => {
+    const iron = lambert(0x4a5058);
+    part(body, new THREE.BoxGeometry(0.7, 0.12, 0.7), iron, 0, 0.06, 0);
+    part(body, new THREE.BoxGeometry(0.36, 0.8, 0.3), iron, 0, 0.5, 0);
+    part(body, new THREE.TorusGeometry(0.24, 0.05, 8, 18), lambert(0x8a5a30), 0, 0.62, 0.17); // a rusty valve wheel
+    const light = part(body, new THREE.SphereGeometry(0.08, 10, 8), glow(0xff4030), 0, 1.0, 0);
+    const arm = joint(body, 0.24, 0.72, 0);
+    part(arm, new THREE.CylinderGeometry(0.035, 0.035, 0.8, 8), lambert(0x9aa0a8), 0, 0.4, 0);
+    part(arm, new THREE.SphereGeometry(0.1, 12, 8), lambert(0xc03020), 0, 0.82, 0);
+    let pulled = false;
+    let down = 0; // 0 up .. 1 pulled
+    return {
+        height: 1.6,
+        weapon: null,
+        setLid: (value) => (pulled = value),
+        idle: () => {
+            down += ((pulled ? 1 : 0) - down) * 0.25;
+            arm.rotation.x = -0.5 + 2.4 * down;
+            light.material.color.setHex(down > 0.5 ? 0x40e070 : 0xff4030);
+        },
+    };
+};
+
 // ---- Creatures from the Dungeon Crawler Carl books ----
 
 Object.assign(BUILDERS, {

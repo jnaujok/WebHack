@@ -4,13 +4,14 @@
 // These are FloorMap methods (app.js adds them to the class), so `this` is the game.
 import * as THREE from 'three';
 import {
-    ALOFT, BOSSES, RANKS, rankFor, isBoss, livingBoss, bossName, isOpen, slamDamage, slamOf, runCharge, landDrop, partnerOf, ambush,
+    ALOFT, BOSSES, RANKS, rankFor, isBoss, livingBoss, bossName, isOpen, slamDamage, slamOf, runCharge, landDrop, partnerOf, ambush, drainSquares,
 } from './bosses.js';
 import { snag, cutFree } from './hero-state.js';
 import { createWeb } from './props.js';
 import { isParrying, parried } from './combat-rules.js';
 import { canReach, monsterType, scaleMonsterType } from './combat.js';
-import { createDangerSquares, createSparks } from './effects.js';
+import { createDangerSquares, createSparks, createFlood } from './effects.js';
+import { FROZEN_FEET_SECONDS } from './water.js';
 import { boxName } from './loot.js';
 import { ROOM, EMPTY } from './dungeon.js';
 import { SQUARE_SIZE, cellKey } from './shared.js';
@@ -55,6 +56,7 @@ export const bossMethods = {
         m.model.hurt(1);
         if (!m.move) m.model.group.position.copy(this.cellToWorld(m.i, m.j)); // it may have been up on the ceiling
         for (const o of this.monsters) if (o.type.lid && !o.dead) this.setLid(o, false);
+        if (!this.net) this.showWaterChanges(this.waters.refill(this.arenaWater())); // online the server says so ('surface')
         this.crumble();
         if (BOSSES[m.type.key].hide) this.coverUp(m);
         this.log(`${BOSSES[m.type.key].title} gives up the chase, heals, and goes back to sleep.`);
@@ -83,11 +85,7 @@ export const bossMethods = {
         if (!squares.some(({ i, j }) => i === this.cell.i && j === this.cell.j)) {
             return this.log(`The ${m.type.name}'s slam hits bare stone. Strike while it recovers!`, 'good');
         }
-        if (isParrying(this.me, this.time)) {
-            parried(this.me, m, this.time);
-            return this.showParry(m);
-        }
-        this.damagePlayer(slamDamage(slam, this.hero), { name: `${m.type.name}'s slam` }, null);
+        this.bigHit(m, slam, 'slam');
     },
 
     // Help arrives. The browser numbers it here in single player; online the server sends it ('spawned').
@@ -133,22 +131,19 @@ export const bossMethods = {
     settleCharge(m, dir, bounced) {
         const heroes = this.dead ? [] : [this.cell];
         const solid = (i, j) => this.isMerchant(i, j) || this.isSafe(i, j) || this.monsters.some((o) => !o.dead && o !== m && o.i === i && o.j === j);
-        const result = runCharge(m, { dir, bounced }, heroes, this.dungeon, solid, this.time);
+        const onIce = (i, j) => this.waters.stateAt(i, j, this.time) === 'ice';
+        const result = runCharge(m, { dir, bounced }, heroes, this.dungeon, solid, this.time, onIce);
         this.showCharge(m, result);
-        if (!result.hit) return;
-        if (isParrying(this.me, this.time)) {
-            parried(this.me, m, this.time);
-            return this.showParry(m);
-        }
-        this.damagePlayer(slamDamage(BOSSES[m.type.key].charge, this.hero), { name: `${m.type.name}'s charge` }, null);
+        if (result.hit) this.bigHit(m, BOSSES[m.type.key].charge, 'charge');
     },
 
     // The run itself, and how it ended (runCharge's result; online the server sends it).
-    showCharge(m, { crash, steps, bounces }) {
+    showCharge(m, { crash, steps, bounces, slips }) {
         const { charge } = BOSSES[m.type.key];
         const seconds = Math.max(0.05, steps * charge.stepSeconds);
         if (steps) m.move = { from: m.model.group.position.clone(), to: this.cellToWorld(m.i, m.j), t: 0, seconds };
-        if (!crash) return;
+        if (slips) this.showSlip(m, seconds, charge.slip.stun);
+        if (!crash || !charge.crash) return; // some look where they are going
         this.schedule(seconds, () => {
             if (m.dead) return;
             m.model.hurt(m.hp / m.type.maxHp);
@@ -160,9 +155,21 @@ export const bossMethods = {
         });
     },
 
-    // ---- The Sexton's coffins ----
+    // Old Rime ran onto the ice.
+    showSlip(m, seconds, stun) {
+        this.schedule(seconds, () => {
+            if (m.dead) return;
+            m.model.hurt(m.hp / m.type.maxHp);
+            m.openUntil = this.time + stun;
+            if (m.model.group.visible) this.audio.play('dodge');
+            this.addEffect(createSparks(this.cellToWorld(m.i, m.j).add(new THREE.Vector3(0, 0.3, 0))));
+            this.log(`${BOSSES[m.type.key].title}'s legs go four different ways on the ice. She is wide open. Hit her now!`, 'good');
+        });
+    },
 
-    // An open coffin a hero could shut from here: the one in front of them first.
+    // ---- The Sexton's coffins, and the Blockage's levers (which work just like them) ----
+
+    // An open coffin a hero could shut (or a lever they could pull) from here: the one in front of them first.
     coffinInReach() {
         const [di, dj] = this.facingDir;
         const near = this.monsters.filter((o) => o.type.lid && !o.dead && !o.shut && canReach(this.dungeon, this.cell, o));
@@ -176,13 +183,38 @@ export const bossMethods = {
         this.coffinShut(coffin);
     },
 
-    // A lid went down, by E or by a blow.
+    // A lid went down, or a lever, by E or by a blow.
     coffinShut(coffin) {
         if (coffin.shut) return;
         this.setLid(coffin, true);
+        if (coffin.type.lever) return this.leverPulled(coffin);
         if (coffin.model.group.visible) this.audio.play('door');
         const open = this.monsters.filter((o) => o.type.lid && !o.dead && !o.shut).length;
         this.log(open ? `The lid slams shut. ${open} coffin${open > 1 ? 's' : ''} still open.` : 'The last lid slams shut. Now there is only the Sexton.', 'good');
+    },
+
+    leverPulled(lever) {
+        const left = this.monsters.filter((o) => o.type.lever && !o.dead && !o.shut).length;
+        if (!this.net) this.showWaterChanges(this.drainPool(left)); // online the server says so ('surface')
+        if (lever.model.group.visible) this.audio.play('unlock');
+        this.audio.play('splash');
+        this.log(left ? `The lever clunks down and some of the water gurgles away. ${left} to go.` : 'The last of the water gurgles away. The Blockage has nowhere left to soak!', 'good');
+    },
+
+    // Lets out one lever's share of the pool, with `left` levers still up. Returns the changes.
+    drainPool(left) {
+        return this.waters.drain(drainSquares(this.waters, (i, j) => this.inArena(i, j), this.plan.bossPost, left), this.time);
+    },
+
+    arenaWater() {
+        return [...this.waters.squares].map((k) => k.split(',').map(Number)).filter(([i, j]) => this.inArena(i, j));
+    },
+
+    // A saved floor: the levers that were down have let their water out.
+    restoreDrains() {
+        const levers = this.monsters.filter((o) => o.type.lever);
+        const pulled = levers.filter((o) => o.shut).length;
+        for (let n = 1; n <= pulled; n++) for (const [i, j] of this.drainPool(levers.length - n)) this.showSurface(i, j, 'dry');
     },
 
     coffinOpened(coffin) {
@@ -285,12 +317,7 @@ export const bossMethods = {
         const blocked = (i, j) => heroes.some((h) => h.i === i && h.j === j) || !this.inArena(i, j) || this.isMerchant(i, j) || !!this.monsterAt(i, j);
         const { hits, again } = landDrop(m, squares, heroes, this.dungeon, blocked, this.time);
         this.showDrop(m, squares, again);
-        if (!hits.length) return;
-        if (isParrying(this.me, this.time)) {
-            parried(this.me, m, this.time);
-            return this.showParry(m);
-        }
-        this.damagePlayer(slamDamage(BOSSES[m.type.key].climb, this.hero), { name: `${m.type.name}'s drop` }, null);
+        if (hits.length) this.bigHit(m, BOSSES[m.type.key].climb, 'drop');
     },
 
     // She lands (m.i and m.j are her new place), or bounces straight back up for another go.
@@ -305,6 +332,73 @@ export const bossMethods = {
         if (again) return this.log(`${BOSSES[m.type.key].title} springs straight back up. Again!`, 'bad');
         m.openUntil = this.time + climb.recover;
         this.log(`${BOSSES[m.type.key].title} is on the ground, legs everywhere. Strike now!`, 'good');
+    },
+
+    // ---- Old Rime's frost and Hrungk's floods ----
+
+    bossFrost(m, squares) {
+        const { frost } = BOSSES[m.type.key];
+        m.model.attack(frost.windup);
+        m.intent = { what: 'frost', until: this.time + frost.windup };
+        this.audio.play('windup');
+        this.addEffect(createDangerSquares(squares.map(({ i, j }) => this.waterSurface(i, j)), SQUARE_SIZE, frost.windup));
+        if (!this.net) this.schedule(frost.windup, () => !m.dead && this.settleFrost(m, squares));
+    },
+
+    settleFrost(m, squares) {
+        const frozen = this.waters.freeze(squares.map(({ i, j }) => [i, j]), this.time);
+        this.showWaterChanges(frozen);
+        if (this.dead || !frozen.some(([i, j]) => i === this.cell.i && j === this.cell.j)) return;
+        if (!this.bigHit(m, BOSSES[m.type.key].frost, 'frost') || this.dead) return;
+        this.achieve('iceSkater');
+        this.paralyze(FROZEN_FEET_SECONDS, 'The water freezes around your boots!');
+    },
+
+    // One of a boss's marked attacks lands on you, unless you parry it. Returns whether it hurt.
+    bigHit(m, attack, what) {
+        if (isParrying(this.me, this.time)) {
+            parried(this.me, m, this.time);
+            this.showParry(m);
+            return false;
+        }
+        this.damagePlayer(slamDamage(attack, this.hero), { name: `${m.type.name}'s ${what}` }, null);
+        return true;
+    },
+
+    bossFlood(m, squares) {
+        const { flood } = BOSSES[m.type.key];
+        this.audio.play('drip');
+        this.audio.play('windup');
+        this.log('Water roars in the pipes. Get up on the platform!', 'bad');
+        m.floodsAt = this.time + flood.windup;
+        this.addEffect(createDangerSquares(squares.map(({ i, j }) => this.cellToWorld(i, j)), SQUARE_SIZE, flood.windup));
+        if (!this.net) this.schedule(flood.windup, () => !m.dead && m.awake && this.settleFlood(m, squares));
+    },
+
+    settleFlood(m, squares) {
+        this.showFlood(m, squares);
+        if (!this.dead && squares.some(({ i, j }) => i === this.cell.i && j === this.cell.j)) this.bigHit(m, BOSSES[m.type.key].flood, 'flood');
+    },
+
+    // The water comes in and stands for a while.
+    showFlood(m, squares) {
+        const { stands } = BOSSES[m.type.key].flood;
+        this.drawFlood(squares, stands);
+        this.audio.play('splash');
+        this.audio.play('explosion');
+        const soaked = squares.some(({ i, j }) => i === m.i && j === m.j);
+        this.log(soaked ? `The flood soaks ${BOSSES[m.type.key].title}. His wounds stop closing until he dries!` : `The flood misses ${BOSSES[m.type.key].title}, high and dry. Get him down into the water!`, soaked ? 'good' : 'bad');
+    },
+
+    drawFlood(squares, seconds) {
+        this.waters.flood(squares.map(({ i, j }) => [i, j]), seconds, this.time);
+        this.addEffect(createFlood(squares.map(({ i, j }) => this.cellToWorld(i, j)), SQUARE_SIZE, seconds));
+    },
+
+    bossAngered(m) {
+        m.angered = true;
+        this.audio.play('trollRoar');
+        this.log(BOSSES[m.type.key].anger, 'bad');
     },
 
     // ---- Lord and Lady Linen ----
@@ -334,7 +428,7 @@ export const bossMethods = {
         else this.log(`${mine} calms down a little.`);
     },
 
-    // Whether a blow at `m` is no blow at all: it shuts a coffin, or lands on a heap of linen.
+    // Whether a blow at `m` is no blow at all: it shuts a coffin, pulls a lever, or lands on a heap of linen.
     blowWasted(m) {
         if (m.type.lid) this.coffinShut(m);
         else if (m.down) this.log(`${BOSSES[m.type.key].title} is only a heap of linen for now. Go for the other one!`);
@@ -394,6 +488,11 @@ export const bossMethods = {
         if (BOSSES[m.type.key]?.partner) {
             const { scale } = m.model.group;
             scale.y += ((m.down ? 0.18 : 1) - scale.y) * 0.15; // a heap of linen, or getting up from one
+        }
+        const { shrinks } = BOSSES[m.type.key] ?? {};
+        if (shrinks) {
+            const { scale } = m.model.group;
+            scale.setScalar(scale.x + ((m.called ? shrinks : 1) - scale.x) * 0.1);
         }
         if (m.hidden) m.model.group.scale.y = 1 + 0.07 * Math.sin(this.time * 3);
         else if (m.watching && !m.awake) m.model.group.position.y = this.monsters.some((o) => o.entered && !o.dead) ? Math.abs(Math.sin(this.time * 6 + m.id)) * 0.3 : 0;

@@ -133,13 +133,15 @@ export const inventoryMethods = {
         const threat = time >= (this.me.parryReadyAt ?? 0)
             ? this.monsters.find((m) => !m.dead && m.intent?.what === 'attack' && time < m.intent.until && canReach(this.dungeon, cell, m))
             : null;
+        const fixture = this.coffinInReach();
         return {
             threat: threat?.type.name,
             stairs: cell.i === plan.stairs.i && cell.j === plan.stairs.j,
             sealed: this.stairsSealed(),
             merchant: plan.market?.merchants.find((m) => canReach(this.dungeon, cell, m))?.kind,
             guild: this.atGuild(),
-            coffin: !!this.coffinInReach(),
+            coffin: !!fixture && !fixture.type.lever,
+            lever: !!fixture?.type.lever,
             search: this.searchTarget(),
             lock: this.lockSituation(),
             boxes: this.hero.boxes.length,

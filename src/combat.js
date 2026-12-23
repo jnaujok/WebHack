@@ -353,6 +353,31 @@ export const MONSTER_TYPES = {
         name: 'lady mummy', maxHp: 95, dodge: 3, attack: 8, damage: { sides: 8, bonus: 2 }, pierce: 1, armor: 2, undead: true,
         money: [400, 1200], potionChance: 1, stepSeconds: 0.6, windup: 0.5, attackCooldown: 4.2, weight: 0, minDepth: 6, look: 'humanMummy',
     },
+    blockage: { // the boss of floor 7: a gelatinous cube that fills the drain
+        name: 'enormous cube', maxHp: 270, dodge: 0, attack: 10, damage: { count: 2, sides: 4, bonus: 2 }, pierce: 1, armor: 3, paralyze: 0.8,
+        money: [600, 1800], potionChance: 1, stepSeconds: 0.6, windup: 0.6, attackCooldown: 2.8, weight: 0, minDepth: 7, look: 'gelatinousCube', size: 1.35,
+    },
+    blockagePiece: { // what comes off it at half health
+        name: 'smaller cube', maxHp: 45, dodge: 0, attack: 8, damage: { sides: 6, bonus: 1 }, pierce: 1, armor: 2, fleeting: true,
+        money: [0, 0], potionChance: 0, stepSeconds: 0.7, windup: 0.5, attackCooldown: 2.4, weight: 0, minDepth: 7, look: 'gelatinousCube', size: 0.75,
+    },
+    drainLever: { // around its pool. A `lid` too: a hero pulls it instead of shutting it
+        name: 'drain lever', maxHp: 1, dodge: 0, attack: 0, damage: { sides: 1, bonus: 0 }, armor: 0, inert: true, prop: true, lid: true, lever: true,
+        money: [0, 0], potionChance: 0, stepSeconds: 1, windup: 1, attackCooldown: 9, weight: 0, minDepth: 7,
+    },
+    oldRime: { // the boss of floor 8: the winter wolves' grandmother
+        name: 'white wolf', maxHp: 225, dodge: 4, attack: 10, damage: { count: 2, sides: 5, bonus: 2 }, pierce: 1, armor: 4,
+        money: [600, 1800], potionChance: 1, stepSeconds: 0.3, windup: 0.45, attackCooldown: 2.3, weight: 0, minDepth: 8, look: 'winterWolf', size: 1.45,
+    },
+    rimeWolf: { // the two that answer her: young winter wolves, with less breath
+        name: 'young winter wolf', maxHp: 24, dodge: 3, attack: 7, damage: { sides: 6, bonus: 1 }, pierce: 1, armor: 2, fleeting: true,
+        breath: { count: 1, sides: 6, range: 4, element: 'cold', cooldown: 7 },
+        money: [0, 0], potionChance: 0, stepSeconds: 0.3, windup: 0.4, attackCooldown: 2, weight: 0, minDepth: 8, look: 'winterWolf', size: 0.85,
+    },
+    hrungk: { // the boss of floor 9: Grubb's own boss
+        name: 'regional manager', maxHp: 300, dodge: 3, attack: 11, damage: { count: 2, sides: 6, bonus: 2 }, pierce: 1, armor: 5,
+        money: [700, 2100], potionChance: 1, stepSeconds: 0.45, windup: 0.6, attackCooldown: 2.6, weight: 0, minDepth: 9, look: 'rockTroll', size: 1.25,
+    },
     troll: { // boss only
         name: 'troll', maxHp: 30, dodge: 2, attack: 2, damage: { sides: 8, bonus: 3 }, armor: 5,
         money: [300, 900], potionChance: 1, stepSeconds: 0.55, windup: 0.7, attackCooldown: 2.2, weight: 0,
@@ -483,11 +508,12 @@ export function scaleMonsterType(type, depth) {
 export function bossPost(dungeon, plan, start) {
     const { x, y, width, height } = dungeon.rooms[plan.bossRoom];
     const reachable = distanceMap(dungeon, start);
+    const platform = new Set(plan.platform);
     let best = null;
     for (let i = x; i < x + width; i++) {
         for (let j = y; j < y + height; j++) {
             const away = Math.abs(i - plan.stairs.i) + Math.abs(j - plan.stairs.j);
-            if (away === 0 || !isFloor(dungeon, i, j) || !reachable.has(cellKey(i, j))) continue;
+            if (away === 0 || !isFloor(dungeon, i, j) || !reachable.has(cellKey(i, j)) || platform.has(cellKey(i, j))) continue;
             if (!best || away < best.away) best = { i, j, away };
         }
     }
@@ -551,11 +577,16 @@ export function spawnMonsters(dungeon, plan, start, depth = 1, random = Math.ran
         }
         if (crowd) {
             const crowdType = scaleMonsterType(MONSTER_TYPES[crowd.type], depth);
-            const seats = shuffleSquares(dungeon, post, (i, j) => i >= room.x && i < room.x + room.width && j >= room.y && j < room.y + room.height, isTaken, Infinity, random, crowd.edge);
+            const inRoom = (i, j) => i >= room.x && i < room.x + room.width && j >= room.y && j < room.y + room.height;
+            const seats = shuffleSquares(dungeon, post, inRoom, isTaken, Infinity, random, crowd.edge);
             const blocked = new Set(dungeon.blocked);
             let seated = 0;
-            for (const { i, j } of seats) {
-                if (seated === crowd.count) break;
+            const edges = crowd.edge ? seats.length : -1;
+            for (let n = 0; seated < crowd.count; n++) {
+                // Too few seats along the walls of a cramped room: the middle will have to do.
+                if (n === edges) seats.push(...shuffleSquares(dungeon, post, inRoom, (i, j) => isTaken(i, j) || blocked.has(cellKey(i, j)), Infinity, random));
+                if (n >= seats.length) break;
+                const { i, j } = seats[n];
                 // Nobody sits where they would cut the boss or the stairs off from the heroes.
                 blocked.add(cellKey(i, j));
                 const reach = distanceMap({ ...dungeon, blocked }, start);

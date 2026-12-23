@@ -1,9 +1,13 @@
 // The floor boss's side of a FloorRoom (floor-room.js adds these methods to it): its slam, its call
 // for help, more health for more heroes, the sealed stairs and the prizes. The rules it shares with
 // the browser are in src/bosses.js and src/monster-ai.js.
-import { BOSSES, ambush, bossHealth, isBoss, landDrop, livingBoss, rankFor, runCharge, slamDamage, slamOf } from '../src/bosses.js';
+import { BOSSES, ambush, bossHealth, drainSquares, healingRate, isBoss, landDrop, livingBoss, rankFor, runCharge, slamDamage, slamOf } from '../src/bosses.js';
 import { canReach, monsterType, scaleMonsterType } from '../src/combat.js';
 import { isParrying, parried } from '../src/combat-rules.js';
+import { paralyse } from '../src/hero-state.js';
+import { FROZEN_FEET_SECONDS } from '../src/water.js';
+
+const HEALING_NEWS_SECONDS = 0.5; // how often everyone hears of a boss gaining health
 
 export const roomBoss = {
     inArena(i, j) {
@@ -43,6 +47,7 @@ export const roomBoss = {
         boss.hp = boss.lastHp = boss.type.maxHp;
         boss.foes = 1;
         boss.fighters = new Set();
+        this.surfaceChanged(this.waters.refill([...this.waters.squares].map((k) => k.split(',').map(Number)).filter(([i, j]) => this.inArena(i, j))), out);
         out.push(['all', { t: 'monster', ev: 'calmed', id: boss.id, i: boss.i, j: boss.j, maxHp: boss.type.maxHp }]);
     },
 
@@ -69,8 +74,9 @@ export const roomBoss = {
             if (boss.dead) return;
             const heroes = [...this.players.values()].filter((p) => !p.state.dead).map((player) => ({ ...player.state.cell, player }));
             const solid = (i, j) => this.isMerchant(i, j) || this.isSafe(i, j) || this.monsters.some((m) => !m.dead && m !== boss && m.i === i && m.j === j);
-            const { hit, crash, steps, bounces } = runCharge(boss, { dir, bounced }, heroes, this.dungeon, solid, this.time);
-            later.push(['all', { t: 'monster', ev: 'charged', id: boss.id, i: boss.i, j: boss.j, hp: boss.hp, charge: { crash, steps, bounces } }]);
+            const onIce = (i, j) => this.waters.stateAt(i, j, this.time) === 'ice';
+            const { hit, crash, steps, bounces, slips } = runCharge(boss, { dir, bounced }, heroes, this.dungeon, solid, this.time, onIce);
+            later.push(['all', { t: 'monster', ev: 'charged', id: boss.id, i: boss.i, j: boss.j, hp: boss.hp, charge: { crash, steps, bounces, slips } }]);
             if (hit) this.bigHit(boss, hit.player, charge, 'charge', later);
         });
     },
@@ -94,7 +100,7 @@ export const roomBoss = {
         out.push(['all', { t: 'spawned', monsters: arrived.map((m) => ({ id: m.id, type: m.type.key, i: m.i, j: m.j, hp: m.hp, awake: true })) }]);
     },
 
-    // Whether a blow at `monster` is no blow at all: it shuts a coffin, lands on a heap of linen, or
+    // Whether a blow at `monster` is no blow at all: it shuts a coffin, pulls a lever, lands on a heap of linen, or
     // arrives when its target has gone up the wall.
     blowWasted(monster, player, out) {
         if (monster.type.lid) this.shutLid(monster, out);
@@ -102,7 +108,7 @@ export const roomBoss = {
         return !!monster.type.lid || !!monster.down || !!monster.aloft;
     },
 
-    /** A player shuts an open coffin next to them ('lid'). */
+    /** A player shuts an open coffin, or pulls a drain lever, next to them ('lid'). */
     shutCoffin(id, coffinId) {
         const player = this.players.get(id);
         const coffin = this.monsters.find((m) => m.id === coffinId && m.type.lid && !m.dead);
@@ -116,6 +122,54 @@ export const roomBoss = {
         if (coffin.shut) return;
         coffin.shut = true;
         out.push(['all', { t: 'monster', ev: 'shut', id: coffin.id }]);
+        if (!coffin.type.lever) return;
+        const left = this.monsters.filter((m) => m.type.lever && !m.dead && !m.shut).length;
+        this.surfaceChanged(this.waters.drain(drainSquares(this.waters, (i, j) => this.inArena(i, j), this.plan.bossPost, left), this.time), out);
+    },
+
+    // ---- Frost, floods and healing ----
+
+    // Everyone sees the water that will freeze. Whoever is still in it then is hurt, and stuck.
+    windUpFrost(boss, squares, out) {
+        const { frost } = BOSSES[boss.type.key];
+        out.push(['all', { t: 'monster', ev: 'frost', id: boss.id, squares: squares.map(({ i, j }) => [i, j]) }]);
+        this.schedule(frost.windup, (later) => {
+            if (boss.dead) return;
+            const frozen = this.waters.freeze(squares.map(({ i, j }) => [i, j]), this.time);
+            this.surfaceChanged(frozen, later);
+            for (const player of this.players.values()) {
+                const { cell, dead } = player.state;
+                if (dead || !frozen.some(([i, j]) => i === cell.i && j === cell.j)) continue;
+                if (this.bigHit(boss, player, frost, 'frost', later) && !player.state.dead && paralyse(player.state, FROZEN_FEET_SECONDS, this.time)) {
+                    later.push([player.id, { t: 'paralysed', seconds: FROZEN_FEET_SECONDS, why: 'ice', by: boss.id }]);
+                }
+            }
+        });
+    },
+
+    // Everyone sees the squares the flood will reach. The water stands there for a while after it.
+    windUpFlood(boss, squares, out) {
+        const { flood } = BOSSES[boss.type.key];
+        out.push(['all', { t: 'monster', ev: 'flood', id: boss.id, squares: squares.map(({ i, j }) => [i, j]) }]);
+        this.schedule(flood.windup, (later) => {
+            if (boss.dead || !boss.awake) return;
+            this.waters.flood(squares.map(({ i, j }) => [i, j]), flood.stands, this.time);
+            later.push(['all', { t: 'monster', ev: 'flooded', id: boss.id, squares: squares.map(({ i, j }) => [i, j]) }]);
+            for (const player of this.players.values()) {
+                const { cell, dead } = player.state;
+                if (!dead && squares.some(({ i, j }) => i === cell.i && j === cell.j)) this.bigHit(boss, player, flood, 'flood', later);
+            }
+        });
+    },
+
+    // The browsers don't work out a boss's healing themselves: they are told now and then.
+    reportHealing(out) {
+        if (this.time < (this.healingNewsAt ?? 0)) return;
+        this.healingNewsAt = this.time + HEALING_NEWS_SECONDS;
+        for (const m of this.monsters) {
+            if (m.dead || !m.awake || !isBoss(m.type) || m.hp >= m.type.maxHp || !healingRate(m, this.waters, this.time)) continue;
+            out.push(['all', { t: 'monster', ev: 'health', id: m.id, hp: m.hp, maxHp: m.type.maxHp }]);
+        }
     },
 
     // ---- Webs and drops ----
@@ -150,14 +204,15 @@ export const roomBoss = {
         });
     },
 
-    // One of a boss's marked attacks lands on a player, who may have parried it.
+    // One of a boss's marked attacks lands on a player, who may have parried it. Returns whether it hurt.
     bigHit(boss, player, attack, kind, out) {
         if (isParrying(player.state, this.time)) {
             parried(player.state, boss, this.time);
             out.push([player.id, { t: 'missed', id: boss.id, why: 'parried' }], ['all', { t: 'monster', ev: 'staggered', id: boss.id }]);
-        } else {
-            this.hurt(player, slamDamage(attack, player.hero), { monster: boss, kind }, out);
+            return false;
         }
+        this.hurt(player, slamDamage(attack, player.hero), { monster: boss, kind }, out);
+        return true;
     },
 
     // The floor's last boss is dead: what belonged to it goes too (the browsers clear up the same).

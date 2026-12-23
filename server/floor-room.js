@@ -75,6 +75,7 @@ export class FloorRoom {
         this.fires = []; // Flame Spurt's burning squares
         this.traps = []; // { i, j, owner }: each seen only by the player who set it
         this.waters = new Waters(this.dungeon, this.plan); // pools and puddles: wet, frozen or boiled off
+        this.platform = new Set(this.plan.platform); // the squares of the boss's room no flood reaches
         this.nextId = 1;
         this.scores = scores; // the run's leaderboard (leaderboard.js), if the server keeps one
     }
@@ -180,7 +181,7 @@ export class FloorRoom {
             i: p.state.cell.i, j: p.state.cell.j, dead: p.state.dead, id: p.id,
             sight: Math.max(1, MONSTER_SIGHT - itemBonus(p.hero, 'stealth')),
         }));
-        const floor = { dungeon: this.dungeon, monsters: this.monsters, isSafe: (i, j) => this.isSafe(i, j), isMerchant: (i, j) => this.isMerchant(i, j), inArena: (i, j) => this.inArena(i, j), bossPost: this.plan.bossPost, stairs: this.plan.stairs, webs: this.plan.webs };
+        const floor = { dungeon: this.dungeon, monsters: this.monsters, isSafe: (i, j) => this.isSafe(i, j), isMerchant: (i, j) => this.isMerchant(i, j), inArena: (i, j) => this.inArena(i, j), bossPost: this.plan.bossPost, stairs: this.plan.stairs, webs: this.plan.webs, waters: this.waters, platform: this.platform, bossRoom: this.plan.bossRoom };
         this.burnFires(out);
         this.soakEveryone();
         const steps = [];
@@ -200,11 +201,14 @@ export class FloorRoom {
             else if (type === 'raise') this.helpArrives(BOSSES[m.type.key].coffins.type, event.squares, out);
             else if (type === 'spin') this.spinWebs(event.squares, out);
             else if (type === 'drop') this.windUpDrop(m, event.squares, out);
+            else if (type === 'frost') this.windUpFrost(m, event.squares, out);
+            else if (type === 'flood') this.windUpFlood(m, event.squares, out);
             else if (type === 'calmed') this.calmBoss(m, out);
             else out.push(['all', { t: 'monster', ev: type, id: m.id }]);
         });
         if (steps.length) out.push(['all', { t: 'steps', m: steps }]);
         this.matchBossToHeroes(out);
+        this.reportHealing(out);
         return out;
     }
 
@@ -588,7 +592,7 @@ export class FloorRoom {
     }
 
     // The server keeps each hero's health while they are on the floor and tells them of every wound.
-    // `from` is { monster } or { player }, and `kind` is 'blow', 'slam', 'charge', 'breath' or 'blast'.
+    // `from` is { monster } or { player }, and `kind` is 'blow', 'slam', 'charge', 'drop', 'frost', 'flood', 'breath' or 'blast'.
     hurt(player, damage, { monster = null, player: attacker = null, kind }, out) {
         const { hero, state } = player;
         hero.health = Math.max(0, hero.health - damage.afterArmor);
@@ -623,7 +627,7 @@ export class FloorRoom {
     }
 
     monsterList() {
-        return this.monsters.map((m) => ({ id: m.id, type: m.type.key, i: m.i, j: m.j, hp: m.hp, maxHp: m.type.maxHp, awake: m.awake, entered: m.entered || undefined, hidden: m.hidden || undefined, shut: m.shut || undefined, down: m.down || undefined, aloft: m.aloft || undefined, furious: m.furious || undefined, dead: m.dead }));
+        return this.monsters.map((m) => ({ id: m.id, type: m.type.key, i: m.i, j: m.j, hp: m.hp, maxHp: m.type.maxHp, awake: m.awake, entered: m.entered || undefined, hidden: m.hidden || undefined, shut: m.shut || undefined, down: m.down || undefined, aloft: m.aloft || undefined, furious: m.furious || undefined, called: m.called || undefined, dead: m.dead }));
     }
 }
 

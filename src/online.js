@@ -157,7 +157,7 @@ export const onlineMethods = {
                 }
                 continue;
             }
-            Object.assign(m, { i: state.i, j: state.j, hp: state.hp, awake: state.awake, entered: !!state.entered, shut: !!state.shut, down: !!state.down, aloft: !!state.aloft, furious: !!state.furious, move: null });
+            Object.assign(m, { i: state.i, j: state.j, hp: state.hp, awake: state.awake, entered: !!state.entered, shut: !!state.shut, down: !!state.down, aloft: !!state.aloft, furious: !!state.furious, called: !!state.called, move: null });
             if (m.type.lid) this.setLid(m, m.shut);
             if (isBoss(m.type) && BOSSES[m.type.key].hide) state.hidden ? this.coverUp(m) : this.uncover(m);
             if (state.maxHp) m.type = { ...m.type, maxHp: state.maxHp }; // a boss has more against more heroes
@@ -182,6 +182,8 @@ export const onlineMethods = {
     takeSurfaces(changes) {
         if (!this.waters || !Array.isArray(changes)) return;
         this.waters.apply(changes, this.time);
+        const flooded = changes.filter(([, , state]) => state === 'flood');
+        if (flooded.length) this.drawFlood(flooded.map(([i, j]) => ({ i, j })), flooded[0][3]);
         for (const [i, j] of changes) this.showSurface(i, j, this.waters.stateAt(i, j, this.time));
     },
 
@@ -560,10 +562,18 @@ const SERVER_MESSAGES = {
             this.bossRises(m);
         } else if (ev === 'furious' || ev === 'cooled') {
             this.bossFury(m, ev === 'furious');
+        } else if (ev === 'frost') {
+            this.bossFrost(m, marked);
+        } else if (ev === 'flood') {
+            this.bossFlood(m, marked);
+        } else if (ev === 'flooded') {
+            this.showFlood(m, marked);
+        } else if (ev === 'angered') {
+            this.bossAngered(m);
         } else if (ev === 'health') {
             m.type = { ...type, maxHp };
-            m.hp = hp;
-            if (!m.hidden) m.model.hurt(hp / maxHp);
+            m.hp = hp; // the bar at the top follows it; the one over its head at the next blow
+            if (!m.hidden && maxHp !== type.maxHp) m.model.hurt(hp / maxHp);
         } else if (ev === 'calmed') {
             m.type = { ...type, maxHp };
             Object.assign(m, { i, j });
@@ -597,6 +607,8 @@ const SERVER_MESSAGES = {
         if (m && kind === 'breath') label = { name: `${m.type.name}'s ${breathWords(m.type.breath).label}` };
         if (m && kind === 'slam') label = { name: `${m.type.name}'s slam` };
         if (m && kind === 'drop') label = { name: `${m.type.name}'s drop` };
+        if (m && kind === 'frost') label = { name: `${m.type.name}'s frost` };
+        if (m && kind === 'flood') label = { name: `${m.type.name}'s flood` };
         if (m && kind === 'charge') label = { name: `${m.type.name}'s charge` };
         if (m && kind === 'blast') label = { name: `${m.type.name}'s blast` };
         if (m && kind === 'acid') label = { name: `${m.type.name}'s acid` };

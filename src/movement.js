@@ -63,7 +63,8 @@ export const movementMethods = {
         this.net?.sendNow({ t: 'move', i: this.cell.i, j: this.cell.j }); // the shared dungeon checks every step
         this.audio.play('step');
         // Wading through a pool is slower, and splashy.
-        const wading = this.pools.has(cellKey(this.cell.i, this.cell.j)) && this.waters?.isWater(this.cell.i, this.cell.j, this.time) !== false; // not over ice, or a pool boiled dry
+        const flooded = this.time < (this.waters?.floods.get(cellKey(this.cell.i, this.cell.j)) ?? 0);
+        const wading = (flooded || this.pools.has(cellKey(this.cell.i, this.cell.j))) && this.waters?.isWater(this.cell.i, this.cell.j, this.time) !== false; // not over ice, or a pool boiled dry
         if (wading) {
             this.audio.play('splash');
             this.achieve('wading');

@@ -3,7 +3,7 @@
 // or that last went for you, else the nearest awake one you can see. These are FloorMap methods
 // (app.js adds them to the class), so `this` is the game.
 import { isWet } from './water.js';
-import { BOSSES, isBoss, isOpen, partnerOf } from './bosses.js';
+import { BOSSES, healingRate, isBoss, isOpen, partnerOf } from './bosses.js';
 import { BREATHS, breathWords } from './combat-rules.js';
 
 export const FOCUS_SECONDS = 6; // a monster you fought stays the target this long after the last blow
@@ -15,6 +15,7 @@ const INTENTS = {
     slam: 'Raising a slam! Get off the red squares',
     charge: 'About to charge! Get out of its line',
     drop: 'Dropping! Get off the red squares',
+    frost: 'Drawing a breath of frost! Get out of the water',
     pry: 'Prying a coffin open: strike now',
 };
 const URGENT = new Set([...Object.values(INTENTS).filter((words) => words !== INTENTS.pry), ...Object.values(BREATHS).map((b) => b.doing)]); // about to hit you: get out of the way
@@ -92,6 +93,7 @@ export const targetBannerMethods = {
         const name = boss ? BOSSES[m.type.key].title : capitalise(m.type.name);
         const partner = boss && partnerOf(m, this.monsters);
         if (partner) conditions.push(`${BOSSES[partner.type.key].title} ${partner.down ? 'is down' : `${Math.ceil((partner.hp / partner.type.maxHp) * 100)}%`}`);
+        if (boss && m.hp < m.type.maxHp && healingRate(m, this.waters, this.time)) conditions.push(BOSSES[m.type.key].bath ? 'Healing in the water' : 'Healing');
         const state = [...(boss ? [`${this.bossRank()} boss`] : []), doing, ...conditions].join(' · ');
         banner.hidden = false;
         banner.classList.toggle('boss', boss);

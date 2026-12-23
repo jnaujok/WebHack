@@ -68,7 +68,13 @@ among five chests, and only one of them is breathing.
 On floor 4 the Sexton's open coffins keep sending out skeletons until you shut them (E, or a blow). On
 floor 5 the Widow Upstairs climbs out of sight and drops on marked squares, and her webs hold your feet
 until you swing (Space). On floor 6 Lord and Lady Linen raise each other from the dead, so wear them down
-evenly and finish both within ten seconds. Until the deeper floors get bosses of their own, the Stairwell
+evenly and finish both within ten seconds.
+
+On floor 7 the Blockage heals while it soaks in its pool: pull the three drain levers (E, or a blow) to
+empty it. On floor 8 Old Rime freezes the water and anyone standing in it, but she can't stop on ice:
+stay on the far side of it when she charges and she ends up on her back. On floor 9 Hrungk, Grubb's boss,
+heals all the time unless he is wet, and his room floods every half minute, so get up on the platform and
+leave him in the water. Until the deeper floors get bosses of their own, the Stairwell
 Troll fills in.
 
 ## The shared dungeon (early test)

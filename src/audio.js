@@ -278,6 +278,10 @@ export function createAudio() {
         },
         beastDie: () => tone({ type: 'sawtooth', freq: 700, freqEnd: 200, duration: 0.45, gain: 0.1, filter: { type: 'lowpass', freq: 1800 }, vibrato: { rate: 9, depth: 40 } }),
         ratDie: () => tone({ type: 'square', freq: 2200, freqEnd: 1400, duration: 0.18, gain: 0.06, filter: { type: 'bandpass', freq: 2200 } }),
+        ghostDie: () => {
+            tone({ type: 'sine', freq: 620, freqEnd: 140, duration: 1.1, gain: 0.1, vibrato: { rate: 5, depth: 45 } });
+            noise({ duration: 0.8, gain: 0.05, type: 'bandpass', freq: 1200, freqEnd: 300, Q: 2, attack: 0.1 });
+        },
         bugDie: () => {
             noise({ duration: 0.18, gain: 0.2, type: 'bandpass', freq: 2600, Q: 2 });
             noise({ duration: 0.25, gain: 0.12, type: 'lowpass', freq: 600, delay: 0.05 });

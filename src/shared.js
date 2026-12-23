@@ -69,6 +69,9 @@ export const DEATH_SOUNDS = {
     scatterer: 'bugDie', broodGuardian: 'bugDie', brindleGrub: 'slimeDie', dangerDingo: 'beastDie', badLlama: 'beastDie',
     mindHorror: 'slimeDie', tusklingKnight: 'trollDie', literalFireAnt: 'bugDie', brindledVespa: 'bugDie',
     frenziedGerbil: 'ratDie', feralGoose: 'beastDie',
+    lichen: 'slimeDie', bookworm: 'bugDie', cryptHand: 'bugDie', barrowWight: 'skeletonDie', wailingShade: 'ghostDie',
+    giantEel: 'beastDie', electricEel: 'beastDie', jellyfish: 'slimeDie', crocodile: 'trollDie', giantCrab: 'bugDie', drownedSailor: 'skeletonDie',
+    hollowChorister: 'ghostDie', censerBearer: 'skeletonDie', glassGolem: 'skeletonDie',
 };
 export const HIT_SOUNDS = {
     skeleton: 'hitBone', slime: 'hitSlime', acidBlob: 'hitSlime', floatingEye: 'hitSlime', yellowMold: 'hitSlime',
@@ -81,6 +84,8 @@ export const HIT_SOUNDS = {
     queenQuota: 'hitBone', quotaWorker: 'hitBone', crumbPile: 'hitSlime', motherMildew: 'hitSlime', rootKnot: 'hitSlime',
     scatterer: 'hitBone', broodGuardian: 'hitBone', literalFireAnt: 'hitBone', brindledVespa: 'hitBone', brindleGrub: 'hitSlime',
     mindHorror: 'hitSlime', tusklingKnight: 'clank',
+    lichen: 'hitSlime', cryptHand: 'hitBone', barrowWight: 'hitBone', wailingShade: 'whiff', jellyfish: 'hitSlime', giantCrab: 'clank',
+    hollowChorister: 'whiff', glassGolem: 'clank',
 };
 // Explored squares within sight (the room you're in, and what your light reaches) are shown in
 // 3D; the rest of the explored map is drawn on parchment (parchment.js).

@@ -2,6 +2,7 @@
 // (Attack and damage rolls follow the DragonSpawn rules in character.js.)
 // No three.js / DOM dependencies, so it can be tested in Node.
 import { canMove } from './dungeon.js';
+import { BANDS } from './depth-bands.js';
 import { ARENA_SIZE, BOSSES, bossKeyFor, shuffleSquares, helpSquares } from './bosses.js';
 
 // Monsters as DragonSpawn-style stat blocks: health, dodge, attack bonus (added to the d20),
@@ -15,7 +16,7 @@ import { ARENA_SIZE, BOSSES, bossKeyFor, shuffleSquares, helpSquares } from './b
 // inert: never moves or attacks (it only hurts what touches it). noAttack: moves but never strikes.
 // passive: what happens to you when you hit it in melee ({ kind: 'acid' | 'paralyze' | 'spores',
 // sides, seconds }). poison: extra damage that armor doesn't stop. paralyze: seconds a hit freezes
-// you. pierce: this much of a blow's damage always gets past armor. hold: seconds a hit pins you in
+// you. pierce: this much of a blow's damage always gets past armor (with `graze`, only that often). hold: seconds a hit pins you in
 // place. explodes: damage dice to everything adjacent on death.
 // breath: a ranged attack down a straight row or column ({ count, sides, range, element:
 // 'fire' | 'cold' | 'acid' | 'mind', cooldown, style }); fire is reduced by Elemental Control -
@@ -23,6 +24,12 @@ import { ARENA_SIZE, BOSSES, bossKeyFor, shuffleSquares, helpSquares } from './b
 // regen: health regained per second. drain: its hit costs you half the uses (progress towards
 // training) of your most-practised skill, DragonSpawn's version of NetHack's level drain.
 // docile: ignores heroes until something hurts it.
+// band: at home on one depth band (depth-bands.js) and met nowhere else; `level` then says how far into
+// the band it starts. rooms: the room themes (decor.js) it keeps to, if it is particular.
+// swim: seconds a square takes it in water, when that is quicker than on land. waterbound: it lives in
+// the pools and never leaves the water (frozen in or boiled dry, it can only bite what comes to it).
+// shocks: a hit locks up a wet hero for this many seconds. grips, numbs: what its hold or its numbing
+// touch looks like, for the log.
 // steals: a hit takes a share of your coin and it teleports away. disguise: looks like a
 // treasure chest and lies still until you come next to it.
 // money: copper pieces dropped ([min, max]); potionChance: chance of also dropping a draught.
@@ -97,7 +104,7 @@ export const MONSTER_TYPES = {
         money: [0, 20], potionChance: 0.05, stepSeconds: 0.25, windup: 0.28, attackCooldown: 0.9, weight: 2, level: 5, pack: [2, 3],
     },
     giantBeetle: { // slow, heavily armored, bites hard
-        name: 'giant beetle', maxHp: 22, dodge: 1, attack: 3, damage: { count: 3, sides: 6, bonus: 0 }, armor: 8,
+        name: 'giant beetle', maxHp: 22, dodge: 1, attack: 3, damage: { count: 3, sides: 6, bonus: 0 }, armor: 7,
         money: [10, 60], potionChance: 0.12, stepSeconds: 0.7, windup: 0.55, attackCooldown: 1.6, weight: 1, level: 5,
     },
     ghoul: { // undead whose claws paralyze
@@ -136,7 +143,7 @@ export const MONSTER_TYPES = {
         money: [30, 120], potionChance: 0.12, stepSeconds: 0.75, windup: 0.45, attackCooldown: 1.3, weight: 2, level: 6,
     },
     gargoyle: {
-        name: 'gargoyle', maxHp: 26, dodge: 4, attack: 5, damage: { count: 2, sides: 6, bonus: 0 }, armor: 11,
+        name: 'gargoyle', maxHp: 26, dodge: 4, attack: 5, damage: { count: 2, sides: 6, bonus: 0 }, armor: 6,
         money: [20, 100], potionChance: 0.1, stepSeconds: 0.4, windup: 0.35, attackCooldown: 1.2, weight: 1, level: 6,
     },
     gelatinousCube: {
@@ -173,7 +180,7 @@ export const MONSTER_TYPES = {
         money: [150, 500], potionChance: 0.4, stepSeconds: 1.4, windup: 0.5, attackCooldown: 1.4, weight: 1, level: 8,
     },
     rockTroll: {
-        name: 'rock troll', maxHp: 42, dodge: 3, attack: 7, damage: { count: 3, sides: 6, bonus: 0 }, armor: 9, regen: 1,
+        name: 'rock troll', maxHp: 42, dodge: 3, attack: 7, damage: { count: 3, sides: 6, bonus: 0 }, armor: 7, regen: 1,
         money: [60, 240], potionChance: 0.25, stepSeconds: 0.45, windup: 0.5, attackCooldown: 1.4, weight: 1, level: 9,
     },
     vampire: {
@@ -303,11 +310,76 @@ export const MONSTER_TYPES = {
     },
     frenziedGerbil: { // fist-sized and adorable until the jaw opens; one is nothing, but there is never one
         name: 'frenzied gerbil', maxHp: 3, dodge: 6, attack: 4, damage: { sides: 6, bonus: 0 }, armor: 0,
-        money: [0, 4], potionChance: 0.02, stepSeconds: 0.14, windup: 0.16, attackCooldown: 0.7, weight: 2, level: 5, pack: [4, 7],
+        money: [0, 4], potionChance: 0.02, stepSeconds: 0.14, windup: 0.16, attackCooldown: 0.7, weight: 2, level: 5, pack: [4, 7], maxDepth: 12,
     },
     feralGoose: { // it was never going to be friendly
         name: 'feral goose', maxHp: 18, dodge: 5, attack: 4, damage: { count: 2, sides: 4, bonus: 1 }, armor: 1,
         money: [0, 20], potionChance: 0.06, stepSeconds: 0.2, windup: 0.24, attackCooldown: 0.8, weight: 2, level: 5, pack: [2, 3],
+    },
+    // ---- Creatures of the depth bands (depth-bands.js), each met only in its own ----
+    // The eels, the jellyfish, the crocodile and the wight are NetHack's; the rest are ours.
+    // The Upper Halls: what lives in old stores and shelves.
+    lichen: { // weak and slow, but it sticks to you
+        name: 'lichen', maxHp: 5, dodge: 0, attack: 2, damage: { sides: 2, bonus: 0 }, armor: 0, hold: 1.5, grips: 'sticks fast to you',
+        money: [0, 5], potionChance: 0.05, stepSeconds: 1.1, windup: 0.4, attackCooldown: 1.6, weight: 2, band: 'halls', rooms: ['cave', 'flooded', 'crypt'],
+    },
+    bookworm: { // as long as an arm, and it has read about people like you
+        name: 'bookworm', maxHp: 7, dodge: 1, attack: 2, damage: { sides: 6, bonus: 0 }, armor: 1,
+        money: [5, 45], potionChance: 0.1, stepSeconds: 0.55, windup: 0.35, attackCooldown: 1.1, weight: 3, band: 'halls', rooms: ['library', 'storeroom'], pack: [1, 2],
+    },
+    // The Crypts: the dead, whole and in part.
+    cryptHand: { // a severed hand; where there is one there are several
+        name: 'crawling hand', maxHp: 6, dodge: 5, attack: 3, damage: { sides: 4, bonus: 1 }, armor: 0, undead: true,
+        money: [0, 40], potionChance: 0.02, stepSeconds: 0.22, windup: 0.2, attackCooldown: 0.9, weight: 3, band: 'crypts', pack: [3, 5],
+    },
+    barrowWight: { // a dead lord in his grave goods; his cold blade takes what you have learned
+        name: 'barrow wight', maxHp: 22, dodge: 3, attack: 4, damage: { sides: 8, bonus: 1 }, armor: 4, blade: true, undead: true, drain: true,
+        money: [60, 260], potionChance: 0.15, stepSeconds: 0.45, windup: 0.4, attackCooldown: 1.3, weight: 2, band: 'crypts',
+    },
+    wailingShade: { // hard to hit, and it does not need to touch you
+        name: 'wailing shade', maxHp: 13, dodge: 8, attack: 3, damage: { sides: 6, bonus: 0 }, armor: 0, undead: true,
+        breath: { count: 1, sides: 8, range: 5, element: 'mind', style: 'wail', cooldown: 5 },
+        money: [0, 30], potionChance: 0.1, stepSeconds: 0.4, windup: 0.6, attackCooldown: 1.3, weight: 2, level: 5, band: 'crypts',
+    },
+    // The Drowned Caves: what swims, and what was left in the water too long.
+    giantEel: { // it waits in the pool, and it does not let go
+        name: 'giant eel', maxHp: 30, dodge: 4, attack: 5, damage: { count: 2, sides: 6, bonus: 0 }, armor: 2, hold: 2, grips: 'coils round your legs',
+        money: [0, 60], potionChance: 0.1, stepSeconds: 0.2, windup: 0.35, attackCooldown: 1.4, weight: 3, band: 'drowned', waterbound: true,
+    },
+    electricEel: { // its bite runs through anyone who is wet
+        name: 'electric eel', maxHp: 26, dodge: 4, attack: 5, damage: { count: 2, sides: 5, bonus: 0 }, armor: 1, shocks: 1.2,
+        money: [0, 60], potionChance: 0.1, stepSeconds: 0.22, windup: 0.45, attackCooldown: 1.8, weight: 2, level: 8, band: 'drowned', waterbound: true,
+    },
+    jellyfish: { // slow, silent, and numbing
+        name: 'jellyfish', maxHp: 18, dodge: 1, attack: 4, damage: { sides: 6, bonus: 0 }, armor: 0, paralyze: 0.9, numbs: 'stinging threads numb you',
+        money: [0, 10], potionChance: 0.05, stepSeconds: 0.8, windup: 0.5, attackCooldown: 2.0, weight: 2, band: 'drowned', waterbound: true, pack: [1, 2],
+    },
+    crocodile: { // a log on land, an arrow in water
+        name: 'crocodile', maxHp: 36, dodge: 2, attack: 5, damage: { count: 3, sides: 4, bonus: 0 }, armor: 4, swim: 0.2,
+        money: [0, 80], potionChance: 0.1, stepSeconds: 0.5, windup: 0.5, attackCooldown: 1.5, weight: 3, band: 'drowned', rooms: ['flooded', 'fountain', 'cave'],
+    },
+    giantCrab: { // a shell to blunt your blade on
+        name: 'giant crab', maxHp: 24, dodge: 2, attack: 5, damage: { count: 2, sides: 4, bonus: 1 }, armor: 6, swim: 0.3,
+        money: [0, 50], potionChance: 0.08, stepSeconds: 0.36, windup: 0.4, attackCooldown: 1.3, weight: 3, band: 'drowned', pack: [1, 2],
+    },
+    drownedSailor: { // the crew of something that went down here, still on watch
+        name: 'drowned sailor', maxHp: 26, dodge: 2, attack: 5, damage: { count: 2, sides: 4, bonus: 0 }, armor: 3, undead: true, swim: 0.4,
+        money: [30, 140], potionChance: 0.15, stepSeconds: 0.6, windup: 0.4, attackCooldown: 1.2, weight: 3, band: 'drowned', pack: [2, 3],
+    },
+    // The Sunken Cathedral: the congregation, and the furnishings.
+    hollowChorister: { // an empty robe that sings, always in parts
+        name: 'hollow chorister', maxHp: 26, dodge: 4, attack: 6, damage: { sides: 8, bonus: 0 }, armor: 2, undead: true,
+        breath: { count: 1, sides: 6, range: 5, element: 'mind', style: 'hymn', cooldown: 7 },
+        money: [20, 120], potionChance: 0.1, stepSeconds: 0.45, windup: 0.6, attackCooldown: 1.3, weight: 3, band: 'cathedral', pack: [2, 3],
+    },
+    censerBearer: { // swings a brass censer, and the smoke in it burns
+        name: 'censer bearer', maxHp: 46, dodge: 3, attack: 7, damage: { count: 2, sides: 6, bonus: 1 }, armor: 5, undead: true,
+        breath: { count: 2, sides: 6, range: 4, element: 'fire', style: 'incense', cooldown: 5 },
+        money: [80, 320], potionChance: 0.25, stepSeconds: 0.55, windup: 0.5, attackCooldown: 1.4, weight: 2, band: 'cathedral',
+    },
+    glassGolem: { // a saint out of a window, walking: NetHack's glass golem, stained
+        name: 'stained glass golem', maxHp: 58, dodge: 1, attack: 8, damage: { count: 3, sides: 5, bonus: 0 }, armor: 5,
+        money: [60, 300], potionChance: 0.15, stepSeconds: 0.6, windup: 0.6, attackCooldown: 1.7, weight: 2, level: 11, band: 'cathedral', rooms: ['hall', 'library', 'fountain'],
     },
     grubb: { // the boss of floor 1 (bosses.js has his slam and his picket line)
         name: 'shop steward', maxHp: 50, dodge: 2, attack: 2, damage: { sides: 4, bonus: 0 }, armor: 3,
@@ -476,19 +548,39 @@ const cellKey = (i, j) => `${i},${j}`;
  * The floors a monster type appears on: { min, max }. NetHack's monsters follow NetHack 3.6's
  * generation window: a monster is made only if its level is at most (experience level + depth) / 2
  * and at least depth / 6. DragonSpawn has no experience levels, and a NetHack hero's level keeps
- * roughly in step with depth, so the cap is taken as the depth itself. So a level 5 wolf first
- * appears on floor 5, and level 0 jackals stop appearing below floor 5.
+ * roughly in step with depth, so the cap is taken as the depth itself: a level 5 wolf first appears
+ * on floor 5. NetHack lets weak monsters linger much longer than we do. Here they give way to worse
+ * things about two floors for every level down from floor 8, so jackals stop after floor 8, hill orcs
+ * after floor 12 and wolves after floor 18. Only the strongest (LASTING_LEVEL) never stop.
  */
+const LASTING_LEVEL = 9;
 export function spawnDepths(type) {
-    if (type.level === undefined) return { min: type.minDepth ?? 1, max: Infinity };
-    return { min: Math.max(1, type.level), max: 6 * type.level + 5 };
+    const level = type.level ?? 0;
+    const min = Math.max(1, type.level ?? type.minDepth ?? 1);
+    if (type.band) {
+        const next = BANDS[BANDS.findIndex((band) => band.key === type.band) + 1];
+        return { min: Math.max(min, BANDS.find((band) => band.key === type.band).from), max: next ? next.from - 1 : Infinity };
+    }
+    if (!type.weight) return { min, max: Infinity }; // bosses and their helpers go where their fight is
+    return { min, max: type.maxDepth ?? (level >= LASTING_LEVEL ? Infinity : 2 * level + 8) };
 }
 
-function pickWeighted(random, depth = 1) {
-    const types = Object.values(MONSTER_TYPES).filter((t) => {
-        const { min, max } = spawnDepths(t);
-        return t.weight > 0 && depth >= min && depth <= max;
-    });
+/** Whether an ordinary monster of this type can turn up on floor `depth`. */
+export function livesOn(type, depth) {
+    const { min, max } = spawnDepths(type);
+    return type.weight > 0 && depth >= min && depth <= max;
+}
+
+const NATIVE_SHARE = 0.45; // of the groups on a floor that are the band's own creatures, where a room suits any
+
+// A type for one group in a room of theme `theme` with `water` squares of pool: often one of the
+// band's own creatures, else anything that wanders these depths.
+function pickType(random, depth, theme, water) {
+    const suits = (t) => (!t.rooms || t.rooms.includes(theme)) && (!t.waterbound || water >= Math.max(2, t.pack?.[1] ?? 1));
+    const about = Object.values(MONSTER_TYPES).filter((t) => livesOn(t, depth));
+    const natives = about.filter((t) => t.band && suits(t));
+    const wanderers = about.filter((t) => !t.band);
+    const types = natives.length && (!wanderers.length || random() < NATIVE_SHARE) ? natives : wanderers;
     let roll = random() * types.reduce((sum, t) => sum + t.weight, 0);
     for (const type of types) {
         roll -= type.weight;
@@ -558,19 +650,42 @@ export function planLevel(dungeon, startRoom, start, random = Math.random) {
     return { startRoom, bossRoom, shopRoom, stairs, merchant: shopRoom === null ? null : centre(dungeon.rooms[shopRoom]) };
 }
 
-/** Deeper monsters are tougher, better armoured, more accurate, and carry more money. */
+/** A weak blow that finds no way past good armor still can from this floor down (see scaleMonsterType). */
+export const GRAZE_FROM = 5;
+const GRAZE_DAMAGE = 6; // a glancing blow does a sixth of the monster's average damage, and at least 1
+
+/** The average damage of a blow, before armor. */
+const averageDamage = ({ count = 1, sides, bonus }) => (count * (sides + 1)) / 2 + bonus;
+
+/**
+ * Deeper monsters are tougher, better armoured, more accurate, and carry more money.
+ * Stat blocks are written for the floor a monster first appears on; it grows from there.
+ *
+ * Health grows by 30% of the stat block a floor, and by half that for ordinary monsters after six floors.
+ * Heroes' armor grows faster than their weapons do, so ordinary monsters get little more armor (or
+ * they would take minutes to kill) but learn to find the gaps in the hero's: `graze` is the chance
+ * that a blow the armor would have stopped does `pierce` damage anyway. Packs graze less, because
+ * several strike at once, and so do monsters whose touch does more than wound. Bosses and their helpers (weight 0) keep the steeper growth their fights are tuned to.
+ */
 export function scaleMonsterType(type, depth) {
-    // Stat blocks are written for the floor a monster first appears on; it grows from there.
     const d = Math.max(0, depth - spawnDepths(type).min);
-    return {
+    const wild = type.weight > 0;
+    const scaled = {
         ...type,
-        maxHp: Math.round(type.maxHp * (1 + 0.3 * d)),
-        attack: type.attack + Math.ceil(d * 0.75),
-        dodge: type.dodge + Math.floor(d / 2),
-        armor: type.armor + Math.floor(d / 2),
+        maxHp: Math.round(type.maxHp * (1 + 0.3 * d - (wild ? 0.15 * Math.max(0, d - 6) : 0))),
+        attack: type.attack + (wild ? Math.floor(d / 3) : Math.ceil(d * 0.75)),
+        dodge: type.dodge + Math.floor(d / (wild ? 4 : 2)),
+        armor: type.armor + Math.floor(d / (wild ? 4 : 2)),
         damage: { ...type.damage, bonus: type.damage.bonus + Math.floor(d / 2) },
         money: type.money.map((v) => Math.round(v * (1 + 0.4 * d))),
     };
+    if (wild && depth >= GRAZE_FROM && !type.pierce && !type.inert && !type.noAttack) {
+        const pack = type.pack?.[1] ?? 1;
+        scaled.pierce = Math.max(1, Math.round(averageDamage(scaled.damage) / GRAZE_DAMAGE));
+        const venomous = type.poison || type.paralyze || type.hold; // a scratch from these is bad enough
+        scaled.graze = pack >= 3 || venomous ? 0.2 : pack === 2 ? 0.35 : 0.5;
+    }
+    return scaled;
 }
 
 /**
@@ -611,7 +726,7 @@ function farthestFirst(seats, n, sitting, most) {
 /**
  * Places monsters in every room except the start and shop rooms: 0-2 regular monsters per room
  * (one more in big rooms). The boss room holds only the floor's boss, beside the stairs it
- * guards, and the crowd that belongs to it (bosses.js).
+ * guards, and the crowd that belongs to it (bosses.js). Many are the depth band's own creatures.
  * Stats scale with `depth`.
  */
 export function spawnMonsters(dungeon, plan, start, depth = 1, random = Math.random) {
@@ -619,11 +734,12 @@ export function spawnMonsters(dungeon, plan, start, depth = 1, random = Math.ran
     const taken = new Set([cellKey(start.i, start.j), cellKey(plan.stairs.i, plan.stairs.j)]);
     if (plan.merchant) taken.add(cellKey(plan.merchant.i, plan.merchant.j));
 
-    const place = (room, baseType) => {
+    const poolIn = (room) => (plan.decor?.pools ?? []).filter(([i, j]) => i >= room.x && i < room.x + room.width && j >= room.y && j < room.y + room.height);
+    const place = (room, baseType, pool) => {
         const type = scaleMonsterType(baseType, depth);
         for (let attempt = 0; attempt < 20; attempt++) {
-            const i = randInt(random, room.x, room.x + room.width - 1);
-            const j = randInt(random, room.y, room.y + room.height - 1);
+            const [i, j] = type.waterbound ? pool[randInt(random, 0, pool.length - 1)]
+                : [randInt(random, room.x, room.x + room.width - 1), randInt(random, room.y, room.y + room.height - 1)];
             if (taken.has(cellKey(i, j)) || !isFloor(dungeon, i, j)) continue;
             taken.add(cellKey(i, j));
             monsters.push({ id: monsters.length, type, hp: type.maxHp, i, j, awake: false });
@@ -634,11 +750,12 @@ export function spawnMonsters(dungeon, plan, start, depth = 1, random = Math.ran
     dungeon.rooms.forEach((room, index) => {
         if (index === plan.startRoom || index === plan.shopRoom || index === plan.bossRoom) return;
         const count = randInt(random, 0, 2) + (room.width * room.height > 60 ? 1 : 0);
+        const pool = poolIn(room);
         for (let n = 0; n < count; n++) {
-            const type = pickWeighted(random, depth);
+            const type = pickType(random, depth, plan.decor?.themes[index], pool.length);
             const [least, most] = type.pack ?? [1, 1];
             const group = randInt(random, least, most);
-            for (let k = 0; k < group; k++) place(room, type);
+            for (let k = 0; k < group; k++) place(room, type, pool);
         }
     });
     const post = bossPost(dungeon, plan, start);

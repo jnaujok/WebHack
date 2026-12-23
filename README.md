@@ -14,6 +14,9 @@ and served by a small Express server.
   Sunken Cathedral (10-12, great lit halls) and the Foundry (13 on, forges, anvils and sparks), each with its own room mix, light and air.
 - **NetHack bestiary:** kobolds, jackals, hill orcs, floating eyes, gelatinous cubes, liches and
   more, with stats drawn from NetHack (see [`NethackMonsters.md`](NethackMonsters.md)).
+- **Creatures of their own on every stretch of the dungeon:** bookworms in the halls, crawling hands and
+  barrow wights in the crypts, eels, jellyfish and crocodiles in the flooded caves, hollow choristers and
+  stained glass golems in the cathedral. Whatever you meet has the health and bite for its floor.
 - **Guests from Dungeon Crawler Carl:** frenzied gerbils, lava-spitting llamas, danger dingoes, feral
   geese and other creatures from Matt Dinniman's books.
 - **Real-time combat and spells**, caltrops and traps, prayer, and stuns from heavy blows.
@@ -202,7 +205,7 @@ src/                Game code (ES modules loaded directly by the browser)
                     module of FloorMap methods per part of the game)
   dungeon.js        Level generation
   combat.js         Combat rules
-  monsters.js       Monster definitions
+  monsters.js       Monster models (themed-monsters.js: the depth bands' own creatures)
   gallery-page.js   The Rogues' Gallery (/gallery.html); gallery.js works out its grid
   inventory.js      Inventory and hotbar
   touch-controls.js On-screen controls for phones and tablets

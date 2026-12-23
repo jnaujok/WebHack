@@ -13,6 +13,7 @@ import { SKILLS, SPELLS, CALLINGS, defaultBody, formatMoney, lightRadius, markUs
 import { spellFatigue, SHOCK_RANGE, SNARE_HOLD_SECONDS } from './ability-rules.js';
 import { SHOCK_STUN_SECONDS, FROZEN_FEET_SECONDS } from './water.js';
 import { RIPOSTE_SECONDS, breathWords } from './combat-rules.js';
+import { stepTime } from './monster-ai.js';
 import { SEARCHABLE } from './inventory.js';
 import { ACHIEVEMENTS } from './achievements.js';
 import { BOSSES, isBoss, livingBoss } from './bosses.js';
@@ -500,7 +501,7 @@ const SERVER_MESSAGES = {
             if (i !== m.i || j !== m.j) m.facing = Math.atan2(i - m.i, j - m.j);
             m.i = i;
             m.j = j;
-            m.move = { from: m.model.group.position.clone(), to: this.cellToWorld(i, j), t: 0 };
+            m.move = { from: m.model.group.position.clone(), to: this.cellToWorld(i, j), t: 0, seconds: stepTime(m.type, this.waters?.isWater(i, j, this.time)) };
             this.checkTrap(m);
         }
     },

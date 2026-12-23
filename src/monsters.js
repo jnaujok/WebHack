@@ -11,12 +11,14 @@ import {
     generatedMonsterPaths, hasGeneratedModel, createGeneratedRig, holdInHand, swingPose, bitePose, insectBitePose, wormStrikePose, tentacleLashPose, flinchPose, applyTurns, FALLEN_TURNS,
     WALK_SPEED_PER_LEG, RUN_SPEED_PER_LEG,
 } from './generated-characters.js';
-import { MONSTER_TYPES, spawnDepths } from './combat.js';
+import { MONSTER_TYPES, livesOn } from './combat.js';
+import { themedBuilders } from './themed-monsters.js';
 
 const CHEST = 'fantasy-props/Chest_Wood.gltf'; // the large mimic's disguise (1.28 m wide)
 
 const lambert = (color, extra = {}) => new THREE.MeshLambertMaterial({ color, ...extra });
 const UP = new THREE.Vector3(0, 1, 0);
+const HURT_GLOW = new THREE.Color().setRGB(0.9, 0, 0);
 const glow = (color) => new THREE.MeshBasicMaterial({ color }); // eyes that shine in the dark
 
 function part(parent, geometry, material, x = 0, y = 0, z = 0) {
@@ -1049,6 +1051,9 @@ Object.assign(BUILDERS, {
     },
 });
 
+// The depth bands' own creatures (themed-monsters.js).
+Object.assign(BUILDERS, themedBuilders({ part, joint, lambert, glow }));
+
 function createProceduralMonster(typeName) {
     const group = new THREE.Group(); // positioned and turned by the game
     const lunge = joint(group, 0, 0, 0); // pushed forward during attacks
@@ -1073,7 +1078,7 @@ function createProceduralMonster(typeName) {
     // Hit flash uses each material's emissive colour (per-monster materials, so only this one glows).
     const flashMaterials = [];
     body.traverse((o) => {
-        if (o.isMesh && o.material.emissive) flashMaterials.push(o.material);
+        if (o.isMesh && o.material.emissive) flashMaterials.push({ material: o.material, own: o.material.emissive.clone() });
     });
 
     let time = Math.random() * 10;
@@ -1113,7 +1118,7 @@ function createProceduralMonster(typeName) {
         if (hurtTime >= 0) {
             hurtTime += dt;
             const strength = Math.max(0, 1 - hurtTime / HURT_SECONDS);
-            for (const m of flashMaterials) m.emissive.setRGB(strength * 0.9, 0, 0);
+            for (const { material, own } of flashMaterials) material.emissive.copy(own).lerp(HURT_GLOW, strength); // and back to its own glow
             if (strength === 0) hurtTime = -1;
         }
         if (heat > 0 && hurtTime < 0) for (const m of flashMaterials) m.emissive.setRGB(0.6 * heat, 0.13 * heat, 0.01 * heat);
@@ -1191,6 +1196,21 @@ const RIGGED = {
     },
     // Tuskling knight: a stout pink-skinned orc with a sword.
     tusklingKnight: { path: 'fantasy-races/Orc_Male.glb', tint: 0xf0b0a0, weapon: { path: 'fantasy-props/Sword_Bronze.gltf', bone: 'hand_r' } },
+    // The barrow wight: a hooded lord, grave-pale, with the sword he was buried with.
+    barrowWight: {
+        path: 'base-characters/Superhero_Male_FullBody.gltf',
+        head: 'SuperHero_Male',
+        clothes: ['character-outfits/outfits/Male_Ranger.gltf'],
+        tint: 0x86a8b8,
+        weapon: { path: 'fantasy-props/Sword_Bronze.gltf', bone: 'hand_r' },
+    },
+    // The drowned sailor: a man in work clothes, gone the green of pond water.
+    drownedSailor: {
+        path: 'base-characters/Superhero_Male_FullBody.gltf',
+        head: 'SuperHero_Male',
+        clothes: ['character-outfits/outfits/Male_Peasant.gltf', 'base-characters/hair/Hair_SimpleParted.gltf'],
+        tint: 0x6aa898,
+    },
     troll: {
         path: 'fantasy-races/Orc_Male.glb',
         scale: 1.35,
@@ -1561,7 +1581,7 @@ export function floorMonsterModelPaths(depth, available) {
     const cast = new Set([bossKeyFor(depth), partner, crowd?.type, calls?.type, coffins?.type, larder?.type, ...(rounds ?? []).map((round) => round.guest), flit?.to === 'dark' && BAT].filter(Boolean)
         .flatMap((key) => [key, MONSTER_TYPES[key].look, MONSTER_TYPES[key].kin].filter(Boolean)));
     return Object.values(MONSTER_TYPES)
-        .filter((type) => type.key === 'troll' || cast.has(type.key) || (depth >= spawnDepths(type).min && depth <= spawnDepths(type).max))
+        .filter((type) => type.key === 'troll' || cast.has(type.key) || livesOn(type, depth))
         .flatMap((type) => generatedMonsterPaths(type.key).filter((path) => have.has(path)));
 }
 

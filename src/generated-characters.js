@@ -58,10 +58,13 @@ export const INSECT_BONES = [
 export const WORM_BONES = ['Hips', 'Spine', 'Spine1', 'Spine2', 'Head', 'Tail', 'Tail1', 'Tail2', 'Tail3'];
 /** A floating body with tentacles (guide 4.4): body, head and eight tentacles of four bones. */
 export const TENTACLED_BONES = ['Hips', 'Head', ...[1, 2, 3, 4, 5, 6, 7, 8].flatMap((t) => [1, 2, 3, 4].map((b) => `Tentacle${t}_${b}`))];
+/** A body without limbs (guide 4.4): a root and six lobes. Floaters use the same bones. */
+export const BLOB_BONES = ['Hips', 'Top', 'Bottom', 'LeftSide', 'RightSide', 'FrontSide', 'BackSide'];
 /** Which body plan a skeleton's bone names belong to, and the bones that plan must have. */
 export function bodyPlan(has) {
     if (has('LeftLeg1Upper')) return { plan: 'insect', bones: INSECT_BONES };
     if (has('Tentacle1_1')) return { plan: 'tentacled', bones: TENTACLED_BONES };
+    if (has('FrontSide')) return { plan: 'blob', bones: BLOB_BONES };
     if (has('Tail3') && !has('LeftArm')) return { plan: 'worm', bones: WORM_BONES };
     return { plan: 'skeleton', bones: GENERATED_BONES };
 }
@@ -317,6 +320,7 @@ export function createGeneratedRig(path) {
     const insect = plan === 'insect';
     const worm = plan === 'worm';
     const tentacled = plan === 'tentacled';
+    const blob = plan === 'blob';
     const bones = Object.fromEntries(boneNames.map((name) => [name, character.getObjectByName(name)]));
     const rest = boneNames.map((name) => [bones[name], bones[name].quaternion.clone()]);
     // A humanoid has grip points, even with a tail or wings of its own (guide 2.8 extras).
@@ -384,6 +388,9 @@ export function createGeneratedRig(path) {
         insect,
         worm,
         tentacled,
+        blob,
+        // A blob's own Attack clip (it rears up and falls forward), played once per attack.
+        attackAction: blob && clip('Attack') ? Object.assign(mixer.clipAction(clip('Attack')), { loop: THREE.LoopOnce, clampWhenFinished: false }) : null,
         walkSpeed: walkSpeed > 0 ? walkSpeed : undefined,
         runSpeed: runSpeed > 0 ? runSpeed : undefined,
         resetPose: () => {

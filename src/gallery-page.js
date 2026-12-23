@@ -31,7 +31,7 @@ const camera = new THREE.PerspectiveCamera(FIELD, 1, 0.01, 200);
 
 const capitalised = (text) => text[0].toUpperCase() + text.slice(1);
 const element = (tag, className, text = '') => Object.assign(document.createElement(tag), { className, textContent: text });
-const metres = (height) => (height < 1 ? `${Math.round(height * 100)} cm` : `${height.toFixed(1)} m`);
+const metres = (height) => (height < 0.995 ? `${Math.round(height * 100)} cm` : `${height.toFixed(1)} m`);
 
 // ---- The grid ----
 

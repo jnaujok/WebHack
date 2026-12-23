@@ -150,9 +150,22 @@ for (const side of ['Left', 'Right']) {
     check(`${side} hand swings forward (z ${before[side].z.toFixed(2)} -> ${after.z.toFixed(2)})`, after.z > before[side].z + 0.3);
     check(`${side} hand keeps its side`, Math.sign(after.x) === Math.sign(before[side].x));
 }
-rig.resetPose();
-rig.mixer.update(0); // as each frame does: back to rest, then the clips pose it again
-check('resetPose and the next mixer update put the arm back', handAt('Right').distanceTo(before.Right) < 0.005);
+rig.pose(0); // as each frame does
+check('the next pose puts the arm back', handAt('Right').distanceTo(before.Right) < 0.005);
+{
+    const held = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), 0.7);
+    const still = new THREE.AnimationClip('Still', 1, [new THREE.QuaternionKeyframeTrack('RightArm.quaternion', [0, 1], [...held.toArray(), ...held.toArray()])]);
+    const statue = gen.createGeneratedRig('generated/monsters/goblin.glb');
+    for (const loop of new Set([statue.idle, statue.walk, statue.run])) loop.stop();
+    statue.mixer.clipAction(still).play();
+    let worst = 0;
+    for (let k = 0; k < 30; k++) {
+        statue.pose(1 / 60);
+        worst = Math.max(worst, statue.bones.RightArm.quaternion.angleTo(held));
+        if (k % 3 === 0) gen.turnBone(statue.character, statue.bones.RightArm, gen.AXIS_X, -1); // a swing
+    }
+    check(`a bone the clip holds still never flashes the rest pose (${worst.toFixed(3)} rad off)`, worst < 0.001);
+}
 
 // A monster from the generated model: it swings, flinches, falls and goes.
 const monster = createMonsterModel('goblin', 0.3);

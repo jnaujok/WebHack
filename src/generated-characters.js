@@ -139,7 +139,7 @@ const _inverse = new THREE.Quaternion();
 /**
  * Turns `bone` by `angle` (radians) about `axis` given in the character's own space (+x its left,
  * +y up, +z forward), whatever the bone's own axes are. Children follow. Call it after the
- * mixer has posed the frame; the next mixer update (or resetPose) puts the bone back.
+ * mixer has posed the frame; the rig's next pose() puts the bone back.
  */
 export function turnBone(character, bone, axis, angle) {
     if (!bone || !angle) return;
@@ -330,9 +330,9 @@ const backwards = new Map(); // path -> isBackwards, worked out once for each fi
 
 /**
  * Sets up a copy of a generated model: { character, mixer, idle, walk, run, bones, height, hipHeight,
- * creature, winged, backwards, insect, worm, tentacled, walkSpeed?, runSpeed?, resetPose() }. walk and run are the same action when the file has no Run clip. The loops all play;
- * the caller sets their weights. resetPose() puts the procedurally turned bones back to rest, for
- * bones that no clip drives (call it before mixer.update).
+ * creature, winged, backwards, insect, worm, tentacled, walkSpeed?, runSpeed?, pose(dt) }. walk and run are the same action when the file has no Run clip. The loops all play;
+ * the caller sets their weights. pose(dt) undoes the game's own bone turns and advances the clips;
+ * call it once a frame instead of mixer.update.
  */
 export function createGeneratedRig(path) {
     const character = getModel(path);
@@ -348,7 +348,7 @@ export function createGeneratedRig(path) {
     const tentacled = plan === 'tentacled';
     const blob = plan === 'blob';
     const bones = Object.fromEntries(boneNames.map((name) => [name, character.getObjectByName(name)]));
-    const rest = boneNames.map((name) => [bones[name], bones[name].quaternion.clone()]);
+    const turnable = boneNames.map((name) => bones[name]); // the bones the game may turn on top of the clips
     // A humanoid has grip points, even with a tail or wings of its own (guide 2.8 extras).
     const humanoid = plan === 'skeleton' && !!character.getObjectByName('LeftHandGrip');
     // A four-legged creature (the harness guide's M7 rig) has a tail; its front legs are the arm bones.
@@ -364,7 +364,7 @@ export function createGeneratedRig(path) {
     const turned = isQuadruped && backwards.get(path);
     if (turned) {
         const [neck, head] = TAIL_BONES.map((name) => character.getObjectByName(name));
-        for (const bone of [neck, head]) if (bone) rest.push([bone, bone.quaternion.clone()]);
+        for (const bone of [neck, head]) if (bone) turnable.push(bone);
         Object.assign(bones, { Neck: neck, Head: head, Spine: undefined, Spine1: undefined, Spine2: undefined }); // the spine leads to its hind legs
         character.rotation.y = Math.PI;
     }
@@ -399,6 +399,7 @@ export function createGeneratedRig(path) {
     // where it should for the pose seen most: Idle lowers the arms from the rest A-pose, which would
     // otherwise tilt a held staff outwards.
     mixer.update(0);
+    const posed = turnable.map((bone) => [bone, bone.quaternion.clone()]); // what the clips last set
     function once(oneClip) {
         return oneClip ? Object.assign(mixer.clipAction(oneClip), { loop: THREE.LoopOnce, clampWhenFinished: false }) : null;
     }
@@ -427,8 +428,13 @@ export function createGeneratedRig(path) {
         gape: mimic && clip('Gape') ? mixer.clipAction(clip('Gape')) : null,
         walkSpeed: walkSpeed > 0 ? walkSpeed : undefined,
         runSpeed: runSpeed > 0 ? runSpeed : undefined,
-        resetPose: () => {
-            for (const [bone, q] of rest) bone.quaternion.copy(q);
+        // Poses the next frame. The bones go back to what the clips last set (undoing the game's own
+        // turns) before the mixer runs: three.js writes a bone only when its mixed value changes, so
+        // putting it back to rest instead would leave it there for every frame the clip holds it still.
+        pose: (dt) => {
+            for (const [bone, q] of posed) bone.quaternion.copy(q);
+            mixer.update(dt);
+            for (const [bone, q] of posed) q.copy(bone.quaternion);
         },
     };
 }

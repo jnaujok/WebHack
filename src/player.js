@@ -541,7 +541,7 @@ function createGeneratedWarrior({ path, torchRadius, calling, weapon: carried, b
     const root = new THREE.Group(); // positioned and turned by the game
     const fall = joint(root, 0, 0, 0); // tipped over when the hero falls
     const rig = createGeneratedRig(path);
-    const { character, mixer, idle, run } = rig;
+    const { character, idle, run } = rig;
     fall.add(character);
     if (run !== rig.walk) rig.walk.setEffectiveWeight(0);
 
@@ -596,8 +596,7 @@ function createGeneratedWarrior({ path, torchRadius, calling, weapon: carried, b
 
     function update(dt, moving) {
         walking += ((moving && !dying ? 1 : 0) - walking) * Math.min(1, dt * 12);
-        rig.resetPose();
-        mixer.update(dt);
+        rig.pose(dt);
         idle.setEffectiveWeight(1 - walking);
         run.setEffectiveWeight(walking);
         torchArm += ((dying ? 0 : 1) - torchArm) * Math.min(1, dt * 4);

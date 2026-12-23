@@ -9,7 +9,7 @@ import { bossOf, rerunFor } from './reruns.js';
 import * as THREE from 'three';
 import { getModel, isLoaded, characterClips, attachSkinned, attachAtRest, trimToBones, ANIMATION_LIBRARY } from './models.js';
 import {
-    generatedMonsterPaths, hasGeneratedModel, createGeneratedRig, holdInHand, swingPose, bitePose, insectBitePose, wormStrikePose, tentacleLashPose, flinchPose, applyTurns, FALLEN_TURNS,
+    generatedMonsterPaths, generatedBarePath, hasGeneratedModel, createGeneratedRig, holdInHand, swingPose, bitePose, insectBitePose, scorpionStingPose, wormStrikePose, tentacleLashPose, flinchPose, applyTurns, FALLEN_TURNS,
     WALK_SPEED_PER_LEG, RUN_SPEED_PER_LEG,
 } from './generated-characters.js';
 import { MONSTER_TYPES, livesOn } from './combat.js';
@@ -1434,6 +1434,9 @@ const RIGGED = {
 // primitive weapon is part of the primitive body).
 const GENERATED_GEAR = {
     skeleton: { weapon: { path: 'fantasy-props/Sword_Bronze.gltf' } }, // its rusty sword
+    // Floaters (the harness's floater body) are modelled on the floor; `float` lifts them (metres).
+    floatingEye: { float: 0.85 }, // its middle at about head height, as the built-in eye
+    gasSpore: { float: 0.55 },
 };
 const SWORD_IMPACT = 0.45; // seconds into Sword_Attack when the blade comes down (measured from the hand's path)
 const WALK_SPEED = 1.5; // m/s the Walk_Loop clip covers for a human-sized character
@@ -1625,6 +1628,7 @@ function createRiggedMonster(spec, stepSeconds) {
  * and death added by turning bones (the harness makes no other clips). It keeps the weapon its
  * rigged stand-in carries (`spec`, from RIGGED, may be undefined), in its right hand.
  */
+const _facing = new THREE.Quaternion();
 function createGeneratedMonster(path, spec, stepSeconds) {
     const group = new THREE.Group();
     const fall = joint(group, 0, 0, 0); // tipped over and sunk when it dies
@@ -1645,7 +1649,7 @@ function createGeneratedMonster(path, spec, stepSeconds) {
         o.frustumCulled = false; // skinned bounds don't follow the animation
     });
 
-    if (spec?.weapon && !rig.creature && !rig.insect && !rig.worm && !rig.tentacled && !rig.blob) {
+    if (spec?.weapon && !rig.creature && !rig.insect && !rig.worm && !rig.tentacled && !rig.blob && !rig.mimic) {
         // Held out of the fist, pointing forward, placed in the rest pose (the bone's own axes
         // depend on which rigger made it). Giants keep their scaled-up weapon.
         const weapon = spec.weapon.make === 'club' ? createClub() : getModel(spec.weapon.path);
@@ -1655,7 +1659,8 @@ function createGeneratedMonster(path, spec, stepSeconds) {
 
     // A winged monster flies at head height, bobbing as it flaps.
     // A body with tentacles drifts a little above the floor, its tips hanging clear.
-    const flight = rig.winged ? FLIGHT_HEIGHT - rig.height / 2 : rig.tentacled ? TENTACLE_FLOAT : 0;
+    // A floater hangs at its own height (its clips bob it about that height).
+    const flight = rig.winged ? FLIGHT_HEIGHT - rig.height / 2 : rig.tentacled ? TENTACLE_FLOAT : spec?.float ?? 0;
     const { bar, set: setHealth } = healthBar(group, rig.height + flight);
     let flown = Math.random() * 10;
 
@@ -1670,6 +1675,9 @@ function createGeneratedMonster(path, spec, stepSeconds) {
     walk.timeScale = rig.winged ? 1 : Math.min(speed / (fast ? runSpeed : walkSpeed), 2.5); // Fly is in place
     if (rig.backwards) walk.timeScale *= -1; // it faces the other way from its skeleton, so its steps do too
 
+    // A mimic is shut (Idle) until it is found out; then it opens once and waits open (Gape).
+    let revealed = !rig.mimic;
+    let rest = idle;
     let walking = 0;
     let swing = -1; // 0..1 wind-up, 1..2 blow, -1 idle
     let windup = 0.3;
@@ -1687,9 +1695,9 @@ function createGeneratedMonster(path, spec, stepSeconds) {
         if (!dying) {
             rig.resetPose();
             mixer.update(dt);
-            // While a blob's Attack clip plays, it alone moves the lobes.
-            const attacking = rig.attackAction?.isRunning() ? 1 : 0;
-            idle.setEffectiveWeight((1 - walking) * (1 - attacking));
+            // While a blob's Attack clip (or a mimic's Bite or Open) plays, it alone moves the body.
+            const attacking = rig.attackAction?.isRunning() || rig.openAction?.isRunning() ? 1 : 0;
+            rest.setEffectiveWeight((1 - walking) * (1 - attacking));
             walk.setEffectiveWeight(walking * (1 - attacking));
             if (swing >= 0) {
                 swing += swing < 1 ? dt / windup : dt / BLOW_SECONDS;
@@ -1699,8 +1707,13 @@ function createGeneratedMonster(path, spec, stepSeconds) {
                 flinch += dt / FLINCH_SECONDS;
                 if (flinch >= 1) flinch = -1;
             }
-            if (rig.blob) {
-                // its own Attack clip, started by attack()
+            if (rig.blob || rig.mimic) {
+                // its own Attack or Bite clip, started by attack()
+            } else if (rig.scorpion) {
+                // Eight legs and a sting: the tail stabs over the head while the claws snap.
+                const sting = scorpionStingPose(swing);
+                applyTurns(rig, sting.turns);
+                character.position.z = sting.lunge * rig.height;
             } else if (rig.worm || rig.tentacled) {
                 // A worm rears and strikes; tentacles draw back and whip forward.
                 const strike = (rig.worm ? wormStrikePose : tentacleLashPose)(swing);
@@ -1724,6 +1737,7 @@ function createGeneratedMonster(path, spec, stepSeconds) {
                 flown += dt;
                 fall.position.y = flight + Math.sin(flown * 2) * 0.06; // a slow bob
             }
+            if (!rig.tentacled && !rig.winged) fall.position.y = flight; // a floater hangs at its height; its clips bob it
             if (rig.winged) {
                 // Hover and bob; a bite swoops down toward the foe's head.
                 flown += dt;
@@ -1738,7 +1752,7 @@ function createGeneratedMonster(path, spec, stepSeconds) {
             const fallen = (Math.PI / 2) * (1 - (1 - p) * (1 - p));
             if (rig.blob) fall.scale.y = 1 - 0.8 * (fallen / (Math.PI / 2)); // it slumps flat
             else if (rig.tentacled) fall.rotation.x = fallen * 0.3; // sags as it drops to the floor
-            else if (rig.worm) fall.rotation.z = fallen; // rolls onto its side
+            else if (rig.worm || rig.mimic) fall.rotation.z = fallen; // rolls (or tips) onto its side
             else if (rig.insect) fall.rotation.z = 2 * fallen; // an insect flips onto its back, legs in the air
             else if (rig.winged) fall.rotation.x = fallen;
             else if (rig.creature) fall.rotation.z = fallen;
@@ -1755,7 +1769,7 @@ function createGeneratedMonster(path, spec, stepSeconds) {
             if (strength === 0) hurtTime = -1;
         }
         if (heat > 0 && hurtTime < 0) for (const m of flashMaterials) m.emissive.setRGB(0.6 * heat, 0.13 * heat, 0.01 * heat);
-        bar.quaternion.setFromAxisAngle(UP, -group.rotation.y).multiply(camera.quaternion);
+        bar.quaternion.copy(group.getWorldQuaternion(_facing).invert()).multiply(camera.quaternion); // the world turn: it may sit in a turned group (withBareModel)
     }
 
     return {
@@ -1778,8 +1792,23 @@ function createGeneratedMonster(path, spec, stepSeconds) {
             bar.visible = false;
             character.position.z = 0;
             rig.attackAction?.stop();
-            if (!rig.creature && !rig.insect && !rig.worm && !rig.tentacled && !rig.blob) applyTurns(rig, FALLEN_TURNS); // the pose then stays as it is while it falls
+            rig.openAction?.stop();
+            if (!rig.creature && !rig.insect && !rig.worm && !rig.tentacled && !rig.blob && !rig.mimic) applyTurns(rig, FALLEN_TURNS); // the pose then stays as it is while it falls
         },
+        // A mimic is shut until it is found out (fighting.js), then opens and stays open.
+        setRevealed: rig.mimic
+            ? (value) => {
+                  if (value === revealed) return;
+                  revealed = value;
+                  const next = value && rig.gape ? rig.gape : idle;
+                  if (next !== rest) {
+                      rest.setEffectiveWeight(0);
+                      next.play();
+                      rest = next;
+                  }
+                  if (value) rig.openAction?.reset().play();
+              }
+            : undefined,
         setHeat: (value) => {
             if (heat > 0 && value <= 0) for (const m of flashMaterials) m.emissive.setRGB(0, 0, 0);
             heat = value;
@@ -1803,7 +1832,7 @@ export function floorMonsterModelPaths(depth, available, seed = '') {
         .flatMap((key) => [key, MONSTER_TYPES[key].look, MONSTER_TYPES[key].kin].filter(Boolean)));
     return Object.values(MONSTER_TYPES)
         .filter((type) => type.key === 'troll' || cast.has(type.key) || livesOn(type, depth))
-        .flatMap((type) => generatedMonsterPaths(type.key).filter((path) => have.has(path)));
+        .flatMap((type) => [...generatedMonsterPaths(type.key), generatedBarePath(type.key)].filter((path) => have.has(path)));
 }
 
 /**
@@ -1823,7 +1852,10 @@ export function monsterBody(id) {
 export function createTypeModel(type, body = 'male') {
     const own = type.kin ?? type.key;
     const made = ownModelPaths(type, body).some(hasGeneratedModel);
-    const model = createMonsterModel(made ? own : type.look ?? type.key, type.stepSeconds, body);
+    const dressed = createMonsterModel(made ? own : type.look ?? type.key, type.stepSeconds, body);
+    // A boss with a model of its own for when its armour is gone (brass-bertha-bare.glb) changes into it.
+    const bare = made && hasGeneratedModel(generatedBarePath(own)) ? createGeneratedMonster(generatedBarePath(own), null, type.stepSeconds) : null;
+    const model = bare ? withBareModel(dressed, bare) : dressed;
     if (type.hat && !made) wearHat(model.group, type.hat);
     const load = type.carries ? createLoad() : type.shifts && createFlatLoad();
     const size = made ? (type.kin ? type.size / (MONSTER_TYPES[type.kin].size ?? 1) : 1) : type.size ?? 1;
@@ -1833,6 +1865,33 @@ export function createTypeModel(type, body = 'male') {
         model.setLaden = (laden) => (load.visible = laden);
     }
     return model;
+}
+
+// Two models of one monster, armoured and bare, moving as one; setBare shows one or the other.
+function withBareModel(dressed, bare) {
+    const group = new THREE.Group();
+    group.add(dressed.group, bare.group);
+    bare.group.visible = false;
+    let shown = dressed;
+    const both = (name) => (...args) => {
+        dressed[name]?.(...args);
+        bare[name]?.(...args);
+    };
+    return {
+        ...dressed,
+        group,
+        update: both('update'),
+        attack: both('attack'),
+        hurt: both('hurt'),
+        die: both('die'),
+        setHeat: both('setHeat'),
+        isGone: () => shown.isGone(),
+        setBare: (value) => {
+            shown = value ? bare : dressed;
+            dressed.group.visible = !value;
+            bare.group.visible = value;
+        },
+    };
 }
 
 // The crumb a worker ant carries home, held up over its head.

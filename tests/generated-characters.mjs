@@ -111,6 +111,12 @@ check('hero files: the body, then the old one-body file for the class\'s usual b
     const drawn = gen.tentacleLashPose(0.99), lashed = gen.tentacleLashPose(1.35);
     check('tentacle lash: all eight draw back, then whip forward', drawn.turns.filter(([b]) => b.endsWith('_1')).length === 8
         && turn(drawn, 'Tentacle3_1') > 0.4 && turn(lashed, 'Tentacle3_1') < -0.4 && lashed.lunge > 0.2);
+    check('spiders, scorpions, winged insects and mimics are told apart', plan(gen.SPIDER_BONES) === 'spider' && plan(gen.SCORPION_BONES) === 'scorpion'
+        && plan(gen.WINGED_INSECT_BONES) === 'wingedInsect' && plan(gen.MIMIC_BONES) === 'mimic' && gen.SCORPION_BONES.length === 41 && gen.SPIDER_BONES.length === 30);
+    const cocked = gen.scorpionStingPose(0.99), stung = gen.scorpionStingPose(1.35);
+    check('scorpion sting: tail draws back with claws open, then stabs forward', turn(cocked, 'Tail2') < -0.3 && turn(cocked, 'LeftClaw') > 0.3
+        && turn(stung, 'Tail2') > 0.2 && stung.lunge > 0.2);
+    check('a bare look has its own file', gen.generatedBarePath('brassBertha') === 'generated/monsters/brass-bertha-bare.glb');
 }
 
 const warn = console.warn;

@@ -187,6 +187,21 @@ export const ACHIEVEMENTS = {
         text: 'You pushed a croupier off the winning color and then stood on it. The casino has a word for people like you. The word is "banned".',
         reward: { type: 'weapon', tier: 4 },
     },
+    eyeInTheRafters: {
+        title: 'Blind Item',
+        text: 'You snuck up behind an eyeball the size of a cart. It had one job. So did the scenery.',
+        reward: { type: 'adventurer', tier: 5 },
+    },
+    demolitionCrew: {
+        title: 'Load-Bearing Hero',
+        text: 'You talked four tons of rhinoceros into falling through a floor it had broken itself. The insurance paperwork is already historic.',
+        reward: { type: 'weapon', tier: 5 },
+    },
+    unionPresident: {
+        title: 'Scab',
+        text: 'You crossed a picket line, repeatedly, with a weapon. Management sends its warmest regards and no money.',
+        reward: { type: 'adventurer', tier: 5 },
+    },
     ringmaster: {
         title: 'Do Not Feed the Performers',
         text: 'You hit a man with a steak and let nature take its course. Children under eight enter free.',

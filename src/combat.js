@@ -547,6 +547,34 @@ export const MONSTER_TYPES = {
         name: 'cage', maxHp: 1, dodge: 0, attack: 0, damage: { sides: 1, bonus: 0 }, armor: 0, inert: true, prop: true, lid: true, cage: true,
         money: [0, 0], potionChance: 0, stepSeconds: 1, windup: 1, attackCooldown: 9, weight: 0, minDepth: 21,
     },
+    eyeInTheRafters: { // the boss of floor 22: a floating eye the size of a cart. It never leaves its place, and never strikes a blow
+        name: 'great eye', maxHp: 360, dodge: 0, attack: 0, damage: { sides: 1, bonus: 0 }, armor: 6, rooted: true, noAttack: true,
+        money: [2300, 5800], potionChance: 1, stepSeconds: 0.6, windup: 0.6, attackCooldown: 9, weight: 0, minDepth: 22,
+    },
+    sceneryFlat: { // what you hide from it behind: a painted flat on a stand. Nothing breaks it, but it can be carried off
+        name: 'scenery', maxHp: 1, dodge: 0, attack: 0, damage: { sides: 1, bonus: 0 }, armor: 0, inert: true, prop: true, lid: true, flat: true,
+        money: [0, 0], potionChance: 0, stepSeconds: 1, windup: 1, attackCooldown: 9, weight: 0, minDepth: 22,
+    },
+    sceneShifter: { // and who carries it (backstage-bosses.js strikeSet)
+        name: 'scene shifter', maxHp: 40, dodge: 5, attack: 13, damage: { sides: 6, bonus: 2 }, pierce: 1, armor: 3, shifts: true, fleeting: true,
+        money: [0, 0], potionChance: 0, stepSeconds: 0.45, windup: 0.4, attackCooldown: 2.2, weight: 0, minDepth: 22, look: 'stagehand',
+    },
+    demolitionCrew: { // the boss of floor 23: a titanothere in a hard hat
+        name: 'demolition crew', maxHp: 380, dodge: 1, attack: 15, damage: { count: 2, sides: 6, bonus: 4 }, pierce: 1, armor: 6,
+        money: [2400, 6200], potionChance: 1, stepSeconds: 0.45, windup: 0.6, attackCooldown: 3, weight: 0, minDepth: 23, look: 'titanothere', size: 1.35,
+    },
+    unionPresident: { // the boss of floor 24, whose health is the whole union's
+        name: 'union president', maxHp: 400, dodge: 3, attack: 14, damage: { sides: 6, bonus: 3 }, pierce: 1, armor: 6,
+        money: [2600, 6800], potionChance: 1, stepSeconds: 0.42, windup: 0.5, attackCooldown: 3, weight: 0, minDepth: 24, look: 'ogre', size: 1, hat: 'top',
+    },
+    strikerGrubb: { // his officers: a blow at the one with the megaphone hurts the president
+        name: 'striking steward', maxHp: 400, dodge: 3, attack: 14, damage: { sides: 6, bonus: 2 }, pierce: 1, armor: 6, officer: true, fleeting: true,
+        money: [0, 0], potionChance: 0, stepSeconds: 0.5, windup: 0.6, attackCooldown: 4, weight: 0, minDepth: 24, kin: 'grubb', look: 'troll', size: 1,
+    },
+    strikerHrungk: {
+        name: 'striking manager', maxHp: 400, dodge: 3, attack: 14, damage: { sides: 6, bonus: 2 }, pierce: 1, armor: 6, officer: true, fleeting: true,
+        money: [0, 0], potionChance: 0, stepSeconds: 0.55, windup: 0.65, attackCooldown: 4.2, weight: 0, minDepth: 24, kin: 'hrungk', look: 'rockTroll', size: 1.25,
+    },
     troll: { // boss only
         name: 'troll', maxHp: 30, dodge: 2, attack: 2, damage: { sides: 8, bonus: 3 }, armor: 5,
         money: [300, 900], potionChance: 1, stepSeconds: 0.55, windup: 0.7, attackCooldown: 2.2, weight: 0,

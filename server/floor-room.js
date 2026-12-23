@@ -7,6 +7,7 @@
 // (src/floor-plan.js), so every browser and the server agree on rooms, monsters and potions.
 // The server runs the monster AI (src/monster-ai.js) for everyone and settles monster attacks
 // (src/combat-rules.js); browsers draw and report their own hero's moves.
+import { gazeAngle, presidentOf, seesBlow } from '../src/backstage-bosses.js';
 import { planFloor } from '../src/floor-plan.js';
 import { roomIndexGrid, canMove } from '../src/dungeon.js';
 import { canReach, rollLoot } from '../src/combat.js';
@@ -221,6 +222,12 @@ export class FloorRoom {
             else if (type === 'called') out.push(['all', { t: 'monster', ev: 'called', id: m.id, color: event.color, seconds: event.seconds, squares: event.squares.map(({ i, j }) => [i, j]) }]);
             else if (type === 'payout') this.payOut(m, event, out);
             else if (type === 'maul') out.push(['all', { t: 'monster', ev: 'maul', id: m.id, target: event.boss.id, hp: event.boss.hp }]);
+            else if (type === 'gaze') out.push(['all', { t: 'monster', ev: 'gaze', id: m.id, gaze: [m.gaze.angle, m.gaze.speed] }]);
+            else if (type === 'gazed') this.caughtInGaze(m, event.hero.id, out);
+            else if (type === 'haul') out.push(['all', { t: 'monster', ev: 'haul', id: m.id, target: event.flat.id }]);
+            else if (type === 'cracks') out.push(['all', { t: 'monster', ev: 'cracks', id: m.id, squares: m.cracks.map((square) => square.split(',').map(Number)) }]);
+            else if (type === 'gaveway') this.fallThrough(m, event.hero.id, out);
+            else if (type === 'passed') out.push(['all', { t: 'monster', ev: 'passed', id: m.id, target: event.holder }]);
             else if (type === 'calmed') this.calmBoss(m, out);
             else out.push(['all', { t: 'monster', ev: type, id: m.id }]);
         });
@@ -342,11 +349,11 @@ export class FloorRoom {
             const blow = heroBlow(player.hero, monster.type, Math.random, { riposte: riposte || open || monster.hidden });
             if (!blow.hit) return out.push([player.id, { t: 'struck', by: player.id, monster: monster.id, hit: false, roll: blow.roll, bonus: blow.bonus, dodge: blow.dodge }]);
             const { damage } = blow;
-            damage.afterArmor = felt(monster, damage.afterArmor);
+            damage.afterArmor = felt(monster, damage.afterArmor, seesBlow(monster, cell));
             if (monster.hidden) damage.afterArmor += this.findBoss(monster, out);
             out.push(['all', {
                 t: 'struck', by: player.id, monster: monster.id, hit: true, damage: damage.afterArmor, total: damage.total,
-                armor: monster.type.armor, openEnded: damage.openEnded > 0, hp: Math.max(0, monster.hp - damage.afterArmor),
+                armor: monster.type.armor, openEnded: damage.openEnded > 0, hp: monster.type.officer ? monster.hp : Math.max(0, monster.hp - damage.afterArmor),
                 riposte: riposte || undefined, open: open || undefined,
             }]);
             if (damage.afterArmor > 0) this.woundMonster(monster, damage.afterArmor, player.id, 'weapon', out, false);
@@ -382,9 +389,14 @@ export class FloorRoom {
     woundMonster(monster, amount, by, source, out, announce = true) {
         if (this.blowWasted(monster, this.players.get(by), out)) return;
         monster.awake = true;
-        if (announce) amount = felt(monster, amount); // otherwise the caller has seen to it
+        if (announce) amount = felt(monster, amount, seesBlow(monster, this.players.get(by)?.state.cell)); // otherwise the caller has seen to it
         if (monster.type.disguise && revealMonster(monster, this.time)) out.push(['all', { t: 'monster', ev: 'reveal', id: monster.id }]);
         if (monster.hidden) amount += this.findBoss(monster, out);
+        const president = presidentOf(monster, this.monsters);
+        if (president) {
+            if (announce) out.push(['all', { t: 'struck', by, monster: monster.id, hit: true, damage: amount, hp: monster.hp, source }]);
+            return this.woundUnion(president, amount, by, out);
+        }
         monster.hp -= amount;
         if (monster.wheel && by !== null && monster.hp > 0) this.shoveBoss(monster, by, out);
         if (by !== null && isBoss(monster.type)) (monster.fighters ??= new Set()).add(by);
@@ -648,7 +660,7 @@ export class FloorRoom {
     }
 
     monsterList() {
-        return this.monsters.map((m) => ({ id: m.id, type: m.type.key, i: m.i, j: m.j, hp: m.hp, maxHp: m.type.maxHp, awake: m.awake, entered: m.entered || undefined, hidden: m.hidden || undefined, shut: m.shut || undefined, down: m.down || undefined, aloft: m.aloft || undefined, furious: m.furious || undefined, called: m.called || undefined, round: m.round || undefined, angered: m.angered || undefined, burst: m.burst || undefined, bulk: m.bulk, laden: m.laden || undefined, mold: m.mold, meat: m.meat && [m.meat.i, m.meat.j], dead: m.dead }));
+        return this.monsters.map((m) => ({ id: m.id, type: m.type.key, i: m.i, j: m.j, hp: m.hp, maxHp: m.type.maxHp, awake: m.awake, entered: m.entered || undefined, hidden: m.hidden || undefined, shut: m.shut || undefined, down: m.down || undefined, aloft: m.aloft || undefined, furious: m.furious || undefined, called: m.called || undefined, round: m.round || undefined, angered: m.angered || undefined, burst: m.burst || undefined, bulk: m.bulk, laden: m.laden || undefined, mold: m.mold, meat: m.meat && [m.meat.i, m.meat.j], gaze: m.gaze && [gazeAngle(m, this.time), m.gaze.speed], cracks: m.cracks, holder: m.holder, dead: m.dead }));
     }
 }
 

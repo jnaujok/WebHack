@@ -633,3 +633,66 @@ export function createHaunch() {
     for (const z of [-0.05, 0.05]) part(group, new THREE.SphereGeometry(0.06, 8, 6), bone, -0.58, 0, z);
     return group;
 }
+
+/** The light of the Eye's gaze on the floor. draw([[x, z], ...]) shapes it: the far edge, seen from the eye. */
+export function createGazeBeam(rays) {
+    const points = new Float32Array((rays + 2) * 3);
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.BufferAttribute(points, 3));
+    geometry.setIndex(Array.from({ length: rays }, (_, n) => [0, n + 1, n + 2]).flat());
+    const beam = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ color: 0x9fe8ff, transparent: true, opacity: 0.42, depthWrite: false, side: THREE.DoubleSide }));
+    beam.frustumCulled = false; // its shape changes every frame
+    beam.draw = (edge) => {
+        edge.forEach(([x, z], n) => points.set([x, 0, z], (n + 1) * 3));
+        geometry.attributes.position.needsUpdate = true;
+    };
+    return beam;
+}
+
+/** Cracks in squares of floor. show(spots) moves them to `spots` (the squares' centres). */
+export function createCracks(size) {
+    const MOST = 200;
+    const LINES = 9;
+    const group = new THREE.Group();
+    const dips = new THREE.InstancedMesh(new THREE.CircleGeometry(size * 0.5, 7).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x1a120c, transparent: true, opacity: 0.55, depthWrite: false }), MOST);
+    const lines = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.11, 1).rotateX(-Math.PI / 2).translate(0, 0, 0.5), new THREE.MeshBasicMaterial({ color: 0x050302 }), MOST * LINES);
+    dips.frustumCulled = lines.frustumCulled = false; // their bounds are those of a single square
+    group.add(dips, lines);
+    group.show = (spots) => {
+        dips.count = Math.min(MOST, spots.length);
+        lines.count = dips.count * LINES;
+        const place = new THREE.Matrix4();
+        const turn = new THREE.Matrix4();
+        for (let n = 0; n < dips.count; n++) {
+            const { x, y, z } = spots[n];
+            const seed = Math.abs(Math.round(x * 7 + z * 13));
+            dips.setMatrixAt(n, place.makeRotationY(seed).setPosition(x, y + 0.035, z));
+            for (let k = 0; k < LINES; k++) {
+                // Three long cracks from the middle, each with two that branch off it.
+                const main = k % 3;
+                const branch = Math.floor(k / 3);
+                const angle = seed + main * 2.1;
+                const out = branch ? size * 0.16 * branch : 0;
+                turn.makeRotationY(angle + (branch ? (branch === 1 ? 0.8 : -0.9) : 0));
+                place.makeScale(branch ? 0.7 : 1, 1, size * (branch ? 0.26 : 0.5)).premultiply(turn).setPosition(x + Math.sin(angle) * out, y + 0.045, z + Math.cos(angle) * out);
+                lines.setMatrixAt(n * LINES + k, place);
+            }
+        }
+        dips.instanceMatrix.needsUpdate = lines.instanceMatrix.needsUpdate = true;
+    };
+    group.show([]);
+    return group;
+}
+
+/** The union's megaphone, pointing forward, with a ring of light around it so that it can be found. */
+export function createMegaphone() {
+    const group = new THREE.Group();
+    const red = new THREE.MeshPhongMaterial({ color: 0xe03828, shininess: 60, emissive: 0x501008 });
+    const white = new THREE.MeshPhongMaterial({ color: 0xf4f0e8, shininess: 60, emissive: 0x3a3834, side: THREE.DoubleSide });
+    part(group, new THREE.CylinderGeometry(0.07, 0.26, 0.55, 18, 1, true).rotateX(-Math.PI / 2), white, 0, 0, 0.15);
+    part(group, new THREE.CylinderGeometry(0.09, 0.09, 0.22, 14).rotateX(Math.PI / 2), red, 0, 0, -0.2);
+    part(group, new THREE.TorusGeometry(0.26, 0.03, 8, 24), red, 0, 0, 0.42);
+    part(group, new THREE.BoxGeometry(0.06, 0.2, 0.08), red, 0, -0.16, -0.15);
+    part(group, new THREE.TorusGeometry(0.62, 0.03, 8, 36).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffd040 }));
+    return group;
+}

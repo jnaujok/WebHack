@@ -963,6 +963,72 @@ export function createDouble(warrior) {
     };
 }
 
+// A piece of scenery that hides you from every side: a three-sided tower on wheels, with another
+// place painted on each face, as theaters used to turn them between the acts.
+function paintedFlat(body) {
+    const wood = lambert(0x7a5838);
+    const HALF = 0.8;
+    const TALL = 2.5;
+    const scenes = [
+        { sky: 0x78b8e0, land: 0x4a8a3c, far: 0x2e6034 }, // a meadow and its hills
+        { sky: 0xe89a60, land: 0xa8643c, far: 0x7a4030 }, // a desert at sunset
+        { sky: 0x2c3468, land: 0x565a78, far: 0x3c4060 }, // a city at night
+    ];
+    scenes.forEach(({ sky, land, far }, n) => {
+        const side = joint(body, 0, 0, 0);
+        side.rotation.y = (n * Math.PI * 2) / 3;
+        const face = joint(side, 0, 0.2, 0.46);
+        part(face, new THREE.BoxGeometry(HALF * 2, TALL, 0.05), lambert(sky), 0, TALL / 2, 0);
+        part(face, new THREE.BoxGeometry(HALF * 2, 0.7, 0.03), lambert(land), 0, 0.35, 0.03);
+        [-0.45, 0.05, 0.5].forEach((x, k) => part(face, new THREE.ConeGeometry(0.34, 0.9 + (k % 2) * 0.35, n === 2 ? 4 : 3), lambert(far), x, 1, 0.02).scale.set(1, 1, 0.08));
+        part(face, new THREE.CircleGeometry(0.17, 18), new THREE.MeshBasicMaterial({ color: n === 2 ? 0xf0f0e0 : 0xffe080 }), 0.42, TALL - 0.45, 0.032);
+        for (const y of [0, TALL]) part(face, new THREE.BoxGeometry(HALF * 2 + 0.08, 0.09, 0.12), wood, 0, y, 0);
+        for (const x of [-HALF, HALF]) part(face, new THREE.BoxGeometry(0.09, TALL, 0.12), wood, x, TALL / 2, 0);
+        part(side, new THREE.SphereGeometry(0.1, 10, 8), lambert(0x202024), 0, 0.1, -0.7);
+    });
+    part(body, new THREE.CylinderGeometry(0.92, 0.92, 0.05, 3).rotateY(Math.PI), wood, 0, 0.2 + TALL, 0);
+}
+BUILDERS.sceneryFlat = (body) => {
+    paintedFlat(body);
+    return { height: 2.8, weapon: null, idle: () => {} };
+};
+
+// The Eye in the Rafters: a wet white eye as big as a cart, slung from chains, with a brass-ringed lid.
+BUILDERS.eyeInTheRafters = (body) => {
+    const eye = joint(body, 0, 2.05, 0);
+    const R = 0.95;
+    part(eye, new THREE.SphereGeometry(R, 32, 24), new THREE.MeshPhongMaterial({ color: 0xf0ece4, shininess: 110, specular: 0xffffff }));
+    const iris = new THREE.MeshPhongMaterial({ color: 0x38c8e8, emissive: 0x106080, shininess: 90 });
+    part(eye, new THREE.SphereGeometry(0.46, 24, 16), iris, 0, 0, R * 0.72).scale.z = 0.7;
+    part(eye, new THREE.SphereGeometry(0.22, 18, 12), new THREE.MeshBasicMaterial({ color: 0x050508 }), 0, 0, R * 0.98).scale.z = 0.5;
+    const vein = lambert(0xc03040);
+    for (let k = 0; k < 9; k++) {
+        const string = part(eye, new THREE.TorusGeometry(R * 1.002, 0.012, 5, 14, 0.7), vein);
+        string.rotation.set(k * 1.3, Math.PI / 2 + k * 0.7, k * 2.1);
+    }
+    const skin = new THREE.MeshPhongMaterial({ color: 0x8a5a78, shininess: 30, side: THREE.DoubleSide });
+    const lids = [1, -1].map((side) => {
+        const lid = joint(eye, 0, 0, 0);
+        part(lid, new THREE.SphereGeometry(R * 1.05, 28, 14, 0, Math.PI * 2, 0, Math.PI / 2), skin).scale.y = side;
+        return lid;
+    });
+    const iron = lambert(0x3a3a40);
+    for (const x of [-0.5, 0.5]) for (let k = 0; k < 9; k++) part(eye, new THREE.TorusGeometry(0.09, 0.025, 6, 10), iron, x, 0.9 + k * 0.15, 0).rotation.y = (k % 2) * (Math.PI / 2);
+    let shut = 1;
+    let shutting = true;
+    return {
+        height: 3.4,
+        weapon: null,
+        setLid: (value) => (shutting = value),
+        idle: (t) => {
+            shut += ((shutting ? 1 : 0) - shut) * 0.15;
+            lids[0].rotation.x = -1.15 + shut * 1.1; // rolled back over the top, or down over the iris
+            lids[1].rotation.x = 1.15 - shut * 1.1;
+            eye.position.y = 2.05 + Math.sin(t * 1.1) * 0.1;
+        },
+    };
+};
+
 // One of the Ringmaster's cages: iron bars on a painted cart, with a haunch of meat on the door.
 BUILDERS.beastCage = (body) => {
     const iron = lambert(0x4a4c52);
@@ -1232,7 +1298,7 @@ function createProceduralMonster(typeName) {
             for (const { material, own } of flashMaterials) material.emissive.copy(own).lerp(HURT_GLOW, strength); // and back to its own glow
             if (strength === 0) hurtTime = -1;
         }
-        if (heat > 0 && hurtTime < 0) for (const m of flashMaterials) m.emissive.setRGB(0.6 * heat, 0.13 * heat, 0.01 * heat);
+        if (heat > 0 && hurtTime < 0) for (const { material } of flashMaterials) material.emissive.setRGB(0.6 * heat, 0.13 * heat, 0.01 * heat);
 
         if (deathTime >= 0) {
             deathTime += dt;
@@ -1266,7 +1332,7 @@ function createProceduralMonster(typeName) {
         setLid: (shut) => model.setLid?.(shut),
         setBare: (bare) => model.setBare?.(bare),
         setHeat: (value) => {
-            if (heat > 0 && value <= 0) for (const m of flashMaterials) m.emissive.setRGB(0, 0, 0);
+            if (heat > 0 && value <= 0) for (const { material, own } of flashMaterials) material.emissive.copy(own);
             heat = value;
         },
     };
@@ -1712,8 +1778,8 @@ export const BAT = 'vampireBat'; // what the Vicar crosses his room as
 export function floorMonsterModelPaths(depth, available) {
     const have = new Set(available);
     // The floor's boss and everyone in its fight, whatever floor their models are from.
-    const { crowd, calls, coffins, larder, cages, partner, rounds, flit } = BOSSES[bossKeyFor(depth)];
-    const cast = new Set([bossKeyFor(depth), partner, crowd?.type, calls?.type, coffins?.type, larder?.type, ...(cages?.types ?? []), ...(rounds ?? []).map((round) => round.guest), flit?.to === 'dark' && BAT].filter(Boolean)
+    const { crowd, calls, coffins, larder, cages, crew, megaphone, partner, rounds, flit } = BOSSES[bossKeyFor(depth)];
+    const cast = new Set([bossKeyFor(depth), partner, crowd?.type, calls?.type, coffins?.type, larder?.type, ...(cages?.types ?? []), crew?.type, ...(megaphone?.officers ?? []), ...(rounds ?? []).map((round) => round.guest), flit?.to === 'dark' && BAT].filter(Boolean)
         .flatMap((key) => [key, MONSTER_TYPES[key].look, MONSTER_TYPES[key].kin].filter(Boolean)));
     return Object.values(MONSTER_TYPES)
         .filter((type) => type.key === 'troll' || cast.has(type.key) || livesOn(type, depth))
@@ -1739,8 +1805,8 @@ export function createTypeModel(type, body = 'male') {
     const made = ownModelPaths(type, body).some(hasGeneratedModel);
     const model = createMonsterModel(made ? own : type.look ?? type.key, type.stepSeconds, body);
     if (type.hat && !made) wearHat(model.group, type.hat);
-    const load = type.carries && createLoad();
-    const size = made ? (type.kin ? type.size / MONSTER_TYPES[type.kin].size : 1) : type.size ?? 1;
+    const load = type.carries ? createLoad() : type.shifts && createFlatLoad();
+    const size = made ? (type.kin ? type.size / (MONSTER_TYPES[type.kin].size ?? 1) : 1) : type.size ?? 1;
     if (size !== 1) for (const part of model.group.children) part.scale.multiplyScalar(size), part.position.multiplyScalar(size);
     if (load) {
         model.group.add(load);
@@ -1755,6 +1821,17 @@ function createLoad() {
     crumb.position.set(0, 0.95, 0.25);
     crumb.visible = false;
     return crumb;
+}
+
+// The scenery a stagehand makes off with, over their head.
+function createFlatLoad() {
+    const flat = new THREE.Group();
+    paintedFlat(flat);
+    flat.scale.setScalar(0.6);
+    flat.rotation.x = Math.PI / 2;
+    flat.position.set(0, 2.2, -0.8);
+    flat.visible = false;
+    return flat;
 }
 
 /** The files a model made for `type` itself (or its `kin`) may be in, best first. */

@@ -71,6 +71,7 @@ import {
 } from './bosses.js';
 import { shiftBelts } from './belts.js';
 import { isImprovising, maulBoss, preyOf, runCages, runMirror, runWheel } from './country-bosses.js';
+import { isCracked, runCracks, runCrew, runGaze, runUnion, strikeSet } from './backstage-bosses.js';
 
 const NEIGHBOURS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 const manhattan = (a, b) => Math.abs(a.i - b.i) + Math.abs(a.j - b.j);
@@ -709,7 +710,7 @@ function bossTurn(floor, m, exposed, now, isBlocked, act) {
     const { dungeon } = floor;
     const { rounds } = BOSSES[m.type.key];
     if (rounds && !m.returning && nextRound(floor, m, rounds, now, isBlocked, act)) return true;
-    const { slam: hasSlam, calls, charge, hide, coffins, webs, climb, bath, frost, flood, anger, snuff, flit, bolt, hurl, spores, shards, larder } = movesOf(m);
+    const { slam: hasSlam, calls, charge, hide, coffins, webs, climb, bath, frost, flood, anger, snuff, flit, bolt, hurl, spores, shards, stomp, larder } = movesOf(m);
     const slam = hasSlam && slamOf(m);
     if (m.returning) {
         const home = (!hide && floor.bossPost) || m; // one that hides lies down wherever it is
@@ -725,7 +726,9 @@ function bossTurn(floor, m, exposed, now, isBlocked, act) {
                 feedUntil: undefined, riding: false, turnAt: undefined, beltAt: undefined, embers: undefined, hurlAt: undefined, softUntil: undefined, bursting: false, burst: false,
                 bulk: undefined, hungryAt: undefined, workerAt: undefined, hired: 0, mold: undefined, glaring: undefined, glareAt: undefined,
                 copies: undefined, saw: undefined, bent: undefined, improvAt: undefined, improvUntil: undefined, wheel: undefined, wheelAt: undefined, lead: undefined,
-                meat: undefined, cageAt: undefined, emptied: false, sent: 0 });
+                meat: undefined, cageAt: undefined, emptied: false, sent: 0,
+                gaze: undefined, staring: false, gazeAt: undefined, stareAt: undefined, eyed: undefined, crewAt: undefined, cracks: undefined, crackEnds: undefined, cracksShown: undefined, stood: undefined, stomped: false,
+                holder: undefined, passAt: undefined, squealAt: undefined, struck: false, wasStruck: undefined, strikeUntil: undefined });
             for (const o of floor.monsters) {
                 if (o.type.lid) Object.assign(o, { shut: !!o.type.lit, raiseAt: undefined, burnsUntil: undefined, coldUntil: undefined, blowsAt: undefined, crumbs: undefined, refillAt: undefined });
                 if (o.type.fleeting) o.dead = true;
@@ -767,6 +770,11 @@ function bossTurn(floor, m, exposed, now, isBlocked, act) {
     if (hurl && angry && hurlAt(floor, m, 'hurl', exposed, now, act)) return true;
     if (spores && hurlAt(floor, m, 'spores', exposed, now, act)) return true;
     if (shards && !isImprovising(m, now) && hurlAt(floor, m, 'shards', exposed, now, act)) return true;
+    if (stomp && hurlAt(floor, m, 'stomp', exposed, now, act)) {
+        m.stomped = m.angered && !m.stomped; // from half health on, one more right after it
+        if (m.stomped) m.hurlAt = now + stomp.windup + stomp.again;
+        return true;
+    }
     if (larder && m.angered && raidPiles(floor, m, larder, exposed, now, isBlocked, act)) return true;
     if (frost && breatheFrost(floor, m, frost, now, act)) return true;
     if (bath && takeBath(floor, m, bath, exposed, now, isBlocked, act)) return true;
@@ -807,7 +815,7 @@ export function runMonsters(floor, heroes, now, dt, act) {
         if (boss?.raise && watchPartner(floor, m, now, act)) continue;
         if (boss) watchArena(floor, m, living, now, act);
         if (boss) m.inDark = m.awake && inTheDark(m, monsters);
-        if (boss?.hard) m.hard = isHard(m, monsters, now);
+        if (boss?.hard && !boss.megaphone) m.hard = isHard(m, monsters, now);
         if (boss && m.awake && !m.down) m.hp = m.lastHp = Math.min(m.type.maxHp, m.hp + healingRate(m, floor.waters, now) * m.type.maxHp * dt);
         if (boss?.flood && m.awake && !m.returning && living.length) runFlood(floor, m, boss.flood, now, act);
         if (boss?.coffins && m.awake && !m.returning && living.length) runCoffins(floor, m, boss.coffins, now, isBlocked, act);
@@ -820,6 +828,10 @@ export function runMonsters(floor, heroes, now, dt, act) {
             if (boss.mirror) runMirror(floor, m, boss, exposed, now, isBlocked, act);
             if (boss.wheel) runWheel(floor, m, boss.wheel, exposed, now, act);
             if (boss.cages) runCages(floor, m, boss.cages, now, isBlocked, act);
+            if (boss.gaze) runGaze(floor, m, boss, exposed, now, act);
+            if (boss.crew) runCrew(floor, m, boss.crew, now, isBlocked, act);
+            if (boss.stomp) runCracks(m, boss.stomp, exposed, now, act);
+            if (boss.megaphone) runUnion(floor, m, boss, exposed, now, isBlocked, act);
             if (boss.glare && runGlare(floor, m, boss.glare, exposed, now, isBlocked, act)) continue;
         }
         if (boss?.forge) runForges(floor, boss.forge, now, act);
@@ -829,6 +841,7 @@ export function runMonsters(floor, heroes, now, dt, act) {
         let isShut = stays ? () => true : boss?.platform && boss.flood && !m.angered ? (i, j) => isBlocked(i, j) || floor.platform.has(`${i},${j}`) : isBlocked;
         const isWater = (i, j) => !!floor.waters?.isWater(i, j, now);
         const stranded = m.type.waterbound && !isWater(m.i, m.j);
+        if (m.cracks?.length) isShut = (i, j) => isCracked(m, i, j) || isBlocked(i, j); // it knows what it has done to the floor
         if (m.type.waterbound) isShut = (i, j) => stranded || !isWater(i, j) || isBlocked(i, j);
         if (boss && bossTurn(floor, m, exposed, now, isShut, act)) continue;
 
@@ -845,6 +858,7 @@ export function runMonsters(floor, heroes, now, dt, act) {
             }
             continue;
         }
+        if (m.type.shifts && strikeSet(floor, m, now, isBlocked, act)) continue;
         if (m.type.carries && carryCrumbs(floor, m, now, isBlocked, act)) continue;
         if (m.watching && !m.awake) {
             m.busyUntil = now + 0.3; // a spectator, until someone hurts it

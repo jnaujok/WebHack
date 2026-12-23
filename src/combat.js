@@ -411,7 +411,7 @@ export const MONSTER_TYPES = {
         money: [0, 0], potionChance: 0, stepSeconds: 1, windup: 1, attackCooldown: 9, weight: 0, minDepth: 13,
     },
     unfinished: { // the boss of floor 14: an iron statue nobody gave a face
-        name: 'iron statue', maxHp: 145, dodge: 1, attack: 13, damage: { count: 2, sides: 6, bonus: 3 }, pierce: 1, armor: 6,
+        name: 'iron statue', maxHp: 130, dodge: 1, attack: 13, damage: { count: 2, sides: 6, bonus: 3 }, pierce: 1, armor: 6,
         money: [1300, 3600], potionChance: 1, stepSeconds: 0.62, windup: 0.65, attackCooldown: 3.2, weight: 0, minDepth: 14,
     },
     coldForge: { // the forges that soften it: a `lid` that is `shut` while it burns

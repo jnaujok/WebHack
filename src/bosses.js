@@ -234,7 +234,7 @@ export const BOSSES = {
     brassBertha: {
         title: 'Brass Bertha',
         intro: 'Built to haul coal. Rebuilt to haul more coal. Nobody remembers who told her to haul people. She runs very hot.',
-        theme: 'foundry',
+        theme: 'steamworks',
         slam: { windup: 0.9, share: 0.3, recover: 1.4, cooldown: 7, angryCooldown: 5 },
         charge: { windup: 0.9, range: 8, stepSeconds: 0.06, share: 0.35, cooldown: 9, angryCooldown: 8 },
         hard: { felt: 0.12 },

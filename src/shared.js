@@ -71,6 +71,12 @@ export const DEATH_SOUNDS = {
     lichen: 'slimeDie', bookworm: 'bugDie', cryptHand: 'bugDie', barrowWight: 'skeletonDie', wailingShade: 'ghostDie',
     giantEel: 'beastDie', electricEel: 'beastDie', jellyfish: 'slimeDie', crocodile: 'trollDie', giantCrab: 'bugDie', drownedSailor: 'skeletonDie',
     hollowChorister: 'ghostDie', censerBearer: 'skeletonDie', glassGolem: 'skeletonDie',
+    slagling: 'clank', bellowsHound: 'beastDie', ironSentry: 'clank', clockworkRat: 'clank', boilerman: 'clank', brassSpider: 'clank',
+    officeDrone: 'bugDie', hiveGuard: 'bugDie', royalJelly: 'slimeDie', stranglerVine: 'slimeDie', sporeling: 'slimeDie', brambleBoar: 'beastDie',
+    reflection: 'ghostDie', shardling: 'hitBone', midwayClown: 'goblinDie', carouselHorse: 'beastDie', balloonBeast: 'slimeDie',
+    stagehand: 'ghostDie', wardrobeDummy: 'skeletonDie', stageLight: 'clank', turnkey: 'trollDie', jailHound: 'beastDie', oldLag: 'skeletonDie',
+    iceTroll: 'trollDie', rimeStalker: 'beastDie', snowWisp: 'ghostDie', cinderling: 'impDie', magmaCrawler: 'slimeDie', salamander: 'beastDie',
+    fathomWalker: 'trollDie', gulper: 'beastDie', lanternFish: 'slimeDie', staticGhost: 'ghostDie', laughTrack: 'goblinDie', testCard: 'clank',
 };
 export const HIT_SOUNDS = {
     skeleton: 'hitBone', slime: 'hitSlime', acidBlob: 'hitSlime', floatingEye: 'hitSlime', yellowMold: 'hitSlime',
@@ -84,6 +90,10 @@ export const HIT_SOUNDS = {
     mindHorror: 'hitSlime', tusklingKnight: 'clank',
     lichen: 'hitSlime', cryptHand: 'hitBone', barrowWight: 'hitBone', wailingShade: 'whiff', jellyfish: 'hitSlime', giantCrab: 'clank',
     hollowChorister: 'whiff', glassGolem: 'clank',
+    slagling: 'clank', ironSentry: 'clank', clockworkRat: 'clank', boilerman: 'clank', brassSpider: 'clank', officeDrone: 'hitBone', hiveGuard: 'hitBone',
+    royalJelly: 'hitSlime', stranglerVine: 'hitSlime', sporeling: 'hitSlime', reflection: 'clank', shardling: 'hitBone', carouselHorse: 'hitBone',
+    balloonBeast: 'hitSlime', wardrobeDummy: 'hitBone', stageLight: 'clank', oldLag: 'hitBone', snowWisp: 'whiff', cinderling: 'whiff',
+    magmaCrawler: 'clank', fathomWalker: 'clank', staticGhost: 'whiff', laughTrack: 'hitBone', testCard: 'clank',
 };
 // Explored squares within sight (the room you're in, and what your light reaches) are shown in
 // 3D; the rest of the explored map is drawn on parchment (parchment.js).

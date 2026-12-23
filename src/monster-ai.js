@@ -30,12 +30,15 @@
 //     after its wind-up with landDrop (bosses.js)
 //   { type: 'furious' | 'cooled', monster }       hits harder, because of how its partner looks, or no longer
 //   { type: 'rise', monster }                     its partner raised it
+//   { type: 'frost', monster, squares }           will freeze these squares of water: the caller settles it
+//   { type: 'flood', monster, squares }           water will crash over these squares: the caller settles it
+//   { type: 'angered', monster }                  passed half health, and will act differently (`anger`)
 //   { type: 'calmed', monster }                   every hero left: it is home, healed and asleep
 // Several heroes can share a floor: each monster goes after the nearest one it may reach.
 import { canMove } from './dungeon.js';
 import { canSee, canReach, stepTowards, monsterDecision } from './combat.js';
 import {
-    ALOFT, BOSSES, CALM_SECONDS, slamSquares, slamOf, helpSquares, chargePath, shuffleSquares, dropSquares, partnerOf, isFurious,
+    ALOFT, BOSSES, CALM_SECONDS, slamSquares, slamOf, helpSquares, chargePath, shuffleSquares, dropSquares, partnerOf, isFurious, healingRate, floodSquares,
 } from './bosses.js';
 
 const NEIGHBOURS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
@@ -260,6 +263,69 @@ function climbAndDrop(floor, m, { climb, webs }, exposed, now, isBlocked, act) {
     return true;
 }
 
+// Back to the water to heal, every now and then. Returns true while it has nothing else to do.
+function takeBath(floor, m, bath, exposed, now, isBlocked, act) {
+    if (!floor.waters) return false;
+    m.bathAt ??= now + bath.out;
+    if (now < m.bathAt || m.hp >= m.type.maxHp) return false;
+    if (floor.waters.isWater(m.i, m.j, now)) {
+        m.bathUntil ??= now + bath.stay;
+        if (now >= m.bathUntil) {
+            Object.assign(m, { bathAt: now + bath.out, bathUntil: undefined });
+            return false;
+        }
+        if (exposed.some((h) => canReach(floor.dungeon, m, h))) return false; // it fights whoever comes to it
+        m.busyUntil = now + 0.2;
+        return true;
+    }
+    const water = floor.waters.openWater(now, (i, j) => floor.inArena(i, j) && !isBlocked(i, j)).map(([i, j]) => ({ i, j }));
+    for (const square of water.sort((a, b) => manhattan(m, a) - manhattan(m, b))) {
+        const way = stepTowards(floor.dungeon, m, square, isBlocked);
+        if (!way) continue;
+        step(m, way[0], way[1], now, act);
+        return true;
+    }
+    Object.assign(m, { bathAt: now + bath.out, bathUntil: undefined }); // no water left that it can get to
+    return false;
+}
+
+// Freezes whatever water is open in its room.
+function breatheFrost(floor, m, frost, now, act) {
+    m.frostAt ??= now + frost.first;
+    if (!floor.waters || now < m.frostAt) return false;
+    const squares = floor.waters.openWater(now, floor.inArena).map(([i, j]) => ({ i, j }));
+    if (!squares.length) return false;
+    m.frostAt = now + frost.windup + frost.every;
+    m.busyUntil = now + frost.windup + 0.4;
+    act({ type: 'frost', monster: m, squares });
+    return true;
+}
+
+// The room floods on a clock of its own, whatever the boss is doing.
+function runFlood(floor, m, flood, now, act) {
+    m.floodAt ??= now + flood.first;
+    if (now < m.floodAt) return;
+    m.floodAt = now + (m.angered ? flood.angryEvery : flood.every);
+    act({ type: 'flood', monster: m, squares: floodSquares(floor.dungeon, floor.dungeon.rooms[floor.bossRoom], floor.inArena, floor.platform) });
+}
+
+// Everyone it could go for is up on the platform: it waits at the edge. Returns true if it took a step.
+function waitBelow(floor, m, exposed, now, isBlocked, act) {
+    const target = nearest(m, exposed);
+    if (!target || canReach(floor.dungeon, m, target) || stepTowards(floor.dungeon, m, target, isBlocked)) return false;
+    const edge = floodSquares(floor.dungeon, floor.dungeon.rooms[floor.bossRoom], floor.inArena, floor.platform)
+        .filter((q) => NEIGHBOURS.some(([di, dj]) => floor.platform.has(`${q.i + di},${q.j + dj}`)) && ((q.i === m.i && q.j === m.j) || !isBlocked(q.i, q.j)))
+        .sort((a, b) => manhattan(target, a) - manhattan(target, b));
+    for (const square of edge) {
+        if (square.i === m.i && square.j === m.j) return false;
+        const way = stepTowards(floor.dungeon, m, square, isBlocked);
+        if (!way) continue;
+        step(m, way[0], way[1], now, act);
+        return true;
+    }
+    return false;
+}
+
 // Two bosses fighting side by side: the fallen one gets up again, and the healthier one gets angry.
 // Returns true for the one that is down.
 function watchPartner(floor, m, now, act) {
@@ -287,7 +353,7 @@ function watchPartner(floor, m, now, act) {
 function bossTurn(floor, m, exposed, now, isBlocked, act) {
     if (!m.awake && !m.hidden) return false;
     const { dungeon } = floor;
-    const { slam: hasSlam, calls, charge, hide, coffins, webs, climb } = BOSSES[m.type.key];
+    const { slam: hasSlam, calls, charge, hide, coffins, webs, climb, bath, frost, flood, anger } = BOSSES[m.type.key];
     const slam = hasSlam && slamOf(m);
     if (m.returning) {
         const home = (!hide && floor.bossPost) || m; // one that hides lies down wherever it is
@@ -297,10 +363,11 @@ function bossTurn(floor, m, exposed, now, isBlocked, act) {
         if (way) {
             step(m, way[0], way[1], now, act);
         } else { // home, or as near as it can get
-            Object.assign(m, { awake: false, returning: false, entered: false, leftAt: null, hp: m.type.maxHp, lastHp: m.type.maxHp, bouncing: false, fightUntil: undefined, climbAt: undefined, prying: undefined, furious: false });
-            if (coffins) {
-                for (const o of floor.monsters) if (o.type.lid) Object.assign(o, { shut: false, raiseAt: undefined });
-                for (const o of floor.monsters) if (o.type.fleeting) o.dead = true;
+            Object.assign(m, { awake: false, returning: false, entered: false, leftAt: null, hp: m.type.maxHp, lastHp: m.type.maxHp, bouncing: false, fightUntil: undefined, climbAt: undefined, prying: undefined, furious: false,
+                bathAt: undefined, bathUntil: undefined, frostAt: undefined, floodAt: undefined, angered: false });
+            for (const o of floor.monsters) {
+                if (o.type.lid) Object.assign(o, { shut: false, raiseAt: undefined });
+                if (o.type.fleeting) o.dead = true;
             }
             if (hide) m.hidden = true;
             m.busyUntil = now + 1;
@@ -319,6 +386,10 @@ function bossTurn(floor, m, exposed, now, isBlocked, act) {
         act({ type: 'call', monster: m, squares, gone: hatching.map((o) => o.id) });
         return true;
     }
+    if (anger && angry && !m.angered) {
+        m.angered = true;
+        act({ type: 'angered', monster: m });
+    }
     if (webs && !m.spun) {
         m.spun = true;
         spinWebs(floor, m, webs, webs.first, now, isBlocked, act);
@@ -329,9 +400,11 @@ function bossTurn(floor, m, exposed, now, isBlocked, act) {
         m.fightUntil ??= now + hide.fight;
         if (now >= m.fightUntil) return goIntoHiding(floor, m, hide, exposed, now, isBlocked, act);
     }
+    if (frost && breatheFrost(floor, m, frost, now, act)) return true;
+    if (bath && takeBath(floor, m, bath, exposed, now, isBlocked, act)) return true;
     if (charge && startCharge(floor, m, charge, angry, exposed, now, act)) return true;
     const target = slam && now >= (m.slamReadyAt ?? 0) && exposed.find((h) => canReach(dungeon, m, h));
-    if (!target) return false;
+    if (!target) return !!flood && !m.angered && waitBelow(floor, m, exposed, now, isBlocked, act);
     const dir = [target.i - m.i, target.j - m.j];
     m.facing = Math.atan2(...dir);
     m.slamReadyAt = now + (angry ? slam.angryCooldown : slam.cooldown);
@@ -344,9 +417,10 @@ function bossTurn(floor, m, exposed, now, isBlocked, act) {
 
 /**
  * Runs every monster on a floor for one frame.
- * - floor: { dungeon, monsters, isSafe(i, j), isMerchant(i, j), inArena(i, j), bossPost, stairs, webs } (the last
- *   four for the floor's boss: whether a square is in its room, where it stands guard, where it may not
- *   hide, and the squares it has webs on, as 'i,j')
+ * - floor: { dungeon, monsters, isSafe(i, j), isMerchant(i, j), inArena(i, j), bossPost, stairs, webs,
+ *   waters, platform, bossRoom } (from inArena on for the floor's boss: whether a square is in its room,
+ *   where it stands guard, where it may not hide, the squares it has webs on, as 'i,j', the floor's
+ *   water (water.js), the squares no flood reaches, a Set of 'i,j', and its room's index)
  * - heroes: [{ i, j, dead, sight }] where sight is how far monsters notice that hero (stealth
  *   shortens it). Any extra fields are passed back unchanged in events.
  * - now: the floor's clock in seconds; dt: seconds since the last frame.
@@ -364,9 +438,13 @@ export function runMonsters(floor, heroes, now, dt, act) {
         const boss = floor.inArena && BOSSES[m.type.key];
         if (boss?.partner && watchPartner(floor, m, now, act)) continue;
         if (boss) watchArena(floor, m, living, now, act);
+        if (boss && m.awake && !m.down) m.hp = m.lastHp = Math.min(m.type.maxHp, m.hp + healingRate(m, floor.waters, now) * m.type.maxHp * dt);
+        if (boss?.flood && m.awake && !m.returning && living.length) runFlood(floor, m, boss.flood, now, act);
         if (boss?.coffins && m.awake && !m.returning && living.length) runCoffins(floor, m, boss.coffins, now, isBlocked, act);
         if ((!living.length && !m.returning) || now < m.busyUntil) continue;
-        if (boss && bossTurn(floor, m, exposed, now, isBlocked, act)) continue;
+        // The platform is out of bounds to the boss below it, until it loses its temper.
+        const isShut = boss?.platform && !m.angered ? (i, j) => isBlocked(i, j) || floor.platform.has(`${i},${j}`) : isBlocked;
+        if (boss && bossTurn(floor, m, exposed, now, isShut, act)) continue;
 
         if (now < (m.fleeUntil ?? 0)) {
             fleeStep(floor, m, nearest(m, living), now, isBlocked, act); // turned by prayer: run from the hero
@@ -410,7 +488,7 @@ export function runMonsters(floor, heroes, now, dt, act) {
         const byDistance = [...exposed].sort((a, b) => manhattan(m, a) - manhattan(m, b));
         const target = m.awake ? byDistance[0] : byDistance.find((h) => canSee(dungeon, m, h, h.sight)) ?? byDistance[0];
         const wasAwake = m.awake;
-        const action = target ? monsterDecision(dungeon, m, target, isBlocked, target.sight) : { kind: 'wait' };
+        const action = target ? monsterDecision(dungeon, m, target, isShut, target.sight) : { kind: 'wait' };
         if (!wasAwake && m.awake) act({ type: 'woke', monster: m });
         if (action.kind === 'attack' && m.type.noAttack) {
             m.busyUntil = now + 0.5; // a floating eye just stares

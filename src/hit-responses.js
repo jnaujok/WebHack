@@ -87,6 +87,12 @@ export const HIT_RESPONSES = {
     widow: { kind: 'blood', colors: INSECT },
     lordLinen: { kind: 'dust', colors: [0x6a5a40, 0xa08a60, 0xd0bc90] },
     ladyLinen: { kind: 'dust', colors: [0x6a5a40, 0xa08a60, 0xd0bc90] },
+    blockage: { kind: 'slime', colors: [0x2a7a7a, 0x5ac0c0, 0xa0f0f0] },
+    blockagePiece: { kind: 'slime', colors: [0x2a7a7a, 0x5ac0c0, 0xa0f0f0] },
+    drainLever: { kind: 'chips', colors: [0x4a5058, 0x8a5a30, 0x9aa0a8] },
+    oldRime: { kind: 'blood', colors: [0x6a0a20, 0xa82838, 0xd8e8f8] },
+    rimeWolf: { kind: 'blood', colors: [0x6a0a20, 0xa82838, 0xd8e8f8] },
+    hrungk: { kind: 'blood', colors: TROLL },
     troll: { kind: 'blood', colors: TROLL },
 };
 

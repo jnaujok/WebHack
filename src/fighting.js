@@ -326,7 +326,7 @@ export const fightingMethods = {
     thinkForMonsters(dt) {
         const sight = Math.max(1, MONSTER_SIGHT - itemBonus(this.hero, 'stealth'));
         const heroes = [{ i: this.cell.i, j: this.cell.j, dead: this.dead, sight }];
-        const floor = { dungeon: this.dungeon, monsters: this.monsters, isSafe: (i, j) => this.isSafe(i, j), isMerchant: (i, j) => this.isMerchant(i, j), inArena: (i, j) => this.inArena(i, j), bossPost: this.plan.bossPost, stairs: this.plan.stairs, webs: this.plan.webs };
+        const floor = { dungeon: this.dungeon, monsters: this.monsters, isSafe: (i, j) => this.isSafe(i, j), isMerchant: (i, j) => this.isMerchant(i, j), inArena: (i, j) => this.inArena(i, j), bossPost: this.plan.bossPost, stairs: this.plan.stairs, webs: this.plan.webs, waters: this.waters, platform: this.platform, bossRoom: this.plan.bossRoom };
         runMonsters(floor, heroes, this.time, dt, (event) => this.showMonsterEvent(event));
     },
 
@@ -394,6 +394,12 @@ export const fightingMethods = {
             this.bossFury(m, type === 'furious');
         } else if (type === 'rise') {
             this.bossRises(m);
+        } else if (type === 'frost') {
+            this.bossFrost(m, squares);
+        } else if (type === 'flood') {
+            this.bossFlood(m, squares);
+        } else if (type === 'angered') {
+            this.bossAngered(m);
         } else if (type === 'calmed') {
             this.bossCalmed(m);
         } else if (type === 'attack') {

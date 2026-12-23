@@ -117,6 +117,21 @@ export const ACHIEVEMENTS = {
         text: 'You finished Lord and Lady Linen together. It is what they would have wanted. It is not what they said they wanted.',
         reward: { type: 'weapon', tier: 2 },
     },
+    blockage: {
+        title: 'Licensed Plumber',
+        text: 'You cleared the Blockage. Water is running freely again for the first time in forty years. So is everything that was in it.',
+        reward: { type: 'adventurer', tier: 3 },
+    },
+    oldRime: {
+        title: 'Thin Ice',
+        text: 'You killed Old Rime on her own ice. The judges gave her landing a four.',
+        reward: { type: 'weapon', tier: 3 },
+    },
+    hrungk: {
+        title: 'Hostile Takeover',
+        text: 'You removed Hrungk, Regional Manager. The position is open. Applicants must be large, green and good with water.',
+        reward: { type: 'weapon', tier: 3 },
+    },
     trolls3: {
         title: 'Serial Bridge Inspector',
         text: 'Three trolls. The union letter has escalated to a strongly worded pamphlet.',

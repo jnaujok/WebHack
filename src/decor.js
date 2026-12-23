@@ -176,7 +176,12 @@ export function planDecor(dungeon, plan, keep = [], random = Math.random) {
         // Pools: a cluster of sunken squares away from the doorways (flooded rooms).
         if (dressing.pools) {
             const inner = floor.filter(([i, j]) => !clear.has(key(i, j)) && !blocked.has(key(i, j)) && wallSides(i, j).length === 0);
-            if (inner.length) {
+            const wanted = n === plan.bossRoom && plan.arenaPool; // a boss that needs its pool gets it in the middle of the room
+            if (wanted) {
+                const water = inner.length ? inner : floor.filter(([i, j]) => !clear.has(key(i, j)) && !blocked.has(key(i, j)));
+                const away = ([i, j]) => Math.abs(i - cx) + Math.abs(j - cy);
+                pools.push(...water.sort((a, b) => away(a) - away(b)).filter((square) => away(square) <= Math.max(wanted, away(water[0]))));
+            } else if (inner.length) {
                 const seed = inner[Math.floor(random() * inner.length)];
                 for (const [i, j] of inner) if (Math.abs(i - seed[0]) + Math.abs(j - seed[1]) <= 1 + Math.floor(random() * 2)) pools.push([i, j]);
             }

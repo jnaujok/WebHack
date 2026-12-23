@@ -11,7 +11,7 @@ const key = (i, j) => `${i},${j}`;
 
 /**
  * Plans the heights: { levels: [metres per room], dais: [[i, j], ...] }. The start room is at 0;
- * the market and the start room get no dais. Pools are planned with the decor (decor.js).
+ * the market and the start room get no dais, and `plan.arenaPlatform` promises the boss's room one. Pools are planned with the decor (decor.js).
  */
 export function planTerrain(dungeon, plan, random = Math.random) {
     const levels = dungeon.rooms.map((_, n) => (n === plan.startRoom ? 0 : ROOM_LEVELS[Math.floor(random() * ROOM_LEVELS.length)]));
@@ -24,9 +24,10 @@ export function planTerrain(dungeon, plan, random = Math.random) {
     }
     const dais = [];
     dungeon.rooms.forEach((r, n) => {
-        if (n === plan.startRoom || n === plan.shopRoom || Math.min(r.width, r.height) < 6 || random() >= DAIS_CHANCE) return;
+        const promised = plan.arenaPlatform && n === plan.bossRoom;
+        if (n === plan.startRoom || n === plan.shopRoom || (!promised && (Math.min(r.width, r.height) < 6 || random() >= DAIS_CHANCE))) return;
         // A strip two squares deep along one wall, kept clear of doorways and the squares beside them.
-        const side = Math.floor(random() * 4);
+        const picked = Math.floor(random() * 4);
         const near = new Set();
         for (let i = r.x - 1; i <= r.x + r.width; i++) {
             for (let j = r.y - 1; j <= r.y + r.height; j++) {
@@ -37,12 +38,19 @@ export function planTerrain(dungeon, plan, random = Math.random) {
                 }
             }
         }
-        for (let i = r.x; i < r.x + r.width; i++) {
-            for (let j = r.y; j < r.y + r.height; j++) {
-                const depth = [j - r.y, r.x + r.width - 1 - i, r.y + r.height - 1 - j, i - r.x][side];
-                if (depth < 2 && dungeon.grid[i][j] === ROOM && !near.has(key(i, j)) && !(i === plan.stairs?.i && j === plan.stairs?.j)) dais.push([i, j]);
+        const strip = (side) => {
+            const squares = [];
+            for (let i = r.x; i < r.x + r.width; i++) {
+                for (let j = r.y; j < r.y + r.height; j++) {
+                    const depth = [j - r.y, r.x + r.width - 1 - i, r.y + r.height - 1 - j, i - r.x][side];
+                    if (depth < 2 && dungeon.grid[i][j] === ROOM && !near.has(key(i, j)) && !(i === plan.stairs?.i && j === plan.stairs?.j)) squares.push([i, j]);
+                }
             }
-        }
+            return squares;
+        };
+        // The promised one takes the wall with the most room for it.
+        const strips = promised ? [0, 1, 2, 3].map(strip).sort((a, b) => b.length - a.length) : [strip(picked)];
+        dais.push(...strips[0]);
     });
     return { levels, dais };
 }

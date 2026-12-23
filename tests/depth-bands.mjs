@@ -67,9 +67,9 @@ for (const [n, band] of BANDS.entries()) {
     const last = BANDS[n + 1] ? BANDS[n + 1].from - 1 : LOOP.from + LOOP.floors - 1;
     check(natives.length >= 2, `${band.key}: has creatures of its own`);
     for (const type of natives) check(livesOn(type, last) && !livesOn(type, band.from - 1) && (!BANDS[n + 1] || !livesOn(type, last + 1)), `${type.key} keeps to ${band.key}`);
-    let all = 0;
+    let all = 0; // over enough floors that chance does not decide it
     let native = 0;
-    for (let s = 0; s < 40; s++) {
+    for (let s = 0; s < 120; s++) {
         const { plan, monsters } = planFloor(`band-${s}`, last);
         const wild = monsters.filter((m) => m.type.weight > 0);
         all += wild.length;

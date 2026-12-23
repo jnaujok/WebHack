@@ -46,10 +46,10 @@ for (const [key, boss] of Object.entries(BOSSES)) {
     if (boss.coffins) check(MONSTER_TYPES[boss.coffins.type]?.fleeting && MONSTER_TYPES[boss.crowd.type].lid, `${key} has coffins and something in them`);
     if (boss.partner) check(BOSSES[boss.partner].partner === key, `${key} and its partner belong together`);
 }
-check([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25].map(bossKeyFor).join() === 'grubb,nibbles,motherClutter,sexton,widow,lordLinen,blockage,oldRime,hrungk,vicar,professor,showrunner,foreman,unfinished,brassBertha,queenQuota,motherMildew,buttercup,understudy,croupier,ringmaster,eyeInTheRafters,demolitionCrew,unionPresident,troll', 'each floor has its own boss');
+check([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25].map(bossKeyFor).join() === 'grubb,nibbles,motherClutter,sexton,widow,lordLinen,blockage,oldRime,hrungk,vicar,professor,showrunner,foreman,unfinished,brassBertha,queenQuota,motherMildew,buttercup,understudy,croupier,ringmaster,eyeInTheRafters,demolitionCrew,unionPresident,warden', 'each floor has its own boss');
 check([1, 3, 4, 6, 7, 9, 10, 15, 16, 21, 22, 40].map(rankFor).join() === '0,0,1,1,2,2,3,3,4,4,5,5', 'ranks by floor');
 check(RANKS.length === 6 && BOX_TYPES.boss && Object.keys(rollBox({ type: 'boss', tier: 5 }, [], Math.random, 25)).length > 0, 'a Boss Box opens');
-check(['grubb', 'nibbles', 'motherClutter', 'sexton', 'widow', 'lordLinen', 'blockage', 'oldRime', 'hrungk', 'vicar', 'professor', 'showrunner', 'foreman', 'unfinished', 'brassBertha', 'queenQuota', 'motherMildew', 'buttercup', 'understudy', 'croupier', 'ringmaster', 'eyeInTheRafters', 'demolitionCrew', 'unionPresident'].every((key) => ACHIEVEMENTS[key]), 'beating each boss is an achievement');
+check(['grubb', 'nibbles', 'motherClutter', 'sexton', 'widow', 'lordLinen', 'blockage', 'oldRime', 'hrungk', 'vicar', 'professor', 'showrunner', 'foreman', 'unfinished', 'brassBertha', 'queenQuota', 'motherMildew', 'buttercup', 'understudy', 'croupier', 'ringmaster', 'eyeInTheRafters', 'demolitionCrew', 'unionPresident', 'warden'].every((key) => ACHIEVEMENTS[key]), 'beating each boss is an achievement');
 check(bossHealth(50, 1) === 50 && bossHealth(50, 3) === 110, 'more health for more heroes');
 check(slamDamage(BOSSES.grubb.slam, { maxHealth: 14 }).afterArmor === 5 && slamDamage(BOSSES.grubb.slam, { maxHealth: 5 }).afterArmor === 3, 'a slam takes a share of full health');
 

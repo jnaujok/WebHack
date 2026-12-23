@@ -84,6 +84,29 @@ export function createStairsSeal(squareSize) {
     return { group, update: (time) => (glow.opacity = 0.28 + 0.12 * Math.sin(time * 3)) };
 }
 
+/** The way up, once it is open: a ladder in a shaft of pale light, or (`daylight`) the way out into the sun. */
+export function createLadder(squareSize, daylight = false) {
+    const group = new THREE.Group();
+    const HEIGHT = 5;
+    const wood = lambert(0x9a7040, { emissive: 0x2a1c0c });
+    for (const x of [-0.32, 0.32]) part(group, new THREE.BoxGeometry(0.08, HEIGHT, 0.08), wood, x, HEIGHT / 2, -squareSize * 0.38);
+    for (let y = 0.35; y < HEIGHT; y += 0.38) part(group, new THREE.BoxGeometry(0.64, 0.06, 0.06), wood, 0, y, -squareSize * 0.38);
+    const light = (opacity) => new THREE.MeshBasicMaterial({ color: daylight ? 0xffe8a0 : 0xc0d8ff, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+    const shaft = light(0.16);
+    const pool = light(0.4);
+    part(group, new THREE.CylinderGeometry(squareSize * 0.36, squareSize * 0.5, HEIGHT, 24, 1, true), shaft, 0, HEIGHT / 2, 0);
+    part(group, new THREE.CircleGeometry(squareSize * 0.5, 28).rotateX(-Math.PI / 2), pool, 0, 0.06, 0);
+    const bright = daylight ? 1.6 : 1;
+    return {
+        group,
+        update(time) {
+            const breath = bright * (1 + 0.15 * Math.sin(time * 2));
+            shaft.opacity = 0.16 * breath;
+            pool.opacity = 0.4 * breath;
+        },
+    };
+}
+
 /**
  * A stone stairway descending northwards (-z) into a 2 x 2 m shaft. The game leaves out the
  * floor tile on this square so the steps show through.

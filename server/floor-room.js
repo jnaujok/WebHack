@@ -24,6 +24,8 @@ import { announce } from './announcer.js';
 import { roomAbilities } from './room-abilities.js';
 import { roomWater } from './room-water.js';
 import { roomBoss } from './room-boss.js';
+import { roomClimb } from './room-climb.js';
+import { SWITCH } from '../src/climb.js';
 import { BOSSES, felt, isBoss, isOpen, fallsDown, livingBoss, partnerOf } from '../src/bosses.js';
 import { Waters } from '../src/water.js';
 import { rollRemains, rollSearch, SEARCHABLE } from '../src/inventory.js';
@@ -48,8 +50,9 @@ const text = (value, fallback) => (typeof value === 'string' ? value.slice(0, 40
 const key = (i, j) => `${i},${j}`;
 
 export class FloorRoom {
-    constructor(seed, depth, { floorSeconds = FLOOR_SECONDS, scores = null } = {}) {
+    constructor(seed, depth, { floorSeconds = FLOOR_SECONDS, scores = null, cleared = false } = {}) {
         const floor = planFloor(seed, depth);
+        if (cleared) this.emptyOut(floor); // new, but reached from below
         this.seed = seed;
         this.depth = depth;
         this.dungeon = floor.dungeon;
@@ -58,17 +61,19 @@ export class FloorRoom {
         this.start = floor.cell;
         this.roomIndex = roomIndexGrid(this.dungeon);
         this.merchants = new Set((floor.plan.market?.merchants ?? []).map((m) => key(m.i, m.j)));
-        this.monsters = floor.monsters.map((m) => ({ ...m, busyUntil: 0, attackReadyAt: 0, facing: 0, dead: false }));
+        this.monsters = floor.monsters.map((m) => ({ ...m, busyUntil: 0, attackReadyAt: 0, facing: 0, dead: !!m.dead }));
         // Loot is first come, first served: things on the floor, bodies to search, furniture searched.
         this.items = new Map(floor.potions.map(({ i, j, potionType }, id) => [id, { id, kind: 'potion', amount: 1, i, j, potionType }]));
         this.nextItemId = this.items.size;
         this.remains = new Map(); // id -> { id, i, j, name, find }
         this.nextRemainsId = 0;
-        this.looted = new Set(); // indexes into plan.decor.props
+        this.looted = new Set(floor.plan.looted); // indexes into plan.decor.props
         this.players = new Map(); // id -> { id, name, hero (character sheet), state (hero-state.js) }
         this.time = 0;
         this.collapseAt = floorSeconds;
-        this.warned = new Set(TIMER_WARNINGS.filter((s) => s >= floorSeconds));
+        this.warned = this.warningsPast(floorSeconds);
+        this.wayUp = false; // open once the Off Switch has been on this floor (room-climb.js)
+        this.hunt = {}; // who has been sent after it
         this.collapsed = false;
         this.firsts = new Set(); // moments that happen once per floor: 'blood', 'down', 'last'
         this.mostPlayers = 0;
@@ -100,22 +105,28 @@ export class FloorRoom {
      * A player arrives with their character sheet (`hero`). Returns { id, out } where out is a list
      * of [recipient id | 'all' | { except: id }, message].
      */
-    join(name, hero, token = null) {
+    join(name, hero, token = null, { fromBelow = false, carries = false } = {}) {
         const id = this.nextId++;
         if (this.collapsed) throw new Error('a collapsed floor takes no one'); // Dungeon makes a new one
-        const player = { id, name: String(name ?? 'Crawler').slice(0, NAME_LENGTH), hero, state: createHeroState(this.start), token: token ?? `${this.depth}:${id}:${Math.random()}` };
+        const player = { id, name: String(name ?? 'Crawler').slice(0, NAME_LENGTH), hero, state: createHeroState(fromBelow ? this.plan.stairs : this.start), token: token ?? `${this.depth}:${id}:${Math.random()}` };
         this.players.set(id, player);
+        const news = [];
+        if (fromBelow) this.openWayUp(news, carries);
+        if (carries) this.hunt = {};
+        player.state.carries = carries;
         const leads = this.scores?.arrive(this.seed, player.token, { name: player.name, calling: text(hero?.calling, 'warrior'), depth: this.depth });
         const out = [
+            ...news,
             [id, {
                 t: 'welcome', id, seed: this.seed, depth: this.depth, start: this.start, collapseIn: this.collapseIn, players: this.playerList(), monsters: this.monsterList(),
                 items: [...this.items.values()], remains: [...this.remains.values()].map(({ find, ...body }) => body), looted: [...this.looted],
                 unlocked: this.plan.unlocked,
                 surfaces: this.waters.snapshot(this.time),
                 webs: this.plan.webs,
+                wayUp: this.wayUp, carries,
             }],
             [{ except: id }, { t: 'joined', player: this.describe(player) }],
-            this.say('arrive', { name: player.name }),
+            fromBelow ? this.say(carries ? 'carrierUp' : 'climbs', { name: player.name }) : this.say('arrive', { name: player.name }),
         ];
         if (leads) out.push(this.say('newLeader', { name: player.name }));
         this.mostPlayers = Math.max(this.mostPlayers, this.players.size);
@@ -123,8 +134,12 @@ export class FloorRoom {
     }
 
     leave(id) {
-        if (!this.players.delete(id)) return [];
-        return [['all', { t: 'left', id }]];
+        const player = this.players.get(id);
+        if (!player) return [];
+        const out = [['all', { t: 'left', id }]];
+        this.dropSwitch(player, out);
+        this.players.delete(id);
+        return out;
     }
 
     /** A player stepped one square. Accepted if it is a legal step onto a free square; otherwise they are put back. */
@@ -180,7 +195,7 @@ export class FloorRoom {
 
         const heroes = [...this.players.values()].map((p) => ({
             i: p.state.cell.i, j: p.state.cell.j, dead: p.state.dead, id: p.id,
-            sight: Math.max(1, MONSTER_SIGHT - itemBonus(p.hero, 'stealth')), meat: p.state.meat,
+            sight: Math.max(1, MONSTER_SIGHT - itemBonus(p.hero, 'stealth')), meat: p.state.meat, swings: p.state.swings,
         }));
         const floor = { dungeon: this.dungeon, monsters: this.monsters, isSafe: (i, j) => this.isSafe(i, j), isMerchant: (i, j) => this.isMerchant(i, j), inArena: (i, j) => this.inArena(i, j), bossPost: this.plan.bossPost, stairs: this.plan.stairs, webs: this.plan.webs, waters: this.waters, platform: this.platform, belts: this.plan.belts, spikes: this.plan.spikes, bossRoom: this.plan.bossRoom };
         this.burnFires(out);
@@ -228,13 +243,21 @@ export class FloorRoom {
             else if (type === 'cracks') out.push(['all', { t: 'monster', ev: 'cracks', id: m.id, squares: m.cracks.map((square) => square.split(',').map(Number)) }]);
             else if (type === 'gaveway') this.fallThrough(m, event.hero.id, out);
             else if (type === 'passed') out.push(['all', { t: 'monster', ev: 'passed', id: m.id, target: event.holder }]);
+            else if (type === 'rule') out.push(['all', { t: 'monster', ev: 'rule', id: m.id, rule: event.rule, reads: event.reads, holds: event.holds }]);
+            else if (type === 'verdict') this.settleRule(m, event, out);
             else if (type === 'calmed') this.calmBoss(m, out);
             else out.push(['all', { t: 'monster', ev: type, id: m.id }]);
         });
         if (steps.length) out.push(['all', { t: 'steps', m: steps }]);
+        this.sendHunters(out);
         this.matchBossToHeroes(out);
         this.reportHealing(out);
         return out;
+    }
+
+    // The warnings that are too late to give with `left` seconds to go.
+    warningsPast(left) {
+        return new Set(TIMER_WARNINGS.filter((s) => s >= left));
     }
 
     // Warnings as the end nears, then the collapse: everyone still standing here is crushed, and
@@ -323,6 +346,7 @@ export class FloorRoom {
         if (this.time < player.state.attackReadyAt) return [];
         player.state.attackReadyAt = this.time + swingCooldown(player.hero) - 0.05; // a little slack for the network
         player.state.facingDir = [di, dj];
+        player.state.swings++;
         this.schedule(SWORD_IMPACT_SECONDS, (later) => this.landBlow(player, di, dj, later));
         return [[{ except: id }, { t: 'swing', id, di, dj }]];
     }
@@ -475,7 +499,7 @@ export class FloorRoom {
         const player = this.players.get(id);
         if (!player || player.state.dead) return [];
         const { i, j } = player.state.cell;
-        const taken = [...this.items.values()].filter((item) => item.i === i && item.j === j);
+        const taken = [...this.items.values()].filter((item) => item.kind !== SWITCH && item.i === i && item.j === j);
         if (!taken.length) return [];
         for (const item of taken) this.items.delete(item.id);
         return [[id, { t: 'got', items: taken }], ['all', { t: 'gone', ids: taken.map((item) => item.id) }]];
@@ -578,6 +602,7 @@ export class FloorRoom {
         this.scores?.fall(this.seed, player.token, by);
         if (killer) this.scores?.betray(this.seed, killer.token);
         const out = [['all', { t: 'fallen', id: player.id, by }]];
+        this.dropSwitch(player, out);
         if (!quiet) {
             if (killer) out.push(this.say('fellToPlayer', { name: player.name, other: killer.name }), ...this.award(killer, 'betrayal'));
             else if (monster) out.push(this.say('fellToMonster', { name: player.name, monster: monster.type.name }));
@@ -665,3 +690,4 @@ export class FloorRoom {
 }
 
 Object.assign(FloorRoom.prototype, roomAbilities, roomWater, roomBoss);
+Object.defineProperties(FloorRoom.prototype, Object.getOwnPropertyDescriptors(roomClimb)); // it has a getter

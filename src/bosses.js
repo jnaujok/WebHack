@@ -125,6 +125,10 @@ export function rankFor(depth) {
 //   megaphone: only the one of it and its `officers` who has the megaphone can be hurt, and all of that is the boss's health.
 //     They pass it on every `every` seconds (`angryEvery` from half health on). At half health they all strike for `strike` seconds.
 //   squeal: `after` seconds after they get it, whoever has the megaphone shouts at everyone right around them.
+//   rules: every `every` seconds (`angryEvery` from half health on, the first after `first`) he calls out a house rule
+//     (warden.js). Everyone has `reads` seconds (`angryReads`) to take it in, and must keep it for `holds`. That costs whoever
+//     got it wrong a `share` of full health, and if anyone got it right he reels for `reels` seconds and drops the shield that
+//     makes him hard for `soft`. From half health on `lies` of the rules are lies, put politely: break those.
 //   hurl, steam, blast and spores are marked for `windup` seconds and take a `share` of full health.
 //   anger: what is said at half health, if nothing else shows it. shrinks: its size after it has called help.
 export const BOSSES = {
@@ -372,6 +376,15 @@ export const BOSSES = {
         squeal: { after: 2.4, windup: 1.1, share: 0.25 },
         anger: '"Everybody out!" The whole union sits down on strike. Five seconds, by the contract. Hit anyone you like!',
     },
+    warden: {
+        title: 'The Warden',
+        intro: 'He has the keys to every floor and a rule for every crawler. Behind him is the one thing in this dungeon I would rather you did not touch. Kindly do as he says.',
+        theme: 'cells',
+        slam: { windup: 0.9, share: 0.3, recover: 1.4, cooldown: 6, angryCooldown: 5 },
+        hard: { felt: 0.1 },
+        rules: { first: 2.5, every: 6.5, angryEvery: 6, reads: 1.9, angryReads: 1.8, holds: 3, share: 0.3, reels: 1.2, soft: 5.5, lies: 0.6 },
+        anger: 'The Warden straightens his collar and smiles. From now on, when he asks nicely, he is lying!',
+    },
     // Every floor whose own boss isn't built yet.
     troll: {
         title: 'The Stairwell Troll',
@@ -380,7 +393,7 @@ export const BOSSES = {
 };
 
 /** The monster type that is the boss of floor `depth`. */
-export const bossKeyFor = (depth) => ({ 1: 'grubb', 2: 'nibbles', 3: 'motherClutter', 4: 'sexton', 5: 'widow', 6: 'lordLinen', 7: 'blockage', 8: 'oldRime', 9: 'hrungk', 10: 'vicar', 11: 'professor', 12: 'showrunner', 13: 'foreman', 14: 'unfinished', 15: 'brassBertha', 16: 'queenQuota', 17: 'motherMildew', 18: 'buttercup', 19: 'understudy', 20: 'croupier', 21: 'ringmaster', 22: 'eyeInTheRafters', 23: 'demolitionCrew', 24: 'unionPresident' })[depth] ?? 'troll';
+export const bossKeyFor = (depth) => ({ 1: 'grubb', 2: 'nibbles', 3: 'motherClutter', 4: 'sexton', 5: 'widow', 6: 'lordLinen', 7: 'blockage', 8: 'oldRime', 9: 'hrungk', 10: 'vicar', 11: 'professor', 12: 'showrunner', 13: 'foreman', 14: 'unfinished', 15: 'brassBertha', 16: 'queenQuota', 17: 'motherMildew', 18: 'buttercup', 19: 'understudy', 20: 'croupier', 21: 'ringmaster', 22: 'eyeInTheRafters', 23: 'demolitionCrew', 24: 'unionPresident', 25: 'warden' })[depth] ?? 'troll';
 
 export const isBoss = (type) => Object.hasOwn(BOSSES, type.key);
 
@@ -557,6 +570,7 @@ export function hardWords(key) {
     if (BOSSES[key].wheel) return ['Lucky: most blows only graze him', 'Pure luck: it only grazes him (#). Leave him on a losing color!'];
     if (BOSSES[key].stomp) return ['Thick hide: blows bounce off', 'Its hide is as thick as a wall (#). Make it charge over the cracks!'];
     if (BOSSES[key].megaphone) return ['Out of order: only the megaphone can be hurt', 'Point of order! Only whoever has the megaphone can be hurt (#).'];
+    if (BOSSES[key].rules) return ['Shield up: blows bounce off', 'His shield takes it (#). Do as he says, and it will drop!'];
     if (BOSSES[key].cages) return ['His whip keeps every blow off', 'His whip catches most of it (#). Set his beasts on him!'];
     return ['Armored in brass: blows bounce off', 'Her shell turns most of it aside (#). Plug the vents!'];
 }

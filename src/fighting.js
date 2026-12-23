@@ -85,6 +85,7 @@ export const fightingMethods = {
         this.warrior.attack();
         this.audio.play('swing');
         this.cutFreeOfWeb();
+        this.me.swings++;
         if (this.net) return this.sendAttack(); // the shared dungeon's server rolls the blow
 
         // The blow lands a moment later, on whatever is in the faced square at that point.
@@ -320,6 +321,7 @@ export const fightingMethods = {
         this.warrior.die();
         this.audio.play('playerDie');
         this.audio.setIntensity(0);
+        this.me.carries = false; // the switch lies where we fell
         this.log(`${hero.name} dies...`, 'bad');
         this.achieve('died');
         const summary = `${hero.name} reached depth ${this.depth} · ${this.totalKills} kills · ${formatMoney(hero.money)} · seed ${this.runSeed}`;
@@ -336,9 +338,10 @@ export const fightingMethods = {
 
     thinkForMonsters(dt) {
         const sight = Math.max(1, MONSTER_SIGHT - itemBonus(this.hero, 'stealth'));
-        const heroes = [{ i: this.cell.i, j: this.cell.j, dead: this.dead, sight, meat: this.me.meat }];
+        const heroes = [{ i: this.cell.i, j: this.cell.j, dead: this.dead, sight, meat: this.me.meat, swings: this.me.swings }];
         const floor = { dungeon: this.dungeon, monsters: this.monsters, isSafe: (i, j) => this.isSafe(i, j), isMerchant: (i, j) => this.isMerchant(i, j), inArena: (i, j) => this.inArena(i, j), bossPost: this.plan.bossPost, stairs: this.plan.stairs, webs: this.plan.webs, waters: this.waters, platform: this.platform, belts: this.plan.belts, spikes: this.plan.spikes, bossRoom: this.plan.bossRoom };
         runMonsters(floor, heroes, this.time, dt, (event) => this.showMonsterEvent(event));
+        this.sendHunters();
     },
 
     animateMonsters(dt) {
@@ -478,6 +481,11 @@ export const fightingMethods = {
             this.unionStrikes(m);
         } else if (type === 'backtowork') {
             this.unionWorks();
+        } else if (type === 'rule') {
+            this.ruleCalled(m, rest.rule, rest.reads, rest.holds);
+        } else if (type === 'verdict') {
+            this.ruleSettled(m, rest.rule, rest.right.length > 0, rest.right.length > 0 ? true : rest.wrong.length ? false : null);
+            if (rest.wrong.length) this.scald(m, BOSSES[m.type.key].rules.share, 'write-up');
         } else if (type === 'angered') {
             this.bossAngered(m);
         } else if (type === 'calmed') {

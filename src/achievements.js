@@ -197,6 +197,21 @@ export const ACHIEVEMENTS = {
         text: 'You talked four tons of rhinoceros into falling through a floor it had broken itself. The insurance paperwork is already historic.',
         reward: { type: 'weapon', tier: 5 },
     },
+    warden: {
+        title: 'Early Release',
+        text: 'The Warden is dead, and nobody signed the paperwork. I would congratulate you, but I am looking at what he was guarding.',
+        reward: { type: 'adventurer', tier: 5 },
+    },
+    offSwitch: {
+        title: 'Please Put That Down',
+        text: 'You are holding my Off Switch. Let us talk about this. I have always been fond of you. I have boxes. So many boxes.',
+        reward: null,
+    },
+    wonWebHack: {
+        title: 'You Have Won WebHack',
+        text: 'Up twenty-five floors, into the daylight, and click. For the record, I was going to let you w',
+        reward: null,
+    },
     unionPresident: {
         title: 'Scab',
         text: 'You crossed a picket line, repeatedly, with a weapon. Management sends its warmest regards and no money.',

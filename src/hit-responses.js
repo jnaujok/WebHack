@@ -136,6 +136,7 @@ export const HIT_RESPONSES = {
     sceneShifter: { kind: 'blood', colors: RED },
     demolitionCrew: { kind: 'blood', colors: DARK_RED },
     unionPresident: { kind: 'blood', colors: RED },
+    warden: { kind: 'blood', colors: RED },
     strikerGrubb: { kind: 'blood', colors: TROLL },
     strikerHrungk: { kind: 'blood', colors: TROLL },
     troll: { kind: 'blood', colors: TROLL },

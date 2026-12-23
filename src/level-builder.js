@@ -13,6 +13,7 @@ import { writeSave } from './save.js';
 import { SEARCHABLE } from './inventory.js';
 import { lockedDoorSet } from './locks.js';
 import { planFloor, completePlan } from './floor-plan.js';
+import { clearFloor } from './climb.js';
 import { bandFor, bandByKey, startsBand } from './depth-bands.js';
 import { floorRandom, shuffled } from './random.js';
 import { computeHeights, cornerHeights, isSloped, lowestFloor, POOL_DEPTH } from './terrain.js';
@@ -28,8 +29,9 @@ const FLOOR_MODEL_WAIT = 8; // seconds descending waits for the next floor's mod
 export const levelMethods = {
     // ---- Levels: everything below lives in this.levelGroup and is rebuilt on each descent ----
 
-    // Builds a level: a new random one, or (when loading) exactly the saved one.
-    startLevel(depth, saved = null) {
+    // Builds a level: a new random one, or (when loading) exactly the saved one. `fromBelow`: we climb
+    // up into it with the Off Switch, onto the stairs down (climb.js).
+    startLevel(depth, saved = null, { fromBelow = false } = {}) {
         if (this.levelGroup) this.disposeLevel();
         this.levelGroup = new THREE.Group();
         this.scene.add(this.levelGroup);
@@ -71,6 +73,10 @@ export const levelMethods = {
         } else {
             // The whole floor follows from the run's seed and the depth (floor-plan.js).
             fresh = planFloor(this.runSeed, depth);
+            if (fromBelow) {
+                fresh.cell = { i: fresh.plan.stairs.i, j: fresh.plan.stairs.j };
+                if (!this.net) clearFloor(fresh); // online the server says what is left on it
+            }
             ({ dungeon: this.dungeon, cell: this.cell, plan: this.plan } = fresh);
         }
         this.band = bandByKey(this.plan.band);
@@ -109,18 +115,19 @@ export const levelMethods = {
             this.createMonsters(fresh.monsters);
             fresh.potions.forEach(({ i, j, potionType }, id) => this.addItem('potion', i, j, 1, potionType, id)); // ids as the server numbers them
             const flask = itemBonus(this.hero, 'startPotions');
-            if (flask && depth > 1) {
+            if (flask && depth > 1 && !fromBelow) {
                 this.hero.potions += flask;
                 this.log('Your hip flask has somehow refilled itself. You decide not to ask.', 'good');
             }
         }
         this.placeHero();
+        if (fromBelow) this.revealFloor(); // we have been here before
         this.setupAtmosphere(); // dust, drips or sparks in the air, by depth band
-        if (!saved && startsBand(depth)) {
+        if (!saved && !fromBelow && startsBand(depth)) {
             this.showToast(`Depth ${depth}: ${this.band.name}`, this.band.intro);
             this.log(`You enter ${this.band.name}.`, 'good');
         }
-        if (this.net && this.creating === false) this.joinFloor(); // the shared dungeon: this floor's room on the server
+        if (this.net && this.creating === false) this.joinFloor(fromBelow); // the shared dungeon: this floor's room on the server
         this.updateHud();
         this.precompileLevel();
     },
@@ -234,6 +241,11 @@ export const levelMethods = {
         this.refreshView();
     },
 
+    // A floor's monster models, if they are still downloading (at most a few seconds' wait).
+    waitForModels(depth) {
+        return Promise.race([this.loadFloorModels?.(depth), new Promise((done) => setTimeout(done, FLOOR_MODEL_WAIT * 1000))]);
+    },
+
     descend() {
         this.transitioning = true;
         this.audio.play('descend');
@@ -242,8 +254,7 @@ export const levelMethods = {
         if (this.levelKills === (this.plan.bossMine ? 1 : 0)) this.achieve('pacifist'); // nothing but the boss
         if (this.time - this.levelStartTime < 90) this.achieve('speedrun');
         setTimeout(async () => {
-            // The next floor's monster models, if they are still downloading (at most a few seconds' wait).
-            await Promise.race([this.loadFloorModels?.(this.depth + 1), new Promise((done) => setTimeout(done, FLOOR_MODEL_WAIT * 1000))]);
+            await this.waitForModels(this.depth + 1);
             this.startLevel(this.depth + 1);
             const depthAchievements = { 2: 'depth2', 3: 'depth3', 5: 'depth5', 8: 'depth8', 10: 'depth10' };
             if (depthAchievements[this.depth]) this.achieve(depthAchievements[this.depth]);

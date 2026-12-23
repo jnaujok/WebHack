@@ -1,5 +1,5 @@
 // The shared dungeon's leaderboard: for each run (seed), every crawler who played it, ranked by
-// the deepest floor they reached, then monsters killed, then who got that deep first. Whoever runs
+// getting out with the Off Switch (first come, first ranked), the deepest floor they reached, then monsters killed, then who got that deep first. Whoever runs
 // the server keeps it: with a `file`, it is loaded at start and saved there a moment after each
 // change (written to a temporary file first, so a crash mid-write can't spoil it).
 import fs from 'node:fs';
@@ -115,6 +115,12 @@ export class Leaderboard {
         this.changed();
     }
 
+    // A crawler got out with the Off Switch, or beside whoever had it. The first to do it stays the first.
+    win(seed, token) {
+        this.entry(seed, token).won ??= ++this.order;
+        this.changed();
+    }
+
     // A crawler killed another crawler.
     betray(seed, token) {
         this.entry(seed, token).crawlers++;
@@ -126,14 +132,14 @@ export class Leaderboard {
         this.changed();
     }
 
-    /** The run's best: [{ rank, token, name, calling, depth, kills, bosses, crawlers, fallen }]. */
+    /** The run's best: [{ rank, token, name, calling, depth, kills, bosses, crawlers, fallen, won }]. */
     top(seed, limit = SHOWN) {
         const run = this.runs.get(seed);
         if (!run) return [];
         return [...run.entries()]
             .map(([token, entry]) => ({ token, ...entry }))
-            .sort((a, b) => b.depth - a.depth || b.kills - a.kills || a.at - b.at)
+            .sort((a, b) => (a.won ?? Infinity) - (b.won ?? Infinity) || b.depth - a.depth || b.kills - a.kills || a.at - b.at)
             .slice(0, limit)
-            .map(({ token, name, calling, depth, kills, bosses = 0, crawlers, fallen }, index) => ({ rank: index + 1, token, name, calling, depth, kills, bosses, crawlers, fallen }));
+            .map(({ token, name, calling, depth, kills, bosses = 0, crawlers, fallen, won }, index) => ({ rank: index + 1, token, name, calling, depth, kills, bosses, crawlers, fallen, won: won !== undefined || undefined }));
     }
 }

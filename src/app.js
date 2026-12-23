@@ -34,6 +34,8 @@ import { onlineMethods } from './online.js';
 import { waterMethods } from './water-play.js';
 import { atmosphereMethods } from './atmosphere.js';
 import { targetBannerMethods } from './target-banner.js';
+import { wardenMethods } from './warden-fight.js';
+import { climbMethods } from './climb-play.js';
 import { lockMethods } from './lock-play.js';
 import { setupTouchControls, wantsTouchControls } from './touch-controls.js';
 import { canGoFullscreen, enterFullscreen, isFullscreen, isInstalledApp, wantsFullscreenOnEnter } from './fullscreen.js';
@@ -309,6 +311,7 @@ class FloorMap {
             return;
         }
         if (this.transitioning) return;
+        if (this.won) return e.code === 'KeyR' ? location.reload() : undefined; // the game is over, for the best of reasons
         if (e.code === 'KeyR' && this.dead && this.mayRollAgain()) location.reload();
         if (this.dead && this.net && DIRECTIONS[e.code]) return this.watchNext(DIRECTIONS[e.code][0] + DIRECTIONS[e.code][1]);
         if (e.code === 'KeyC') return this.toggleSheet(true);
@@ -355,7 +358,7 @@ class FloorMap {
 
         // The world stands still while trading or moving between levels. Not in the shared dungeon:
         // nobody can pause it for everyone, so only the stairs and making a character stop the clock.
-        const paused = this.transitioning || this.creating
+        const paused = this.transitioning || this.creating || this.won
             || (!this.net && (this.shopOpen || this.sheetOpen || this.menuOpen || this.boxesOpen || this.inventoryOpen));
         if (!paused) {
             this.time += dt;
@@ -410,7 +413,7 @@ class FloorMap {
 
 // The rest of FloorMap's methods live in modules of their own, one per part of the game. They are
 // added to the class here, as ordinary (non-enumerable) methods, before the game starts.
-for (const methods of [heroSheetMethods, levelMethods, placeMethods, movementMethods, fightingMethods, abilityMethods, rewardMethods, saveMethods, pickupMethods, inventoryMethods, hudMethods, onlineMethods, waterMethods, targetBannerMethods, atmosphereMethods, lockMethods, bossMethods, countryMethods, backstageMethods]) {
+for (const methods of [heroSheetMethods, levelMethods, placeMethods, movementMethods, fightingMethods, abilityMethods, rewardMethods, saveMethods, pickupMethods, inventoryMethods, hudMethods, onlineMethods, waterMethods, targetBannerMethods, atmosphereMethods, lockMethods, bossMethods, countryMethods, backstageMethods, wardenMethods, climbMethods]) {
     for (const [name, descriptor] of Object.entries(Object.getOwnPropertyDescriptors(methods))) {
         if (Object.hasOwn(FloorMap.prototype, name)) throw new Error(`FloorMap.${name} is defined twice`);
         Object.defineProperty(FloorMap.prototype, name, { ...descriptor, enumerable: false });

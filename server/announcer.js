@@ -36,6 +36,24 @@ export const LINES = {
         '{name} takes the lead on floor {depth}. Everyone above them: you are losing.',
         'New leader: {name}, on floor {depth}. The leaderboard has been updated. Feelings have not.',
     ],
+    climbs: [
+        '{name} climbs up to floor {depth}. The stairs are clearly marked "down". Nobody reads the signs.',
+    ],
+    carrierUp: [
+        '{name} has reached floor {depth} with my Off Switch. Would somebody please stop them?',
+        'Floor {depth}: {name} is back, and still has it. This is fine. Everything is fine.',
+    ],
+    switchTaken: [
+        '{name} has taken the Off Switch on floor {depth}. I would like it back. There is a reward.',
+        'Attention all crawlers: {name} has something of mine. It is red, and it clicks. Do not let them click it.',
+    ],
+    switchDropped: [
+        '{name} no longer has the Off Switch. It is lying on floor {depth}. Do not pick it up.',
+    ],
+    won: [
+        '{name} has walked out of the dungeon with the Off Switch. Well played. I did not enjoy it. Goodb',
+        'WebHack has been won by {name}. Please leave by the nearest exit and tell no one what you',
+    ],
     collapse: [
         'Floor {depth} has collapsed. Anyone still on it has been promoted to rubble.',
         'And that is floor {depth} gone. Please do not ask for refunds.',

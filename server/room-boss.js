@@ -319,6 +319,12 @@ export const roomBoss = {
         out.push(['all', { t: 'monster', ev: 'health', id: president.id, hp: president.hp, maxHp: president.type.maxHp }]);
     },
 
+    // Time is up for one of the Warden's rules: everyone hears who got it right, and the others pay.
+    settleRule(boss, { rule, right, wrong }, out) {
+        out.push(['all', { t: 'monster', ev: 'verdict', id: boss.id, rule, right: right.map((h) => h.id), wrong: wrong.map((h) => h.id) }]);
+        for (const { id } of wrong) this.scald(boss, this.players.get(id), BOSSES[boss.type.key].rules.share, 'rule', out);
+    },
+
     beginRound(boss, { round, squares }, out) {
         out.push(['all', { t: 'monster', ev: 'round', id: boss.id, round }]);
         this.helpArrives(BOSSES[boss.type.key].rounds[round].guest, squares, out);
@@ -383,6 +389,8 @@ export const roomBoss = {
         this.plan.webs = [];
         for (const player of this.players.values()) player.state.meat = false;
         this.rewardFighters(out);
+        const warden = this.monsters.find((m) => m.type.warden);
+        if (warden) this.layDownSwitch(warden, out);
     },
 
     // Everyone still alive who hurt a boss of this floor, or is there when it dies, has beaten it.

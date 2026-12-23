@@ -83,7 +83,9 @@ export const movementMethods = {
 
         const { stairs } = this.plan;
         if (this.cell.i === stairs.i && this.cell.j === stairs.j) {
-            this.log('Stone steps lead down into darkness. Press E to descend.');
+            if (!this.carrying()) this.log('Stone steps lead down into darkness. Press E to descend.');
+        } else if (this.onWayUp()) {
+            this.log(this.depth === 1 ? 'Daylight! Press E to leave the dungeon.' : 'A ladder leads up into the light. Press E to climb.', 'good');
         }
     },
 

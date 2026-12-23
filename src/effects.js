@@ -380,6 +380,27 @@ export function createDangerSquares(spots, size, seconds) {
     };
 }
 
+/** The squares the Warden's rule is about, outlined in gold (`reads` seconds faintly, then `holds` brightly). */
+export function createRuleSquares(spots, size, reads, holds) {
+    const group = new THREE.Group();
+    const material = new THREE.MeshBasicMaterial({ color: 0xffd860, transparent: true, opacity: 0.2, depthWrite: false, side: THREE.DoubleSide });
+    const plane = new THREE.PlaneGeometry(size * 0.94, size * 0.94).rotateX(-Math.PI / 2);
+    for (const at of spots) {
+        const tile = new THREE.Mesh(plane, material);
+        tile.position.copy(at).y += 0.05;
+        group.add(tile);
+    }
+    let age = 0;
+    return {
+        group,
+        update(dt) {
+            age += dt;
+            material.opacity = age < reads ? 0.2 : 0.4 + 0.1 * Math.sin(age * 8);
+            return age < reads + holds;
+        },
+    };
+}
+
 /** Water crashing over squares (their centres in the world), standing for `seconds`, then running off. */
 export function createFlood(spots, size, seconds) {
     const RISE = 0.25;

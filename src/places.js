@@ -21,6 +21,7 @@ export const placeMethods = {
         this.stairsSeal = createStairsSeal(SQUARE_SIZE);
         this.stairsSeal.group.position.copy(this.stairsModel.group.position);
         this.levelGroup.add(this.stairsSeal.group);
+        this.createWayUp();
         this.webModels = new Map();
         this.showWebs(this.plan.webs);
 
@@ -73,6 +74,7 @@ export const placeMethods = {
         this.stairsModel.group.visible = this.isVisible(stairs.i, stairs.j);
         this.stairsSeal.group.visible = this.stairsModel.group.visible && this.stairsSealed();
         if (this.stairsSeal.group.visible) this.stairsSeal.update(this.time);
+        this.updateWayUp();
         for (const [square, web] of this.webModels) web.visible = this.visibleCells.has(square);
         for (const { ward, room } of this.wards ?? []) {
             ward.visible = this.revealed.has(`room:${room}`) && [...this.visibleCells].some((k) => this.roomIndex[+k.split(',')[0]][+k.split(',')[1]] === room);
@@ -105,15 +107,21 @@ export const placeMethods = {
         this.lanternLight.intensity = marketSeen ? 1.6 + Math.sin(this.time * 3) * 0.1 : 0;
     },
 
-    // E: descend on the stairs, trade with a merchant beside you, enter the Training Guild, see to
+    // E: take the Off Switch, descend on the stairs, climb the way up, trade with a merchant beside you, enter the Training Guild, see to
     // something of the boss's (a coffin, a lever, a candle stand, a bookcase), or search.
     interact() {
-        if (this.dead) return;
+        if (this.dead || this.won) return;
         const { stairs } = this.plan;
         if (this.me.meat) return this.throwMeat();
         const coffin = this.coffinInReach();
         if (coffin && this.stairsSealed()) return this.shutCoffin(coffin); // also from on top of the stairs, which are shut
-        if (this.cell.i === stairs.i && this.cell.j === stairs.j && !this.move) return this.stairsSealed() ? this.refuseStairs() : this.descend();
+        const offSwitch = this.switchInReach();
+        if (offSwitch) return this.takeSwitch(offSwitch);
+        if (this.cell.i === stairs.i && this.cell.j === stairs.j && !this.move) {
+            if (this.stairsSealed()) return this.refuseStairs();
+            return this.carrying() ? this.refuseDescent() : this.descend();
+        }
+        if (this.onWayUp() && !this.move) return this.ascend();
         const merchant = this.plan.market?.merchants.find((m) => canReach(this.dungeon, this.cell, m));
         if (merchant) return this.openShop(merchant);
         if (this.atGuild()) return this.openGuild();

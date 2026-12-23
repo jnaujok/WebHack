@@ -1633,7 +1633,7 @@ function createGeneratedMonster(path, spec, stepSeconds) {
     const group = new THREE.Group();
     const fall = joint(group, 0, 0, 0); // tipped over and sunk when it dies
     const rig = createGeneratedRig(path);
-    const { character, mixer, idle } = rig;
+    const { character, idle } = rig;
     fall.add(character);
 
     const flashMaterials = [];
@@ -1693,8 +1693,7 @@ function createGeneratedMonster(path, spec, stepSeconds) {
         const dying = deadTime >= 0;
         walking += ((moving && !dying ? 1 : 0) - walking) * Math.min(1, dt * 10);
         if (!dying) {
-            rig.resetPose();
-            mixer.update(dt);
+            rig.pose(dt);
             // While a blob's Attack clip (or a mimic's Bite or Open) plays, it alone moves the body.
             const attacking = rig.attackAction?.isRunning() || rig.openAction?.isRunning() ? 1 : 0;
             rest.setEffectiveWeight((1 - walking) * (1 - attacking));

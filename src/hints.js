@@ -12,17 +12,21 @@ import { STALLS } from './market.js';
  *   belts: a lever that turns the Foreman's belts; forge: a cold forge; vent: an open steam vent
  *   crumbs: a pile Queen Quota's workers feed her from; root: one of Mother Mildew's roots
  *   cage: one of the Ringmaster's cages with meat on it; meat: carrying some
- *   still: Buttercup's horn is lit
+ *   still: Buttercup's horn is lit; rule: the Warden's, { words, left (seconds), on }
+ *   offSwitch: it lies within reach; wayUp: standing under the open way up; wayOut: that is the way out; carrying: with the switch
  *   search: { name, body } within reach;
  *   boxes: loot boxes carried; safe: standing in a safe room
  * The order follows what E does (stairs, trade, guild, coffin, search). Returns { text, urgent } or null.
  */
-export function contextHint({ threat, stairs, sealed, merchant, guild, coffin, lever, candle, shelf, belts, forge, vent, crumbs, root, cage, meat, still, lock, search, boxes = 0, safe = false } = {}) {
+export function contextHint({ threat, stairs, sealed, merchant, guild, coffin, lever, candle, shelf, belts, forge, vent, crumbs, root, cage, meat, still, rule, offSwitch, wayUp, wayOut, carrying, lock, search, boxes = 0, safe = false } = {}) {
     if (still) return { text: 'Stand still!', urgent: true };
+    if (rule) return { text: rule.on ? `“${rule.words}” ${rule.left}` : `“${rule.words}” starts in ${rule.left}`, urgent: true };
     if (threat) return { text: `B: parry the ${threat}'s blow!`, urgent: true };
     if (meat) return { text: 'E: throw the meat in front of you', urgent: true };
     if (stairs && sealed && !(coffin || lever || candle || shelf || belts || forge || vent || crumbs || root || cage)) return { text: 'The stairs are sealed until the boss is dead' };
-    if (stairs && !sealed) return { text: 'E: go down the stairs' };
+    if (offSwitch) return { text: 'E: take the Off Switch and climb out with it (you can\'t go deeper with it)' };
+    if (stairs && !sealed && !carrying) return { text: 'E: go down the stairs' };
+    if (wayUp) return { text: !wayOut ? 'E: climb up' : carrying ? 'E: walk out and win' : 'Wait here for whoever has the Off Switch' };
     if (merchant) return { text: `E: trade with the ${(STALLS[merchant]?.name ?? 'merchant').toLowerCase()}` };
     if (guild) return { text: 'E: enter the Training Guild' };
     if (lever) return { text: 'E: pull the drain lever' };

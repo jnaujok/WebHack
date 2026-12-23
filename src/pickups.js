@@ -5,7 +5,8 @@ import {
     POTIONS, potionCount, addPotion, removePotion, drinkPermanent,
 } from './potions.js';
 import { FATIGUE, armorRank, rollDamage, rollHeal, formatMoney } from './character.js';
-import { createPotionModel, createGoldModel } from './items.js';
+import { SWITCH } from './climb.js';
+import { createPotionModel, createGoldModel, createSwitchModel } from './items.js';
 import { hotbarKeyOf, autoSlot } from './inventory.js';
 import { isBuffed, giveBuff, poison, poisonTickDue, drinkAntidote } from './hero-state.js';
 
@@ -14,17 +15,17 @@ export const pickupMethods = {
 
     // `id` names it in the shared dungeon, where the server says who got it.
     addItem(kind, i, j, amount = 1, potionType = 'healing', id = null) {
-        const model = kind === 'gold' ? createGoldModel(amount) : createPotionModel(potionType);
+        const model = kind === 'gold' ? createGoldModel(amount) : kind === SWITCH ? createSwitchModel() : createPotionModel(potionType);
         model.group.position.copy(this.cellToWorld(i, j));
         model.group.visible = false;
         this.levelGroup.add(model.group);
-        const color = kind === 'gold' ? null : `#${POTIONS[potionType].glow.toString(16).padStart(6, '0')}`;
+        const color = kind === 'gold' ? null : kind === SWITCH ? '#ffffff' : `#${POTIONS[potionType].glow.toString(16).padStart(6, '0')}`;
         this.items.push({ id, kind, amount, i, j, model, collected: false, potionType, color });
     },
 
     // Walking onto a square picks up everything lying on it. In the shared dungeon the server decides who was first, and its answer ('got') hands them over.
     collectItemsAt(i, j) {
-        const here = this.items.filter((item) => !item.collected && item.i === i && item.j === j);
+        const here = this.items.filter((item) => !item.collected && item.kind !== SWITCH && item.i === i && item.j === j); // the switch is only taken on purpose (E)
         if (this.net) {
             if (here.length) this.net.sendNow({ t: 'pickup' });
             return;

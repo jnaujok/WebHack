@@ -8,6 +8,7 @@ import {
 } from './bosses.js';
 import { snag, cutFree } from './hero-state.js';
 import { boardOver, crackFloor, footing } from './backstage-bosses.js';
+import { SWITCH, restingPlace } from './climb.js';
 import { createMoldPatches, createWeb } from './props.js';
 import { isParrying, parried } from './combat-rules.js';
 import { canReach, monsterType, scaleMonsterType } from './combat.js';
@@ -57,7 +58,7 @@ export const bossMethods = {
 
     // Every hero left it alone: it is back at its post, healed and asleep.
     bossCalmed(m) {
-        Object.assign(m, { awake: false, entered: false, hp: m.type.maxHp, aloft: false, down: false, furious: false, round: 0, burst: false, bursting: false, embers: undefined, bulk: undefined, mold: undefined, intent: null, feedUntil: undefined, angered: false });
+        Object.assign(m, { awake: false, entered: false, hp: m.type.maxHp, aloft: false, down: false, furious: false, round: 0, burst: false, bursting: false, embers: undefined, bulk: undefined, mold: undefined, intent: null, feedUntil: undefined, angered: false, ruling: undefined });
         m.model.setBare?.(false);
         this.clearCountryBoss(m);
         this.clearBackstageBoss(m);
@@ -106,7 +107,7 @@ export const bossMethods = {
 
     helpArrives(type, squares) {
         const { maxHp } = scaleMonsterType(monsterType(type), this.depth);
-        for (const { i, j } of squares) this.monsterArrives({ id: Math.max(...this.monsters.map((o) => o.id)) + 1, type, hp: maxHp, i, j, awake: true });
+        for (const { i, j } of squares) this.monsterArrives({ id: Math.max(-1, ...this.monsters.map((o) => o.id)) + 1, type, hp: maxHp, i, j, awake: true });
         this.updateHud();
     },
 
@@ -893,6 +894,11 @@ export const bossMethods = {
         this.audio.play('unlock');
         this.log(`${name} ${verb} dead. The stairs are open, and the map ${verb === 'are' ? 'they' : 'it'} carried shows you the whole floor.`, 'good');
         this.revealFloor();
+        if (!m.type.warden) return;
+        this.log('Something under his coat hums. It is the Off Switch! Take it (E) and climb out to win, or leave it and go deeper.', 'announce');
+        if (this.net) return; // the server says where it lies ('items')
+        const { i, j } = restingPlace(this.dungeon, m, this.plan.stairs);
+        this.addItem(SWITCH, i, j);
     },
 
     // The prize for having fought it: a Boss Box as good as the boss's rank, and a star.

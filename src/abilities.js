@@ -33,6 +33,7 @@ export const abilityMethods = {
         // count, which the server keeps too); the hit comes back as 'struck'.
         if (this.net) this.sendAbility({ t: 'caltrop', target: target.id, di: this.facingDir[0], dj: this.facingDir[1] });
         hero.caltrops--;
+        this.me.swings++;
         this.caltropReadyAt = this.time + CALTROP_COOLDOWN;
         markUse(hero, 'caltrops');
         this.warrior.attack();
@@ -202,6 +203,7 @@ export const abilityMethods = {
             .sort((a, b) => Math.hypot(a.i - this.cell.i, a.j - this.cell.j) - Math.hypot(b.i - this.cell.i, b.j - this.cell.j))[0];
         if (!target) return this.log('No foe in sight for your Mystic Bolt.');
         this.spellReadyAt = this.time + SPELL_COOLDOWN;
+        this.me.swings++;
         this.facing = Math.atan2(target.i - this.cell.i, target.j - this.cell.j);
         if (this.net) return this.askToCast('mysticBolt', { target: target.id });
         if (!this.castSucceeds('mysticBolt')) return;
@@ -228,6 +230,7 @@ export const abilityMethods = {
         const [di, dj] = this.facingDir;
         if (!canMove(this.dungeon, this.cell.i, this.cell.j, di, dj)) return this.log('There is no room for the flame there.');
         this.spellReadyAt = this.time + SPELL_COOLDOWN;
+        this.me.swings++;
         if (this.net) return this.askToCast('flameSpurt', { di, dj });
         if (!this.castSucceeds('flameSpurt')) return;
         const fire = flameSpurt(this.hero);

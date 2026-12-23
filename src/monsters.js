@@ -890,7 +890,19 @@ function createVisor() {
     part(hat, new THREE.CylinderGeometry(0.25, 0.25, 0.012, 18, 1, false, -Math.PI / 2, Math.PI), new THREE.MeshPhongMaterial({ color: 0x28b060, transparent: true, opacity: 0.75, side: THREE.DoubleSide }), 0, 0, 0.03);
     return hat;
 }
-const HATS = { hard: createHardHat, top: createTopHat, visor: createVisor };
+// The Warden's peaked cap.
+function createPeakedCap() {
+    const navy = new THREE.MeshPhongMaterial({ color: 0x1c2848, shininess: 40 });
+    const brass = new THREE.MeshPhongMaterial({ color: 0xe0b040, shininess: 90, emissive: 0x4a3208 });
+    const hat = new THREE.Group();
+    part(hat, new THREE.CylinderGeometry(0.29, 0.19, 0.12, 20), navy, 0, 0.12, 0);
+    part(hat, new THREE.CylinderGeometry(0.195, 0.195, 0.07, 20), brass, 0, 0.04, 0);
+    part(hat, new THREE.CylinderGeometry(0.24, 0.24, 0.02, 20, 1, false, -Math.PI / 2, Math.PI), new THREE.MeshPhongMaterial({ color: 0x101014, shininess: 120 }), 0, 0.01, 0.05);
+    part(hat, new THREE.OctahedronGeometry(0.06), brass, 0, 0.13, 0.24);
+    return hat;
+}
+
+const HATS = { hard: createHardHat, top: createTopHat, visor: createVisor, cap: createPeakedCap };
 
 // The Understudy where there is no hero to copy (the monster gallery): a faceless figure of silvered glass.
 BUILDERS.understudy = (body) => {

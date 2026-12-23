@@ -61,6 +61,7 @@ export const roomAbilities = {
         const { cell } = state;
         if (key !== 'mysticBolt' && (!UNIT.has(`${di},${dj}`) || !canMove(this.dungeon, cell.i, cell.j, di, dj))) return refuse('room');
         state.spellReadyAt = this.time + SPELL_COOLDOWN - SLACK;
+        state.swings++;
         hero.casts ??= {};
         const hurt = (state.recentHits ?? []).filter((h) => this.time - h.at <= CASTING_WINDOW).reduce((sum, h) => sum + h.amount, 0);
         const result = castSpell(hero, key, spell, hurt);
@@ -111,6 +112,7 @@ export const roomAbilities = {
         hero.caltrops--;
         markUse(hero, 'caltrops');
         state.caltropReadyAt = this.time + CALTROP_COOLDOWN - SLACK;
+        state.swings++;
         this.schedule(CALTROP_FLIGHT, (later) => {
             if (monster.dead) return;
             monster.awake = true;

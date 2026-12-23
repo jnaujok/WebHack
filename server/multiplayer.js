@@ -22,9 +22,10 @@ export class Dungeon {
         return this.scores.top(seed).map(({ token: theirs, ...row }) => ({ ...row, you: theirs === token || undefined }));
     }
 
-    room(seed, depth) {
+    /** The room of a floor, made if there is none. `cleared`: a new one is as climbers left it (room-climb.js). */
+    room(seed, depth, { cleared = false } = {}) {
         const key = `${seed}:${depth}`;
-        if (!this.rooms.get(key) || this.rooms.get(key).collapsed) this.rooms.set(key, new FloorRoom(seed, depth, this.roomOptions));
+        if (!this.rooms.get(key) || this.rooms.get(key).collapsed) this.rooms.set(key, new FloorRoom(seed, depth, { ...this.roomOptions, cleared }));
         return this.rooms.get(key);
     }
 
@@ -37,13 +38,14 @@ export class Dungeon {
             .sort((a, b) => b.depth - a.depth);
     }
 
+    // An empty room goes, unless the Off Switch was dropped in it: that waits for the floor to collapse.
     drop(room) {
         const key = `${room.seed}:${room.depth}`;
-        if (room.empty && this.rooms.get(key) === room) this.rooms.delete(key);
+        if (room.empty && !room.holdsSwitch() && this.rooms.get(key) === room) this.rooms.delete(key);
     }
 }
 
-/** Sends a room's messages: each is [recipient id | 'all' | { except: id }, message]. */
+/** Sends a room's messages: each is [recipient id | 'all' | { except: id }, message] ('run': see send below). */
 function deliver(room, sockets, out) {
     for (const [to, message] of out) {
         const text = JSON.stringify(message);
@@ -72,6 +74,8 @@ function handle(room, id, message) {
         case 'pray': return room.pray(id);
         case 'search': return room.search(id, message);
         case 'unlock': return room.unlock(id, message);
+        case 'switch': return room.takeSwitch(id);
+        case 'out': return room.walkOut(id);
         case 'lid': return room.shutCoffin(id, Math.trunc(message.id));
         case 'meat': return room.throwMeat(id, Math.trunc(message.di), Math.trunc(message.dj));
         default: return null;
@@ -93,6 +97,13 @@ export function attachMultiplayer(server, { path = '/play', floorSeconds, leader
     const socketsOf = (room) => {
         if (!sockets.has(room)) sockets.set(room, new Map());
         return sockets.get(room);
+    };
+
+    // Sends a room's messages, and those for 'run' to everyone on any floor of its run.
+    const send = (room, out) => {
+        const everyone = out.filter(([to]) => to === 'run').map(([, message]) => ['all', message]);
+        deliver(room, socketsOf(room), out.filter(([to]) => to !== 'run'));
+        if (everyone.length) for (const other of dungeon.rooms.values()) if (other.seed === room.seed) deliver(other, socketsOf(other), everyone);
     };
 
     wss.on('connection', (socket, request) => {
@@ -135,12 +146,20 @@ export function attachMultiplayer(server, { path = '/play', floorSeconds, leader
                 if (downstairs && room.stairsSealedFor(id)) {
                     return socket.send(JSON.stringify({ t: 'error', error: 'the stairs are sealed until the boss of this floor is dead' }));
                 }
+                if (downstairs && room.players.get(id)?.state.carries) {
+                    return socket.send(JSON.stringify({ t: 'error', error: 'the Off Switch only goes up' }));
+                }
+                const upstairs = !!message.up && room && room.seed === seed && depth === room.depth - 1;
+                if (message.up && !(upstairs && room.mayClimb(id))) {
+                    return socket.send(JSON.stringify({ t: 'error', error: 'the way up is not open to you' }));
+                }
+                const arrival = upstairs ? { fromBelow: true, carries: room.handOver(id) } : {};
                 // Taking the stairs: the floor above hears of it before the player goes.
                 if (downstairs) deliver(room, socketsOf(room), room.descend(id));
                 leave(); // one floor at a time: taking the stairs is leaving one room and joining the next
-                room = dungeon.room(seed, depth);
+                room = dungeon.room(seed, depth, { cleared: upstairs });
                 if (typeof message.token === 'string' && message.token.length >= 8) token = message.token.slice(0, 64);
-                const joined = room.join(message.name, message.hero, token);
+                const joined = room.join(message.name, message.hero, token, arrival);
                 id = joined.id;
                 socketsOf(room).set(id, socket);
                 deliver(room, socketsOf(room), joined.out);
@@ -149,7 +168,7 @@ export function attachMultiplayer(server, { path = '/play', floorSeconds, leader
             if (!room) return;
             if (message?.t === 'leave') return leave();
             const out = handle(room, id, message);
-            if (out) deliver(room, socketsOf(room), out);
+            if (out) send(room, out);
         });
         socket.on('close', leave);
     });
@@ -159,7 +178,10 @@ export function attachMultiplayer(server, { path = '/play', floorSeconds, leader
         const now = performance.now();
         const dt = Math.min((now - last) / 1000, 0.25); // a stalled server doesn't fast-forward monsters
         last = now;
-        for (const room of dungeon.rooms.values()) deliver(room, socketsOf(room), room.tick(dt));
+        for (const room of dungeon.rooms.values()) {
+            deliver(room, socketsOf(room), room.tick(dt));
+            if (room.empty && room.wayUp) dungeon.drop(room); // one that waited for its Off Switch, and has collapsed
+        }
     }, TICK_SECONDS * 1000);
 
     return {

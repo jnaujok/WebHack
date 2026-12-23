@@ -25,7 +25,7 @@ const SHEET_CHECK_SECONDS = 1;
 const ATTACK_WORDS = {
     slam: 'slam', drop: 'drop', frost: 'frost', bolt: 'frost bolt', flood: 'flood', charge: 'charge', blast: 'blast', acid: 'acid',
     hurl: 'molten metal', steam: 'steam', embers: 'burning metal', furnace: 'furnace',
-    spores: 'spores', mold: 'mold', gallop: 'horn', shards: 'broken glass', spikes: 'bed of spikes', wheel: 'wheel',
+    spores: 'spores', mold: 'mold', gallop: 'horn', shards: 'broken glass', spikes: 'bed of spikes', wheel: 'wheel', rule: 'write-up',
     gaze: 'gaze', stare: 'stare', stomp: 'stomp', hole: 'hole in the floor', squeal: 'megaphone',
 };
 
@@ -54,7 +54,7 @@ export const onlineMethods = {
 
     // Called when the adventure starts and on every new floor. The server builds the same floor
     // from the seed and depth, then tells us where its monsters are now.
-    joinFloor() {
+    joinFloor(up = false) {
         if (!this.net) return;
         this.netReady = false;
         this.clearOthers();
@@ -62,7 +62,7 @@ export const onlineMethods = {
         this.lastSentSheet = JSON.stringify(this.hero);
         // The leaderboard knows this hero by a token kept on the sheet (and so in saves).
         this.hero.crawlerToken ??= Array.from({ length: 4 }, () => Math.random().toString(36).slice(2, 8)).join('');
-        this.net.sendNow({ t: 'join', seed: this.runSeed, depth: this.depth, name: this.hero.name, hero: this.hero, token: this.hero.crawlerToken });
+        this.net.sendNow({ t: 'join', seed: this.runSeed, depth: this.depth, name: this.hero.name, hero: this.hero, token: this.hero.crawlerToken, up: up || undefined });
     },
 
     // A new character starts where the action is: the deepest floor with living players (or
@@ -144,12 +144,14 @@ export const onlineMethods = {
         if (handler) handler.call(this, message);
     },
 
-    onWelcome({ id, depth, seed, players, monsters, items = [], remains = [], looted = [], surfaces = [], unlocked = null, webs = [], collapseIn }) {
+    onWelcome({ id, depth, seed, wayUp = false, carries = false, players, monsters, items = [], remains = [], looted = [], surfaces = [], unlocked = null, webs = [], collapseIn }) {
         if (depth !== this.depth || seed !== this.runSeed) return; // an answer for a floor we've left
         this.netId = id;
         this.netReady = true;
         this.collapseAtMs = collapseIn === undefined ? null : performance.now() + collapseIn * 1000;
         this.floorCollapsed = false;
+        this.netWayUp = !!wayUp;
+        this.me.carries = !!carries;
         // The floor may have been going for a while: take the server's monsters as they are now.
         for (const state of monsters) {
             let m = this.monsterById(state.id);
@@ -359,7 +361,7 @@ export const onlineMethods = {
             tr.append(
                 el('td', '', String(row.rank)), el('td', '', `${row.name}${calling ? ` (${calling})` : ''}${row.you ? ' · you' : ''}`),
                 el('td', '', String(row.depth)), el('td', '', String(row.kills)), el('td', '', String(row.bosses ?? 0)), el('td', '', String(row.crawlers)),
-                el('td', 'sheet-note', row.fallen ? `fell to ${row.fallen}` : 'alive'),
+                el('td', 'sheet-note', row.won ? 'WON WEBHACK' : row.fallen ? `fell to ${row.fallen}` : 'alive'),
             );
             table.append(tr);
         }
@@ -507,7 +509,7 @@ const SERVER_MESSAGES = {
         }
     },
 
-    monster({ ev, id, target, squares = [], facing, hp, maxHp, gone, bounced, charge, round, again = false, i, j, moves = [], what, burnt, by, bulk, warn, holds, color, seconds, gaze }) {
+    monster({ ev, id, target, squares = [], facing, hp, maxHp, gone, bounced, charge, round, again = false, i, j, moves = [], what, burnt, by, bulk, warn, holds, color, seconds, gaze, rule, reads, right = [], wrong = [] }) {
         const m = this.monsterById(id);
         if (!m || m.dead) return;
         const { type } = m;
@@ -667,6 +669,10 @@ const SERVER_MESSAGES = {
             this.unionStrikes(m);
         } else if (ev === 'backtowork') {
             this.unionWorks();
+        } else if (ev === 'rule') {
+            this.ruleCalled(m, rule, reads, holds);
+        } else if (ev === 'verdict') {
+            this.ruleSettled(m, rule, right.length > 0, right.includes(this.netId) ? true : wrong.includes(this.netId) ? false : null);
         } else if (ev === 'angered') {
             this.bossAngered(m);
         } else if (ev === 'health') {
@@ -943,6 +949,27 @@ const SERVER_MESSAGES = {
         this.updateHud();
     },
 
+    // The Off Switch (climb-play.js): somebody took it, its hunters are near, the floor holds for it, and out.
+    switch({ by, name }) {
+        this.netWayUp = true;
+        this.me.carries = by === this.netId;
+        this.switchTaken(by === this.netId, String(name));
+    },
+
+    hunters({ type }) {
+        this.huntersCome(type);
+    },
+
+    held({ collapseIn }) {
+        this.collapseAtMs = performance.now() + collapseIn * 1000;
+        this.log('The floor holds a while longer. Somebody down here has the Off Switch.', 'announce');
+    },
+
+    won({ by, name, winners }) {
+        if (winners.includes(this.netId)) return this.winGame(by === this.netId ? null : String(name));
+        this.log(`${name} walks out into the daylight with the Off Switch.`, 'announce');
+    },
+
     // A lock opened (by us or someone else), or our try at one failed (lock-play.js).
     unlocked({ door, prop, by, how, key }) {
         this.unlocked({ door: door === undefined ? undefined : String(door), prop: prop === undefined ? undefined : Math.trunc(prop), by, how, key });
@@ -1001,6 +1028,7 @@ const SERVER_MESSAGES = {
 
     // The floor is gone: whoever was still on it goes with it, and the fallen may roll again.
     collapsed() {
+        if (this.won) return; // we are out already
         this.floorCollapsed = true;
         if (!this.dead) {
             this.log('The ceiling comes down. The floor collapses with you on it.', 'bad');

@@ -162,6 +162,21 @@ export function createPotionModel(type = 'healing') {
     return animatedItem(flask, { spin: 1.2, bob: 0.05, baseY: 0.35, scale: PRIMITIVE_SCALE });
 }
 
+/** The Off Switch: a big red switch on a brass plate, humming in a pale light. */
+export function createSwitchModel() {
+    const content = new THREE.Group();
+    const add = (geometry, material, y, z = 0) => {
+        const mesh = new THREE.Mesh(geometry, material);
+        mesh.position.set(0, y, z);
+        content.add(mesh);
+        return mesh;
+    };
+    add(new THREE.BoxGeometry(0.34, 0.46, 0.06), new THREE.MeshPhongMaterial({ color: 0xc89a40, shininess: 80, emissive: 0x3a2808 }), 0.25);
+    add(new THREE.BoxGeometry(0.14, 0.24, 0.05), new THREE.MeshPhongMaterial({ color: 0x18181c, shininess: 30 }), 0.25, 0.04);
+    add(new THREE.CylinderGeometry(0.035, 0.045, 0.2, 12), new THREE.MeshPhongMaterial({ color: 0xe02818, shininess: 90, emissive: 0x801008 }), 0.33, 0.13).rotation.x = Math.PI / 4;
+    return animatedItem(content, { spin: 1, bob: 0.05, baseY: 0.45, scale: 1.5, glow: { color: 0xdfe8ff, halo: 2.2, height: 0.9, pool: 2.4 } });
+}
+
 /** A pile of coins (amount in copper pieces); bigger amounts make a bigger pile. */
 export function createGoldModel(amount) {
     const model = amount >= LARGE_PILE ? LARGE_PILE_MODEL : SMALL_PILE_MODEL;

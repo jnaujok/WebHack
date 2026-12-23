@@ -24,6 +24,8 @@ export function createHeroState(cell = { i: 0, j: 0 }) {
         lastHitAt: -Infinity,
         recentHits: [], // [{ at, amount }]: blows that spoil a spell being cast
         regenTimer: 0,
+        swings: 0, // blows, throws and attack spells so far: the Warden counts them
+        carries: false, // has the Off Switch (climb.js)
         meat: false, // carrying a haunch from the Ringmaster's cages
     };
 }

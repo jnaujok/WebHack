@@ -119,7 +119,7 @@ export const inventoryMethods = {
     // A line over the hot list saying what E does here (searching only; the rest is in the help).
     // The hint over the hot list (hints.js): what the keys would do right here.
     updateHint(force = false) {
-        const hint = this.dead || this.creating || !this.dungeon ? null : contextHint(this.hintSituation());
+        const hint = this.dead || this.won || this.creating || !this.dungeon ? null : contextHint(this.hintSituation());
         const text = hint?.text ?? '';
         if (!force && text === this.hintText) return;
         this.hintText = text;
@@ -151,6 +151,11 @@ export const inventoryMethods = {
             root: !!fixture?.type.root,
             cage: !!fixture?.type.cage,
             meat: !!this.me.meat,
+            rule: this.ruleNow(),
+            offSwitch: !!this.switchInReach(),
+            wayUp: this.onWayUp(),
+            wayOut: this.depth === 1,
+            carrying: this.carrying(),
             still: this.monsters.some((m) => !m.dead && m.intent?.what === 'glare' && time < m.intent.until) && this.inArena(cell.i, cell.j),
             search: this.searchTarget(),
             lock: this.lockSituation(),

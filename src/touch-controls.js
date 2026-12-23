@@ -175,7 +175,7 @@ export function setupTouchControls(game) {
     let lastTap = -Infinity;
     const activate = (b) => {
         // After dying, Attack starts a new character, as R does on a keyboard.
-        if (game.dead && b.dataset.code === 'Space') return press('KeyR', 'r');
+        if ((game.dead || game.won) && b.dataset.code === 'Space') return press('KeyR', 'r');
         press(b.dataset.code, b.dataset.key);
         if (b.dataset.code === 'KeyO' || b.dataset.code === 'KeyM') showMore(false);
     };
@@ -211,7 +211,7 @@ export function setupTouchControls(game) {
 
     // The banner after dying can be tapped too.
     game.dom.banner.addEventListener('click', () => {
-        if (game.dead) press('KeyR', 'r');
+        if (game.dead || game.won) press('KeyR', 'r');
     });
 
     root.append(pad, actions);
@@ -237,7 +237,7 @@ export function setupTouchControls(game) {
         // A stun or paralysis lets go of every held key; keep walking once it wears off if the thumb
         // is still on the pad (onKeyDown ignores the press until then).
         if (!busy && padCode && !game.heldKeys.includes(padCode)) press(padCode, padCode);
-        game.dom.banner.classList.toggle('tappable', !!game.dead);
+        game.dom.banner.classList.toggle('tappable', !!(game.dead || game.won));
         requestAnimationFrame(watch);
     };
     watch();

@@ -42,7 +42,7 @@ const URGENT = new Set([...Object.values(INTENTS).filter((words) => words !== IN
 export function monsterStatus(m, now) {
     let doing = 'Hunting';
     if (m.down) doing = BOSSES[m.type.key].soul ? 'Down, but not for good: burn his books' : 'Down, and about to be raised';
-    else if (m.intent && now < m.intent.until) doing = m.intent.what === 'breath' ? breathWords(m.type.breath).doing : INTENTS[m.intent.what] ?? doing;
+    else if (m.intent && now < m.intent.until) doing = m.intent.what === 'breath' ? breathWords(m.type.breath).doing : m.intent.words ?? INTENTS[m.intent.what] ?? doing;
     else if (now < (m.stunnedUntil ?? 0)) doing = 'Stunned';
     else if (now < (m.staggeredUntil ?? 0)) doing = 'Staggered';
     else if (isOpen(m, now)) doing = 'Off balance: strike now';

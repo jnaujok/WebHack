@@ -133,6 +133,7 @@ export const waterMethods = {
         const [di, dj] = this.facingDir;
         if (!canMove(this.dungeon, this.cell.i, this.cell.j, di, dj)) return this.log('There is no room for the lightning there.');
         this.spellReadyAt = this.time + SPELL_COOLDOWN;
+        this.me.swings++;
         if (this.net) return this.askToCast('shock', { di, dj });
         if (!this.castSucceeds('shock')) return;
         const now = this.time;

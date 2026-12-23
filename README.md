@@ -107,7 +107,17 @@ On floor 22 the Eye in the Rafters freezes whoever its gaze finds: keep scenery 
 opens wide, and strike from behind. From half health on stagehands carry the scenery off, unless you stop them. On floor
 23 the Demolition Crew stomps cracks into the floor: don't linger on them, and make it charge at you across one. On floor
 24 the Whole Union (Grubb, Hrungk and their president) passes a megaphone around, and only the one who has it can be hurt.
+On floor 25 the Warden calls out house rules ("NOBODY MOVES!"): do as he says until the count runs out and he lowers his
+shield. From half health on, a rule he puts politely is a lie: do the opposite.
 Until the deeper floors get bosses of their own, the Stairwell Troll fills in.
+
+### Winning
+
+The Warden guards the Off Switch. Take it (E) and the way up opens where you came in: a ladder in a shaft of light, on
+every floor. You can't go deeper with it. Climb all the way back to floor 1 with the Warden's staff after you, and walk
+out into the daylight to win WebHack. Or leave it lying there and go on down. In the shared dungeon one crawler carries
+the switch, whoever is with them can climb too, and everyone standing on floor 1 when it leaves the dungeon wins. If the
+carrier falls, it lies where they fell.
 
 ## The shared dungeon (early test)
 

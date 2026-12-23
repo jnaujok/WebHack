@@ -575,6 +575,10 @@ export const MONSTER_TYPES = {
         name: 'striking manager', maxHp: 400, dodge: 3, attack: 14, damage: { sides: 6, bonus: 2 }, pierce: 1, armor: 6, officer: true, fleeting: true,
         money: [0, 0], potionChance: 0, stepSeconds: 0.55, windup: 0.65, attackCooldown: 4.2, weight: 0, minDepth: 24, kin: 'hrungk', look: 'rockTroll', size: 1.25,
     },
+    warden: { // the boss of floor 25, with the keys to all the others
+        name: 'warden', maxHp: 420, dodge: 3, attack: 15, damage: { count: 2, sides: 6, bonus: 4 }, pierce: 1, armor: 7,
+        money: [3000, 9000], potionChance: 1, stepSeconds: 0.45, windup: 0.6, attackCooldown: 3, weight: 0, minDepth: 25, look: 'turnkey', hat: 'cap', size: 1.3, warden: true,
+    },
     troll: { // boss only
         name: 'troll', maxHp: 30, dodge: 2, attack: 2, damage: { sides: 8, bonus: 3 }, armor: 5,
         money: [300, 900], potionChance: 1, stepSeconds: 0.55, windup: 0.7, attackCooldown: 2.2, weight: 0,

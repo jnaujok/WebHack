@@ -61,6 +61,9 @@
 //   { type: 'payout', monster, squares, burnt }   they do: the caller hurts the heroes there. `burnt`: they had him too
 //   { type: 'maul', monster, boss }               one of his own beasts bit the boss, who has paid for it already
 //   { type: 'eaten', monster }                    nothing is left of the meat on the floor
+//   { type: 'rule', monster, rule, reads, holds } called out a house rule ({ key, polite }, warden.js) to take in for `reads` seconds
+//     and then keep for `holds`
+//   { type: 'verdict', monster, rule, right, wrong }  its time is up: the caller hurts the heroes in `wrong`
 //   { type: 'angered', monster }                  passed half health, and will act differently (`anger`)
 //   { type: 'calmed', monster }                   every hero left: it is home, healed and asleep
 // Several heroes can share a floor: each monster goes after the nearest one it may reach.
@@ -71,6 +74,7 @@ import {
 } from './bosses.js';
 import { shiftBelts } from './belts.js';
 import { isImprovising, maulBoss, preyOf, runCages, runMirror, runWheel } from './country-bosses.js';
+import { runRules } from './warden.js';
 import { isCracked, runCracks, runCrew, runGaze, runUnion, strikeSet } from './backstage-bosses.js';
 
 const NEIGHBOURS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
@@ -728,7 +732,7 @@ function bossTurn(floor, m, exposed, now, isBlocked, act) {
                 copies: undefined, saw: undefined, bent: undefined, improvAt: undefined, improvUntil: undefined, wheel: undefined, wheelAt: undefined, lead: undefined,
                 meat: undefined, cageAt: undefined, emptied: false, sent: 0,
                 gaze: undefined, staring: false, gazeAt: undefined, stareAt: undefined, eyed: undefined, crewAt: undefined, cracks: undefined, crackEnds: undefined, cracksShown: undefined, stood: undefined, stomped: false,
-                holder: undefined, passAt: undefined, squealAt: undefined, struck: false, wasStruck: undefined, strikeUntil: undefined });
+                holder: undefined, passAt: undefined, squealAt: undefined, struck: false, wasStruck: undefined, strikeUntil: undefined, rule: undefined, ruleAt: undefined, lastRule: undefined });
             for (const o of floor.monsters) {
                 if (o.type.lid) Object.assign(o, { shut: !!o.type.lit, raiseAt: undefined, burnsUntil: undefined, coldUntil: undefined, blowsAt: undefined, crumbs: undefined, refillAt: undefined });
                 if (o.type.fleeting) o.dead = true;
@@ -798,7 +802,7 @@ function bossTurn(floor, m, exposed, now, isBlocked, act) {
  *   where it stands guard, where it may not hide, the squares it has webs on, as 'i,j', the floor's
  *   water (water.js), the squares no flood reaches, a Set of 'i,j', its belts (belts.js), its spike plates as 'i,j' and its room's index)
  * - heroes: [{ i, j, dead, sight }] where sight is how far monsters notice that hero (stealth
- *   shortens it), and meat whether they carry some. Any extra fields are passed back unchanged in events.
+ *   shortens it), meat whether they carry some, and swings how many blows they have struck so far. Any extra fields are passed back unchanged in events.
  * - now: the floor's clock in seconds; dt: seconds since the last frame.
  */
 export function runMonsters(floor, heroes, now, dt, act) {
@@ -832,6 +836,7 @@ export function runMonsters(floor, heroes, now, dt, act) {
             if (boss.crew) runCrew(floor, m, boss.crew, now, isBlocked, act);
             if (boss.stomp) runCracks(m, boss.stomp, exposed, now, act);
             if (boss.megaphone) runUnion(floor, m, boss, exposed, now, isBlocked, act);
+            if (boss.rules && runRules(floor, m, boss, exposed, now, act)) continue;
             if (boss.glare && runGlare(floor, m, boss.glare, exposed, now, isBlocked, act)) continue;
         }
         if (boss?.forge) runForges(floor, boss.forge, now, act);

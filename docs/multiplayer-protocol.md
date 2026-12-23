@@ -10,7 +10,7 @@ The server runs the monsters for everyone (`src/monster-ai.js`) and settles thei
 
 | `t` | Fields | Meaning |
 | --- | --- | --- |
-| `join` | `seed`, `depth` (1-99), `name`, `hero` (the character sheet), `token`? | Enter a floor. Joining another floor leaves the current one, which is how stairs work. Joining the next depth down counts as taking the stairs. `token` (8-64 characters, kept with the hero) keeps one leaderboard row per hero across floors and reconnections. |
+| `join` | `seed`, `depth` (1-99), `name`, `hero` (the character sheet), `token`? | Enter a floor. Joining another floor leaves the current one, which is how stairs work. Joining the next depth down counts as taking the stairs, and is refused with `error` while the floor's boss lives (unless you have fallen). `token` (8-64 characters, kept with the hero) keeps one leaderboard row per hero across floors and reconnections. |
 | `move` | `i`, `j` | My hero stepped to this square. Refused (`correct`) onto a wall, a monster, a merchant or another living player. |
 | `bump` | `id` | I walked into player `id`, who is next to me. They hear `bumped`. (The browser stops for a 1 s "oof"; pushing again soon after swings at them, except in a safe room.) |
 | `attack` | `di`, `dj` | I swing at the square next to me in this direction. The server rolls the blow when it lands, 0.18 s later. |
@@ -34,17 +34,18 @@ The server runs the monsters for everyone (`src/monster-ai.js`) and settles thei
 
 | `t` | Fields | Meaning |
 | --- | --- | --- |
-| `welcome` | `id`, `seed`, `depth`, `start`, `players`, `monsters`, `items`, `remains`, `looted`, `surfaces`, `unlocked` | You are in. `id` is your player id on this floor. `surfaces` is the water still frozen or boiled off, as in `surface`. `unlocked` is `{ doors, props }`: the locks opened so far. |
+| `welcome` | `id`, `seed`, `depth`, `start`, `players`, `monsters`, `items`, `remains`, `looted`, `surfaces`, `unlocked` | You are in. `id` is your player id on this floor. A monster's `maxHp` is its full health (a boss has more against more heroes), and `entered` marks a boss whose fight has begun. `surfaces` is the water still frozen or boiled off, as in `surface`. `unlocked` is `{ doors, props }`: the locks opened so far. |
 | `joined` | `player` (`id`, `name`, `i`, `j`, `dead`, `calling`, `weapon`) | Someone arrived. |
 | `left` | `id` | Someone left. |
 | `moved` | `id`, `i`, `j` | Another player stepped. |
 | `correct` | `i`, `j` | Your step was refused, so go back to this square. |
 | `steps` | `m`: `[[monster id, i, j], ...]` | Monsters that moved this tick, batched 20 times a second. |
-| `monster` | `ev` (`woke`, `attack`, `breath`, `swell`, `reveal`, `staggered`), `id`, `target`? | A monster began something. Draw the wind-up. |
+| `monster` | `ev` (`woke`, `attack`, `breath`, `swell`, `reveal`, `staggered`, and for a boss `entrance`, `slam`, `call`, `health`, `calmed`), `id`, `target`?, `squares`?, `facing`?, `hp`?, `maxHp`? | A monster began something. Draw the wind-up. `slam` will hit `squares` (`[[i, j], ...]`) after the boss's wind-up (`src/bosses.js`), and leaves it open: blows on it then can't miss. `health` is a boss gaining health because another hero joined the fight. `calmed` means every hero left it, so it is home, healed and asleep. |
+| `spawned` | `monsters`: `[{ id, type, i, j, hp, awake }, ...]` | Monsters that were not on the floor before: a boss called for help. |
 | `swing` | `id`, `di`, `dj` | Another player swung. Draw it. |
 | `bumped` | `by` | Another player walked into you. |
 | `struck` | `by`, `monster` or `player`, `hit`, `damage`, `hp`, `source`?, ... | A blow landed. Blows on monsters go to everyone (with the monster's `hp`); misses and blows on players go only to the attacker. `safe` means the target stood in a safe room. `source` (`bolt`, `flame`, `shock`, `caltrop`, `trap`, `thorns`, `blast`) marks a skill, spell or item rather than a weapon; `refused` means a caltrop was not thrown. |
-| `hurt` | `kind` (`blow`, `breath`, `blast`, `acid`, `spores`, `shock`), `by` (monster) or `player` and `name`, `damage`, `absorbed`, `health`, `revived`? | Something landed on you. `health` is the server's count. `acid` and `spores` come from hitting such a monster. |
+| `hurt` | `kind` (`blow`, `slam`, `breath`, `blast`, `acid`, `spores`, `shock`), `by` (monster) or `player` and `name`, `damage`, `absorbed`, `health`, `revived`? | Something landed on you. `health` is the server's count. `acid` and `spores` come from hitting such a monster. |
 | `paralysed` | `seconds`, `why` (`gaze`, `spores`, `shock`, `ice`), `by` | Hitting a monster froze you, a Shock locked you up (`by` is the caster), or the water froze around your boots. |
 | `cast` | `spell`, `success`, `roll`, `chance`, `count`?, `target`?, `di`?, `dj`?, or `refused` (`unknown`, `cooldown`, `tired`, `target`, `room`) | The server's roll for your spell. The fatigue is spent either way. |
 | `bolt` | `by`, `target`, `count` | Another player cast Mystic Bolt. Draw it. |
@@ -68,7 +69,7 @@ The server runs the monsters for everyone (`src/monster-ai.js`) and settles thei
 | `fallen` | `id`, `by` | A player died. |
 | `error` | `error` | The last message was refused. |
 | `floors` | `floors`: `[{ depth, players }]`, deepest first | The answer to `where`. A new character starts on the deepest one, caught up by src/catch-up.js. |
-| `scores` | `seed`, `rows`: `[{ rank, name, calling, depth, kills, crawlers, fallen, you? }]` | The run's top 10: deepest floor first, then monsters killed, then who got there first. `you` marks your own row. |
+| `scores` | `seed`, `rows`: `[{ rank, name, calling, depth, kills, bosses, crawlers, fallen, you? }]` | The run's top 10: deepest floor first, then monsters killed, then who got there first. `you` marks your own row. |
 | `pong` | `at` | The answer to `ping`. |
 
 Players can fight each other anywhere except the safe rooms (the market and the stairwell rooms).

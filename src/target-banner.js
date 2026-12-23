@@ -3,6 +3,7 @@
 // or that last went for you, else the nearest awake one you can see. These are FloorMap methods
 // (app.js adds them to the class), so `this` is the game.
 import { isWet } from './water.js';
+import { BOSSES, isBoss, isOpen } from './bosses.js';
 import { BREATHS, breathWords } from './combat-rules.js';
 
 export const FOCUS_SECONDS = 6; // a monster you fought stays the target this long after the last blow
@@ -11,6 +12,7 @@ const NEAR = 7; // squares: the nearest awake monster in sight within this is th
 const INTENTS = {
     attack: 'Winding up a blow',
     swell: 'Swelling',
+    slam: 'Raising a slam! Get off the red squares',
 };
 const URGENT = new Set([...Object.values(INTENTS), ...Object.values(BREATHS).map((b) => b.doing)]); // about to hit you: get out of the way
 
@@ -23,6 +25,8 @@ export function monsterStatus(m, now) {
     if (m.intent && now < m.intent.until) doing = m.intent.what === 'breath' ? breathWords(m.type.breath).doing : INTENTS[m.intent.what] ?? doing;
     else if (now < (m.stunnedUntil ?? 0)) doing = 'Stunned';
     else if (now < (m.staggeredUntil ?? 0)) doing = 'Staggered';
+    else if (isOpen(m, now)) doing = 'Off balance: strike now';
+    else if (m.returning) doing = 'Giving up';
     else if (now < (m.heldUntil ?? 0)) doing = m.heldBy === 'ice' ? 'Frozen in the ice' : 'Held fast';
     else if (now < (m.fleeUntil ?? 0)) doing = 'Fleeing';
     else if (!m.awake) doing = 'Asleep';
@@ -50,6 +54,8 @@ export const targetBannerMethods = {
     // Which monster the banner shows, or null.
     bannerTarget() {
         if (this.dead) return null;
+        const boss = this.monsters.find((m) => m.entered && !m.dead && this.heroSees(m)); // a boss in sight comes first
+        if (boss) return boss;
         const focused = this.focus?.monster;
         if (focused && !focused.dead && this.time < this.focus.until && this.heroSees(focused)) return focused;
         let best = null;
@@ -74,9 +80,11 @@ export const targetBannerMethods = {
             return;
         }
         const [doing, ...conditions] = monsterStatus(m, this.time);
-        const name = capitalise(m.type.name);
-        const state = [doing, ...conditions].join(' · ');
+        const boss = isBoss(m.type);
+        const name = boss ? BOSSES[m.type.key].title : capitalise(m.type.name);
+        const state = [...(boss ? [`${this.bossRank()} boss`] : []), doing, ...conditions].join(' · ');
         banner.hidden = false;
+        banner.classList.toggle('boss', boss);
         const shown = banner.dataset; // only touch the page when something changed
         if (shown.name !== name) banner.querySelector('.tb-name').textContent = shown.name = name;
         if (shown.state !== state) banner.querySelector('.tb-state').textContent = shown.state = state;

@@ -87,6 +87,11 @@ export const ACHIEVEMENTS = {
         text: 'You killed a troll. Its union has been notified, and is drafting a strongly worded letter.',
         reward: { type: 'troll', tier: 2 },
     },
+    grubb: {
+        title: 'Industrial Action',
+        text: 'You killed Grubb, the shop steward. The grievance procedure is now suspended. So is Grubb.',
+        reward: { type: 'weapon', tier: 1 },
+    },
     trolls3: {
         title: 'Serial Bridge Inspector',
         text: 'Three trolls. The union letter has escalated to a strongly worded pamphlet.',
@@ -425,7 +430,7 @@ export const ACHIEVEMENTS = {
     },
     pacifist: {
         title: 'Conscientious Objector',
-        text: 'You left a floor without killing anything. The monsters are confused. The audience is asleep.',
+        text: 'You left a floor having killed nothing but its boss. The monsters are confused. The boss is a rounding error.',
         reward: { type: 'sympathy', tier: 1 },
     },
     speedrun: {

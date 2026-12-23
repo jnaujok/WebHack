@@ -2,6 +2,7 @@
 // (Attack and damage rolls follow the DragonSpawn rules in character.js.)
 // No three.js / DOM dependencies, so it can be tested in Node.
 import { canMove } from './dungeon.js';
+import { ARENA_SIZE, bossKeyFor } from './bosses.js';
 
 // Monsters as DragonSpawn-style stat blocks: health, dodge, attack bonus (added to the d20),
 // damage dice (+ bonus), and armor rank. `acid` attacks only count half of the target's armor;
@@ -307,6 +308,10 @@ export const MONSTER_TYPES = {
         name: 'feral goose', maxHp: 18, dodge: 5, attack: 4, damage: { count: 2, sides: 4, bonus: 1 }, armor: 1,
         money: [0, 20], potionChance: 0.06, stepSeconds: 0.2, windup: 0.24, attackCooldown: 0.8, weight: 2, level: 5, pack: [2, 3],
     },
+    grubb: { // the boss of floor 1 (bosses.js has his slam and his picket line)
+        name: 'shop steward', maxHp: 50, dodge: 2, attack: 2, damage: { sides: 4, bonus: 0 }, armor: 3,
+        money: [300, 900], potionChance: 1, stepSeconds: 0.5, windup: 0.7, attackCooldown: 2.4, weight: 0, look: 'troll',
+    },
     troll: { // boss only
         name: 'troll', maxHp: 30, dodge: 2, attack: 2, damage: { sides: 8, bonus: 3 }, armor: 5,
         money: [300, 900], potionChance: 1, stepSeconds: 0.55, windup: 0.7, attackCooldown: 2.2, weight: 0,
@@ -373,8 +378,9 @@ export function distanceMap(dungeon, from) {
 }
 
 /**
- * Chooses the special places of a level: the boss room (farthest from the start by walking
- * distance) with the stairs down in it, and a safe shop room with the merchant at its centre.
+ * Chooses the special places of a level: the boss room (the farthest one from the start by walking
+ * distance that is big enough for a fight, or just the farthest) with the stairs down in it, and a
+ * safe shop room with the merchant at its centre.
  * Returns { startRoom, bossRoom, shopRoom, stairs: { i, j }, merchant: { i, j } | null }.
  */
 export function planLevel(dungeon, startRoom, start, random = Math.random) {
@@ -385,7 +391,8 @@ export function planLevel(dungeon, startRoom, start, random = Math.random) {
         return steps.get(cellKey(c.i, c.j)) ?? 0;
     };
     const others = dungeon.rooms.map((_, index) => index).filter((index) => index !== startRoom);
-    const bossRoom = others.reduce((best, index) => (best === null || distanceTo(index) > distanceTo(best) ? index : best), null);
+    const roomy = others.filter((index) => Math.min(dungeon.rooms[index].width, dungeon.rooms[index].height) >= ARENA_SIZE);
+    const bossRoom = (roomy.length && others.length > 1 ? roomy : others).reduce((best, index) => (best === null || distanceTo(index) > distanceTo(best) ? index : best), null);
     const shopChoices = others.filter((index) => index !== bossRoom);
     // The market takes the biggest room left, so all its stalls fit (ties broken at random).
     // Rectangular rooms come first: the market's stalls line straight walls.
@@ -429,8 +436,27 @@ export function scaleMonsterType(type, depth) {
 }
 
 /**
+ * Where the boss waits: the square of its room nearest the stairs that a hero can walk to. (The
+ * stairs are sealed until it dies, so it must never stand walled in behind furniture.)
+ */
+export function bossPost(dungeon, plan, start) {
+    const { x, y, width, height } = dungeon.rooms[plan.bossRoom];
+    const reachable = distanceMap(dungeon, start);
+    let best = null;
+    for (let i = x; i < x + width; i++) {
+        for (let j = y; j < y + height; j++) {
+            const away = Math.abs(i - plan.stairs.i) + Math.abs(j - plan.stairs.j);
+            if (away === 0 || !isFloor(dungeon, i, j) || !reachable.has(cellKey(i, j))) continue;
+            if (!best || away < best.away) best = { i, j, away };
+        }
+    }
+    return best && { i: best.i, j: best.j };
+}
+
+/**
  * Places monsters in every room except the start and shop rooms: 0-2 regular monsters per room
- * (one more in big rooms) and a troll boss guarding the stairs. Stats scale with `depth`.
+ * (one more in big rooms). The boss room holds only the floor's boss, beside the stairs it guards.
+ * Stats scale with `depth`.
  */
 export function spawnMonsters(dungeon, plan, start, depth = 1, random = Math.random) {
     const monsters = [];
@@ -450,7 +476,7 @@ export function spawnMonsters(dungeon, plan, start, depth = 1, random = Math.ran
     };
 
     dungeon.rooms.forEach((room, index) => {
-        if (index === plan.startRoom || index === plan.shopRoom) return;
+        if (index === plan.startRoom || index === plan.shopRoom || index === plan.bossRoom) return;
         const count = randInt(random, 0, 2) + (room.width * room.height > 60 ? 1 : 0);
         for (let n = 0; n < count; n++) {
             const type = pickWeighted(random, depth);
@@ -458,8 +484,12 @@ export function spawnMonsters(dungeon, plan, start, depth = 1, random = Math.ran
             const group = randInt(random, least, most);
             for (let k = 0; k < group; k++) place(room, type);
         }
-        if (index === plan.bossRoom) place(room, MONSTER_TYPES.troll);
     });
+    const post = bossPost(dungeon, plan, start);
+    if (post) {
+        const type = scaleMonsterType(MONSTER_TYPES[bossKeyFor(depth)], depth);
+        monsters.push({ id: monsters.length, type, hp: type.maxHp, ...post, awake: false });
+    }
     return monsters;
 }
 

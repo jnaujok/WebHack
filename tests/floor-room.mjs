@@ -313,7 +313,7 @@ for (let n = 0; n < 40 && !prayer?.answered; n++) {
 check(prayer?.answered && prayer.turned.includes(ghoul.id) && !prayer.turned.includes(plain.id) && ghoul.fleeUntil === gaps.time + 6 && plain.fleeUntil === undefined, 'a prayer turns the unholy only, for 3 s + level');
 check(to(gaps.pray(g1), g1)[0].refused, 'no praying again at once');
 // Touching an acid blob burns; a floating eye's gaze freezes; a toe ring of thorns bites back.
-const blob = gaps.monsters[3];
+const blob = gaps.monsters[2];
 const touch = [];
 blob.type = { ...blob.type, passive: { kind: 'acid', sides: 1000 } };
 gaps.passive(ana, blob, touch);

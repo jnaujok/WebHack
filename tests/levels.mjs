@@ -1,5 +1,6 @@
 import { generateDungeon, roomIndexGrid, ROOM, EMPTY, canMove } from '../src/dungeon.js';
 import { planLevel, spawnMonsters, placePotions, scaleMonsterType, distanceMap, monsterDecision, canReach , MONSTER_TYPES } from '../src/combat.js';
+import { isBoss } from '../src/bosses.js';
 function mulberry32(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
 let fails=0; const err=(s,m)=>{fails++; if(fails<12) console.log('seed',s,m);};
 const N=[[1,0],[-1,0],[0,1],[0,-1]];
@@ -19,7 +20,7 @@ for (let s=1;s<=1000;s++){
   if(seen.size!==walk-1) err(s,`merchant blocks ${walk-1-seen.size} squares`);
   for (const depth of [1,4]) {
     const ms=spawnMonsters(d,plan,start,depth,rnd);
-    if(ms.filter(m=>m.type.name==='troll').length!==1) err(s,'boss count');
+    if(ms.filter(m=>isBoss(m.type)).length!==1) err(s,'boss count');
     for(const m of ms){ if(idx[m.i][m.j]===plan.shopRoom) err(s,'monster in shop room'); if(m.i===stairs.i&&m.j===stairs.j) err(s,'monster on stairs'); if(m.hp!==m.type.maxHp) err(s,'hp'); }
   }
   for(const p of placePotions(d,plan,start,rnd)){ if(idx[p.i][p.j]===plan.shopRoom||idx[p.i][p.j]===0) err(s,'potion room'); if(p.i===stairs.i&&p.j===stairs.j) err(s,'potion on stairs'); }

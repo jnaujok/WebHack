@@ -15,6 +15,7 @@ import { SHOCK_STUN_SECONDS, FROZEN_FEET_SECONDS } from './water.js';
 import { RIPOSTE_SECONDS, breathWords } from './combat-rules.js';
 import { SEARCHABLE } from './inventory.js';
 import { ACHIEVEMENTS } from './achievements.js';
+import { isBoss } from './bosses.js';
 import { BOX_TYPES, boxName } from './loot.js';
 import { STEP_SECONDS, HIT_SOUNDS, DEATH_SOUNDS, SQUARE_SIZE, signed } from './shared.js';
 
@@ -156,7 +157,8 @@ export const onlineMethods = {
                 }
                 continue;
             }
-            Object.assign(m, { i: state.i, j: state.j, hp: state.hp, awake: state.awake, move: null });
+            Object.assign(m, { i: state.i, j: state.j, hp: state.hp, awake: state.awake, entered: !!state.entered, move: null });
+            if (state.maxHp) m.type = { ...m.type, maxHp: state.maxHp }; // a boss has more against more heroes
             m.model.group.position.copy(this.cellToWorld(m.i, m.j));
             if (m.hp < m.type.maxHp) m.model.hurt(m.hp / m.type.maxHp);
         }
@@ -331,14 +333,14 @@ export const onlineMethods = {
         }
         const table = el('table', 'sheet-skills');
         const head = el('tr');
-        for (const label of ['#', 'Crawler', 'Floor', 'Monsters', 'Crawlers killed', '']) head.append(el('th', '', label));
+        for (const label of ['#', 'Crawler', 'Floor', 'Monsters', 'Bosses', 'Crawlers killed', '']) head.append(el('th', '', label));
         table.append(head);
         for (const row of rows) {
             const tr = el('tr', row.you ? 'you' : '');
             const calling = CALLINGS[row.calling]?.name ?? '';
             tr.append(
                 el('td', '', String(row.rank)), el('td', '', `${row.name}${calling ? ` (${calling})` : ''}${row.you ? ' · you' : ''}`),
-                el('td', '', String(row.depth)), el('td', '', String(row.kills)), el('td', '', String(row.crawlers)),
+                el('td', '', String(row.depth)), el('td', '', String(row.kills)), el('td', '', String(row.bosses ?? 0)), el('td', '', String(row.crawlers)),
                 el('td', 'sheet-note', row.fallen ? `fell to ${row.fallen}` : 'alive'),
             );
             table.append(tr);
@@ -482,13 +484,12 @@ const SERVER_MESSAGES = {
         }
     },
 
-    monster({ ev, id, target }) {
+    monster({ ev, id, target, squares = [], facing, hp, maxHp }) {
         const m = this.monsterById(id);
         if (!m || m.dead) return;
         const { type } = m;
         if (ev === 'woke') {
             m.awake = true;
-            if (type.name === 'troll') this.audio.play('trollRoar');
             if (type.name === 'imp') this.audio.play('impCackle');
         } else if (ev === 'attack') {
             m.awake = true;
@@ -496,7 +497,7 @@ const SERVER_MESSAGES = {
             m.model.attack(type.windup);
             m.intent = { what: 'attack', until: this.time + type.windup };
             if (target === this.netId) this.focusOn(m);
-            if (type.name === 'troll' && target === this.netId) this.audio.play('windup');
+            if (isBoss(type) && target === this.netId) this.audio.play('windup');
         } else if (ev === 'breath') {
             m.facing = this.facingTowards(m, target);
             m.model.attack(type.windup);
@@ -515,12 +516,32 @@ const SERVER_MESSAGES = {
             m.model.attack(type.windup);
             m.intent = { what: 'swell', until: this.time + type.windup };
             if (m.model.group.visible) this.log(`The ${type.name} swells alarmingly!`, 'bad');
+        } else if (ev === 'entrance') {
+            this.bossEntrance(m);
+        } else if (ev === 'slam') {
+            m.facing = facing ?? m.facing;
+            this.bossSlam(m, squares.map(([i, j]) => ({ i, j })));
+        } else if (ev === 'call') {
+            this.showBossCall(m); // the help itself follows as 'spawned'
+        } else if (ev === 'health') {
+            m.type = { ...type, maxHp };
+            m.hp = hp;
+            m.model.hurt(hp / maxHp);
+        } else if (ev === 'calmed') {
+            m.type = { ...type, maxHp };
+            this.bossCalmed(m);
         } else if (ev === 'staggered') {
             m.staggeredUntil = this.time + RIPOSTE_SECONDS;
         } else if (ev === 'reveal') {
             m.revealed = true;
             this.showReveal(m);
         }
+    },
+
+    // Monsters that weren't on the floor before: the boss called for help.
+    spawned({ monsters }) {
+        for (const state of monsters) if (!this.monsterById(state.id)) this.monsterArrives(state);
+        this.updateHud();
     },
 
     // A monster's blow, breath or blast, or another player's blow, landed on us. The server keeps
@@ -530,6 +551,7 @@ const SERVER_MESSAGES = {
         const attacker = m ? m.type : { name: name ?? 'A stranger', proper: true }; // a player's name takes no 'The'
         let label = attacker;
         if (m && kind === 'breath') label = { name: `${m.type.name}'s ${breathWords(m.type.breath).label}` };
+        if (m && kind === 'slam') label = { name: `${m.type.name}'s slam` };
         if (m && kind === 'blast') label = { name: `${m.type.name}'s blast` };
         if (m && kind === 'acid') label = { name: `${m.type.name}'s acid` };
         if (m && kind === 'spores') label = { name: `cloud of ${m.type.name} spores` };
@@ -600,7 +622,7 @@ const SERVER_MESSAGES = {
         } else {
             this.audio.play(HIT_SOUNDS[type.key] ?? 'hitFlesh');
             if (message.riposte) this.achieve('riposte');
-            this.log(`${message.riposte ? `Riposte! You run the ${type.name} through` : `You hit the ${type.name}`} for ${damage}.${message.openEnded ? ' A tremendous blow!' : ''}`);
+            this.log(`${message.riposte ? `Riposte! You run the ${type.name} through` : message.open ? `The ${type.name} is wide open! You hit it` : `You hit the ${type.name}`} for ${damage}.${message.openEnded ? ' A tremendous blow!' : ''}`);
         }
     },
 
@@ -725,6 +747,7 @@ const SERVER_MESSAGES = {
         m.model.die();
         if (m.model.group.visible) this.audio.play(DEATH_SOUNDS[m.type.key] ?? 'goblinDie');
         if (m.type.explodes) this.explode(m);
+        if (isBoss(m.type)) this.bossFalls(m);
         this.updateHud();
     },
 
@@ -810,6 +833,7 @@ const SERVER_MESSAGES = {
 
     prize({ box, why }) {
         if (!BOX_TYPES[box?.type]) return;
+        if (box.type === 'boss') return this.takeBossPrize(Math.max(0, Math.min(5, Math.trunc(box.tier) || 0)));
         (this.hero.boxes ??= []).push({ type: box.type, tier: Math.max(0, Math.min(5, Math.trunc(box.tier) || 0)) });
         this.audio.play('achievement');
         this.log(`Prize for ${why}: a ${boxName(box)}. Open it in a safe room (O).`, 'gold');

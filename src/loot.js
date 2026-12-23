@@ -51,6 +51,7 @@ export const BOX_TYPES = {
     slime: { name: 'Slime', pool: ['plaster', 'flask', 'earplugs'], extras: ['potions'] },
     fiend: { name: 'Fiend', pool: ['holyWater', 'thornRing', 'battery', 'pendant'], extras: ['money'] },
     troll: { name: 'Troll Slayer', pool: Object.keys(ITEMS), extras: ['money', 'potions', 'enchant', 'armor'] },
+    boss: { name: 'Boss', pool: Object.keys(ITEMS), extras: ['money', 'potions', 'enchant', 'armor'] },
     spendthrift: { name: 'Spendthrift', pool: ['pouch', 'flask'], extras: ['money'] },
     sympathy: { name: 'Sympathy', pool: ['plaster', 'pendant', 'flask', 'earplugs', 'heartstone', 'girdle'], extras: ['potions'] },
 };

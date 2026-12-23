@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { canReach } from './combat.js';
 import { SKILLS, lightRadius, advancementRoll, formatMoney } from './character.js';
-import { createStairsModel, createMerchantModel, createGuildDoor } from './props.js';
+import { createStairsModel, createStairsSeal, createMerchantModel, createGuildDoor } from './props.js';
 import { shopOffers, buyOffer, offerKey, garbageOffer } from './shop.js';
 import { offerIcon } from './icons.js';
 import { STALLS, GUILD } from './market.js';
@@ -18,6 +18,9 @@ export const placeMethods = {
         this.stairsModel = createStairsModel(SQUARE_SIZE);
         this.stairsModel.group.position.copy(this.cellToWorld(stairs.i, stairs.j));
         this.levelGroup.add(this.stairsModel.group);
+        this.stairsSeal = createStairsSeal(SQUARE_SIZE);
+        this.stairsSeal.group.position.copy(this.stairsModel.group.position);
+        this.levelGroup.add(this.stairsSeal.group);
 
         this.merchantModels = [];
         this.guildModel = null;
@@ -66,6 +69,8 @@ export const placeMethods = {
     updateProps(dt) {
         const { stairs, market } = this.plan;
         this.stairsModel.group.visible = this.isVisible(stairs.i, stairs.j);
+        this.stairsSeal.group.visible = this.stairsModel.group.visible && this.stairsSealed();
+        if (this.stairsSeal.group.visible) this.stairsSeal.update(this.time);
         for (const { ward, room } of this.wards ?? []) {
             ward.visible = this.revealed.has(`room:${room}`) && [...this.visibleCells].some((k) => this.roomIndex[+k.split(',')[0]][+k.split(',')[1]] === room);
             ward.children.forEach((ring, k) => (ring.material.opacity = 0.35 + 0.15 * Math.sin(this.time * 2 + k)));
@@ -101,7 +106,7 @@ export const placeMethods = {
     interact() {
         if (this.dead) return;
         const { stairs } = this.plan;
-        if (this.cell.i === stairs.i && this.cell.j === stairs.j && !this.move) return this.descend();
+        if (this.cell.i === stairs.i && this.cell.j === stairs.j && !this.move) return this.stairsSealed() ? this.refuseStairs() : this.descend();
         const merchant = this.plan.market?.merchants.find((m) => canReach(this.dungeon, this.cell, m));
         if (merchant) return this.openShop(merchant);
         if (this.atGuild()) return this.openGuild();

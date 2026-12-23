@@ -12,6 +12,7 @@ import { floorRandom } from './random.js';
 import { bandFor, bandByKey } from './depth-bands.js';
 import { planLocks, lockedDoorSet } from './locks.js';
 import { SEARCHABLE } from './inventory.js';
+import { BOSSES, bossKeyFor, livingBoss } from './bosses.js';
 
 export const SECOND_SAFE_ROOM_CHANCE = 0.5; // besides the merchant's room, which is always safe
 
@@ -22,7 +23,7 @@ export const SECOND_SAFE_ROOM_CHANCE = 0.5; // besides the merchant's room, whic
  */
 export function completePlan(dungeon, plan, cell, streamFor, keep = [], depth = 1) {
     const freshDecor = !plan.decor;
-    // Safe rooms: the merchant's, and sometimes one more (never the troll's or the start).
+    // Safe rooms: the merchant's, and sometimes one more (never the boss's or the start).
     if (!plan.safeRooms) {
         const random = streamFor('safe-rooms');
         const safe = plan.shopRoom !== null ? [plan.shopRoom] : [];
@@ -66,12 +67,16 @@ export function planFloor(seed, depth) {
     const cell = { i: startRoom.x + (startRoom.width >> 1), j: startRoom.y + (startRoom.height >> 1) };
     const plan = planLevel(dungeon, 0, cell, streamFor('places'));
     plan.band = bandFor(depth).key; // the depth band: room themes, torches and the colour of the dark
+    plan.arenaTheme = BOSSES[bossKeyFor(depth)].theme; // undefined: any theme the band favours
     completePlan(dungeon, plan, cell, streamFor, [], depth);
+    dungeon.blocked = new Set(plan.decor.blocked.map(([i, j]) => `${i},${j}`)); // nothing stands inside furniture
     const roomIndex = roomIndexGrid(dungeon);
     const safe = (i, j) => plan.safeRooms.includes(roomIndex[i][j]);
     const monsters = spawnMonsters(dungeon, plan, cell, depth, streamFor('monsters'))
         .filter((m) => !safe(m.i, m.j))
         .map((m, id) => ({ ...m, id }));
+    const boss = livingBoss(monsters);
+    if (boss) plan.bossPost = { i: boss.i, j: boss.j }; // where it goes back to if the heroes leave
     const potionRandom = streamFor('potions');
     const potions = placePotions(dungeon, plan, cell, potionRandom).map(({ i, j }) => ({ i, j, potionType: randomPotionType(depth, potionRandom) }));
     return { dungeon, cell, plan, monsters, potions };

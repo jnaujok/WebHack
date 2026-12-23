@@ -129,8 +129,12 @@ export function attachMultiplayer(server, { path = '/play', floorSeconds, leader
                 if (!seed || !(depth >= 1 && depth <= MAX_DEPTH) || typeof message.hero !== 'object' || !message.hero) {
                     return socket.send(JSON.stringify({ t: 'error', error: 'join needs a seed, a depth from 1 to 99 and a hero' }));
                 }
+                const downstairs = room && room.seed === seed && depth === room.depth + 1;
+                if (downstairs && room.stairsSealedFor(id)) {
+                    return socket.send(JSON.stringify({ t: 'error', error: 'the stairs are sealed until the boss of this floor is dead' }));
+                }
                 // Taking the stairs: the floor above hears of it before the player goes.
-                if (room && room.seed === seed && depth === room.depth + 1) deliver(room, socketsOf(room), room.descend(id));
+                if (downstairs) deliver(room, socketsOf(room), room.descend(id));
                 leave(); // one floor at a time: taking the stairs is leaving one room and joining the next
                 room = dungeon.room(seed, depth);
                 if (typeof message.token === 'string' && message.token.length >= 8) token = message.token.slice(0, 64);

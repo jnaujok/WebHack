@@ -235,7 +235,7 @@ export const levelMethods = {
         this.audio.play('descend');
         this.rollAdvancement(); // the end of an adventure is when the book checks for advancement
         this.dom.fade.classList.add('active');
-        if (this.levelKills === 0) this.achieve('pacifist');
+        if (this.levelKills === (this.plan.bossMine ? 1 : 0)) this.achieve('pacifist'); // nothing but the boss
         if (this.time - this.levelStartTime < 90) this.achieve('speedrun');
         setTimeout(async () => {
             // The next floor's monster models, if they are still downloading (at most a few seconds' wait).

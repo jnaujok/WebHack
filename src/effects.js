@@ -355,6 +355,31 @@ export function createFrostFlash(at, delay = 0) {
     };
 }
 
+/** Squares about to be hit: a red glow on the floor at each of `spots` that fills in over `seconds`. */
+export function createDangerSquares(spots, size, seconds) {
+    const group = new THREE.Group();
+    const edge = new THREE.MeshBasicMaterial({ color: 0xff3a1a, transparent: true, opacity: 0.35, depthWrite: false, side: THREE.DoubleSide });
+    const fill = new THREE.MeshBasicMaterial({ color: 0xff5a20, transparent: true, opacity: 0.6, depthWrite: false, side: THREE.DoubleSide });
+    const plane = new THREE.PlaneGeometry(size * 0.94, size * 0.94).rotateX(-Math.PI / 2);
+    const cores = spots.map((at) => {
+        const base = new THREE.Mesh(plane, edge);
+        base.position.copy(at).y += 0.05;
+        const core = new THREE.Mesh(plane, fill);
+        core.position.copy(at).y += 0.07;
+        group.add(base, core);
+        return core;
+    });
+    let age = 0;
+    return {
+        group,
+        update(dt) {
+            age += dt;
+            for (const core of cores) core.scale.setScalar(Math.max(0.01, Math.min(1, age / seconds)));
+            return age < seconds;
+        },
+    };
+}
+
 /** Sparks where a parried blow met the guard: a white-gold burst that falls away. */
 export function createSparks(at) {
     const group = new THREE.Group();

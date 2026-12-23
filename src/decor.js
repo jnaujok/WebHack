@@ -99,6 +99,7 @@ export function planDecor(dungeon, plan, keep = [], random = Math.random) {
     const { grid, rooms } = dungeon;
     const { weights } = bandByKey(plan.band);
     const themes = rooms.map((_, n) => (n === plan.shopRoom ? 'hall' : n === plan.startRoom ? (random() < 0.5 ? 'hall' : 'storeroom') : pickWeighted(random, weights)));
+    if (plan.arenaTheme) themes[plan.bossRoom] = plan.arenaTheme; // the boss's own room (bosses.js)
     const props = [];
     const blocked = new Set();
     const pools = [];

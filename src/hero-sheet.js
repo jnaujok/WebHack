@@ -14,6 +14,7 @@ import {
 import { itemIcon, potionIcon, boxIcon } from './icons.js';
 import { normalizeInventory, hotbarKeyOf } from './inventory.js';
 import { cleanColours } from './tint.js';
+import { RANKS } from './bosses.js';
 import { SQUARE_SIZE, signed, iconImage } from './shared.js';
 import { reviveHeroState } from './hero-state.js';
 
@@ -194,7 +195,7 @@ export const heroSheetMethods = {
         this.dom.creation.hidden = true;
         this.lastFrame = performance.now();
         this.warrior.setTorchRadius(lightRadius(this.hero) * SQUARE_SIZE);
-        this.log(`${this.hero.name} enters the dungeon. Find the stairs down, guarded by a troll.`);
+        this.log(`${this.hero.name} enters the dungeon. The floor's boss guards the stairs down.`);
         const tips = [];
         if (skillLevel(this.hero, 'magecraft')) tips.push('Z casts Mystic Bolt');
         if (skillLevel(this.hero, 'fireControl')) tips.push('X casts Flame Spurt');
@@ -304,6 +305,8 @@ export const heroSheetMethods = {
         );
         if (this.hasSpells(hero)) derived.append(stat('Fatigue', `${Math.round(hero.fatigue)} / ${FATIGUE.exhausted}`));
         sheet.append(derived);
+        const stars = (hero.bossStars ?? []).map((count, rank) => (count ? `${RANKS[rank]} ${'★'.repeat(Math.min(count, 5))}${count > 5 ? ` x${count}` : ''}` : '')).filter(Boolean);
+        if (stars.length) sheet.append(el('p', 'sheet-note', `Bosses beaten: ${stars.join(' · ')}`));
 
         const skills = el('table', 'sheet-skills');
         const head = el('tr');

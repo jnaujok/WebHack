@@ -85,7 +85,7 @@ export class Leaderboard {
             this.runs.set(seed, run);
             while (this.runs.size > MAX_RUNS) this.runs.delete(this.runs.keys().next().value);
         }
-        if (!run.has(token)) run.set(token, { name: 'Crawler', calling: 'warrior', depth: 0, kills: 0, crawlers: 0, fallen: null, at: 0 });
+        if (!run.has(token)) run.set(token, { name: 'Crawler', calling: 'warrior', depth: 0, kills: 0, bosses: 0, crawlers: 0, fallen: null, at: 0 });
         return run.get(token);
     }
 
@@ -108,6 +108,13 @@ export class Leaderboard {
         this.changed();
     }
 
+    // A crawler was in on the death of a floor's boss.
+    beatBoss(seed, token) {
+        const entry = this.entry(seed, token);
+        entry.bosses = (entry.bosses ?? 0) + 1; // boards saved before there were bosses have no count
+        this.changed();
+    }
+
     // A crawler killed another crawler.
     betray(seed, token) {
         this.entry(seed, token).crawlers++;
@@ -119,7 +126,7 @@ export class Leaderboard {
         this.changed();
     }
 
-    /** The run's best: [{ rank, token, name, calling, depth, kills, crawlers, fallen }]. */
+    /** The run's best: [{ rank, token, name, calling, depth, kills, bosses, crawlers, fallen }]. */
     top(seed, limit = SHOWN) {
         const run = this.runs.get(seed);
         if (!run) return [];
@@ -127,6 +134,6 @@ export class Leaderboard {
             .map(([token, entry]) => ({ token, ...entry }))
             .sort((a, b) => b.depth - a.depth || b.kills - a.kills || a.at - b.at)
             .slice(0, limit)
-            .map(({ token, name, calling, depth, kills, crawlers, fallen }, index) => ({ rank: index + 1, token, name, calling, depth, kills, crawlers, fallen }));
+            .map(({ token, name, calling, depth, kills, bosses = 0, crawlers, fallen }, index) => ({ rank: index + 1, token, name, calling, depth, kills, bosses, crawlers, fallen }));
     }
 }

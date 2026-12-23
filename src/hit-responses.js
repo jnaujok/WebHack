@@ -76,6 +76,7 @@ export const HIT_RESPONSES = {
     brindledVespa: { kind: 'blood', colors: INSECT },
     frenziedGerbil: { kind: 'blood', colors: RED },
     feralGoose: { kind: 'blood', colors: RED },
+    grubb: { kind: 'blood', colors: TROLL },
     troll: { kind: 'blood', colors: TROLL },
 };
 

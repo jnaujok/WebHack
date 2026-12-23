@@ -4,6 +4,7 @@
 import { canMove } from './dungeon.js';
 import { BANDS, LOOP, bandFor } from './depth-bands.js';
 import { DEEP_MONSTERS } from './deep-monsters.js';
+import { isRerun, rerunType, twistedType } from './reruns.js';
 import { ARENA_SIZE, BOSSES, bossKeyFor, shuffleSquares, helpSquares } from './bosses.js';
 
 // Monsters as DragonSpawn-style stat blocks: health, dodge, attack bonus (added to the d20),
@@ -579,7 +580,24 @@ export const MONSTER_TYPES = {
         name: 'warden', maxHp: 420, dodge: 3, attack: 15, damage: { count: 2, sides: 6, bonus: 4 }, pierce: 1, armor: 7,
         money: [3000, 9000], potionChance: 1, stepSeconds: 0.45, windup: 0.6, attackCooldown: 3, weight: 0, minDepth: 25, look: 'turnkey', hat: 'cap', size: 1.3, warden: true,
     },
-    troll: { // boss only
+    // The guest stars of a rerun (reruns.js): relatives of old bosses, who come in at half health.
+    guestSteward: {
+        name: 'retired steward', maxHp: 260, dodge: 3, attack: 13, damage: { sides: 6, bonus: 2 }, pierce: 1, armor: 4, fleeting: true,
+        money: [0, 0], potionChance: 0, stepSeconds: 0.5, windup: 0.6, attackCooldown: 2.6, weight: 0, minDepth: 26, kin: 'grubb', look: 'troll', size: 0.9,
+    },
+    guestGerbil: {
+        name: 'understudy gerbil', maxHp: 180, dodge: 4, attack: 13, damage: { sides: 6, bonus: 1 }, pierce: 1, armor: 3, fleeting: true,
+        money: [0, 0], potionChance: 0, stepSeconds: 0.28, windup: 0.4, attackCooldown: 1.9, weight: 0, minDepth: 26, kin: 'nibbles', look: 'frenziedGerbil', size: 2,
+    },
+    guestDigger: {
+        name: 'visiting gravedigger', maxHp: 230, dodge: 3, attack: 13, damage: { sides: 6, bonus: 2 }, pierce: 1, armor: 3, undead: true, fleeting: true,
+        money: [0, 0], potionChance: 0, stepSeconds: 0.55, windup: 0.5, attackCooldown: 2.4, weight: 0, minDepth: 26, kin: 'sexton', look: 'ghoul', size: 1,
+    },
+    guestSpider: {
+        name: 'widow\'s daughter', maxHp: 180, dodge: 4, attack: 13, damage: { sides: 6, bonus: 1 }, pierce: 1, armor: 3, fleeting: true,
+        money: [0, 0], potionChance: 0, stepSeconds: 0.32, windup: 0.45, attackCooldown: 2, weight: 0, minDepth: 26, kin: 'widow', look: 'giantSpider', size: 1,
+    },
+    troll: { // the boss of floors 26 and below before the reruns; saves made there still have him
         name: 'troll', maxHp: 30, dodge: 2, attack: 2, damage: { sides: 8, bonus: 3 }, armor: 5,
         money: [300, 900], potionChance: 1, stepSeconds: 0.55, windup: 0.7, attackCooldown: 2.2, weight: 0,
     },
@@ -735,11 +753,12 @@ const averageDamage = ({ count = 1, sides, bonus }) => (count * (sides + 1)) / 2
  * they would take minutes to kill) but learn to find the gaps in the hero's: `graze` is the chance
  * that a blow the armor would have stopped does `pierce` damage anyway. Packs graze less, because
  * several strike at once, and so do monsters whose touch does more than wound. Bosses and their
- * helpers (weight 0) keep the steeper growth their fights are tuned to.
+ * helpers (weight 0) keep the steeper growth their fights are tuned to, until they return in a rerun (reruns.js).
  */
 export function scaleMonsterType(type, depth) {
-    const d = Math.max(0, depth - spawnDepths(type).min);
     const wild = type.weight > 0;
+    if (!wild && isRerun(depth)) return rerunType(type, depth);
+    const d = Math.max(0, depth - spawnDepths(type).min);
     const scaled = {
         ...type,
         maxHp: Math.round(type.maxHp * (1 + (wild ? wildGrowth(d, DEEP_MONSTERS[type.key] ? 0.07 : 0.3) : 0.3 * d))),
@@ -830,8 +849,9 @@ export function spawnMonsters(dungeon, plan, start, depth = 1, random = Math.ran
     });
     const post = bossPost(dungeon, plan, start);
     if (post) {
-        const type = scaleMonsterType(MONSTER_TYPES[bossKeyFor(depth)], depth);
-        monsters.push({ id: monsters.length, type, hp: type.maxHp, ...post, awake: false });
+        const { key = bossKeyFor(depth), twist, guest } = plan.rerun ?? {};
+        const type = twistedType(scaleMonsterType(MONSTER_TYPES[key], depth), twist);
+        monsters.push({ id: monsters.length, type, hp: type.maxHp, ...post, awake: false, twist, guest });
         taken.add(cellKey(post.i, post.j));
         const { crowd, hide, partner, soul } = BOSSES[type.key];
         const room = dungeon.rooms[plan.bossRoom];
@@ -840,14 +860,14 @@ export function spawnMonsters(dungeon, plan, start, depth = 1, random = Math.ran
         if (hide) monsters[monsters.length - 1].hidden = true;
         if (partner) { // the other one sleeps beside it
             const inRoom = (i, j) => i >= room.x && i < room.x + room.width && j >= room.y && j < room.y + room.height;
-            const partnerType = scaleMonsterType(MONSTER_TYPES[partner], depth);
+            const partnerType = twistedType(scaleMonsterType(MONSTER_TYPES[partner], depth), twist);
             const beds = helpSquares(dungeon, post, 12, (i, j) => isTaken(i, j) || !inRoom(i, j));
             const bed = beds.find(({ i, j }) => {
                 const reach = distanceMap({ ...dungeon, blocked: new Set([...(dungeon.blocked ?? []), cellKey(i, j)]) }, start);
                 return reach.has(cellKey(post.i, post.j)) && reach.has(cellKey(plan.stairs.i, plan.stairs.j));
             }) ?? beds[0];
             if (bed) {
-                monsters.push({ id: monsters.length, type: partnerType, hp: partnerType.maxHp, ...bed, awake: false });
+                monsters.push({ id: monsters.length, type: partnerType, hp: partnerType.maxHp, ...bed, awake: false, twist });
                 taken.add(cellKey(bed.i, bed.j));
             }
         }

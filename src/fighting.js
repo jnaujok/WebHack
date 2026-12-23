@@ -6,6 +6,7 @@ import { createDouble, createTypeModel, monsterBody } from './monsters.js';
 import { createWarrior } from './player.js';
 import { createFlameJet, createExplosion, createSparks, createHitSpray } from './effects.js';
 import { ACHIEVEMENTS } from './achievements.js';
+import { lostInTheDark, twistedType } from './reruns.js';
 import { BOSSES, felt, hardWords, isBoss, fallsDown, livingBoss, partnerOf } from './bosses.js';
 import { hitResponse, sprayCount } from './hit-responses.js';
 import { itemBonus, useRevive } from './loot.js';
@@ -15,7 +16,7 @@ import {
 } from './combat.js';
 import { canMove } from './dungeon.js';
 import { presidentOf, seesBlow } from './backstage-bosses.js';
-import { runMonsters, revealMonster, canBreatheAt, stepTime } from './monster-ai.js';
+import { runMonsters, revealMonster, canBreatheAt, strideTime } from './monster-ai.js';
 import { paralyse, hold, recordHit } from './hero-state.js';
 import { isWet } from './water.js';
 import {
@@ -43,7 +44,7 @@ export const fightingMethods = {
     // One monster with its model. Saved ones (and the server's) name their type by its key; their
     // id is the one floor-plan.js gave them, which the shared dungeon's server uses too.
     spawnMonster(planned, n) {
-        const m = typeof planned.type === 'string' ? { ...planned, id: planned.id ?? n, type: scaleMonsterType(monsterType(planned.type), this.depth) } : planned;
+        const m = typeof planned.type === 'string' ? { ...planned, id: planned.id ?? n, type: twistedType(scaleMonsterType(monsterType(planned.type), this.depth), planned.twist) } : planned;
         const model = m.type.double ? this.createMyDouble() : createTypeModel(m.type, monsterBody(m.id));
         if (m.type.key === 'mimicChild') model.setRevealed?.(true);
         if (m.shut) model.setLid(true);
@@ -363,7 +364,7 @@ export const fightingMethods = {
             const turn = Math.atan2(Math.sin(m.facing - m.model.group.rotation.y), Math.cos(m.facing - m.model.group.rotation.y));
             m.model.group.rotation.y += turn * Math.min(1, dt * 10);
             // You only see monsters that your light reaches with nothing in between.
-            m.model.group.visible = this.heroSees(m);
+            m.model.group.visible = this.heroSees(m) && !(m.twist && lostInTheDark(m, this.cell, this.time));
             this.animateBossRoom(m);
             m.model.update(dt, this.camera, m.move !== null);
         }
@@ -376,7 +377,7 @@ export const fightingMethods = {
     showMonsterEvent({ type, monster: m, squares, gone, dir, bounced, moves, round, ...rest }) {
         if (type === 'step') {
             // The AI has already moved it; the model slides from where it stands to the new square.
-            m.move = { from: m.model.group.position.clone(), to: this.cellToWorld(m.i, m.j), t: 0, seconds: stepTime(m.type, this.waters?.isWater(m.i, m.j, this.time)) };
+            m.move = { from: m.model.group.position.clone(), to: this.cellToWorld(m.i, m.j), t: 0, seconds: strideTime(m, this.waters?.isWater(m.i, m.j, this.time)) };
             this.checkTrap(m);
         } else if (type === 'woke') {
             if (m.type.name === 'imp') this.audio.play('impCackle');

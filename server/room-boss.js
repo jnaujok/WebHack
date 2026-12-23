@@ -1,7 +1,8 @@
 // The floor boss's side of a FloorRoom (floor-room.js adds these methods to it): its slam, its call
 // for help, more health for more heroes, the sealed stairs and the prizes. The rules it shares with
 // the browser are in src/bosses.js and src/monster-ai.js.
-import { BOSSES, ambush, booksLeft, bossHealth, clearMold, cutRoot, drainSquares, healingRate, isBoss, isReady, landDrop, livingBoss, rankFor, runCharge, settleMarked, slamDamage, slamOf, turnBelts } from '../src/bosses.js';
+import { callsOf, twistedSlam } from '../src/reruns.js';
+import { BOSSES, ambush, booksLeft, bossHealth, clearMold, cutRoot, drainSquares, healingRate, isBoss, isReady, landDrop, livingBoss, rankFor, runCharge, settleMarked, slamDamage, turnBelts } from '../src/bosses.js';
 import { dropMeat, shove } from '../src/country-bosses.js';
 import { boardOver, crackFloor, footing } from '../src/backstage-bosses.js';
 import { canReach, monsterType, scaleMonsterType } from '../src/combat.js';
@@ -56,7 +57,7 @@ export const roomBoss = {
 
     // Everyone sees the squares light up; whoever is still on one when it lands is hit.
     windUpSlam(boss, squares, out) {
-        const slam = slamOf(boss);
+        const slam = twistedSlam(boss);
         out.push(['all', { t: 'monster', ev: 'slam', id: boss.id, squares: squares.map(({ i, j }) => [i, j]), facing: boss.facing }]);
         this.schedule(slam.windup, (later) => {
             if (boss.dead || boss.down) return;
@@ -92,7 +93,7 @@ export const roomBoss = {
 
     callHelp(boss, squares, gone, out) {
         out.push(['all', { t: 'monster', ev: 'call', id: boss.id, gone: gone.length ? gone : undefined }]);
-        this.helpArrives(BOSSES[boss.type.key].calls.type, squares, out);
+        this.helpArrives(callsOf(boss).type, squares, out);
     },
 
     helpArrives(key, squares, out) {

@@ -5,6 +5,7 @@ import { canMove, edgeKey, ROOM } from './dungeon.js';
 import { STALLS } from './market.js';
 import { STEP_SECONDS, NEIGHBOURS, cellKey } from './shared.js';
 import { isHeld } from './hero-state.js';
+import { slideFrom } from './reruns.js';
 import { lockedDoorAt } from './locks.js';
 
 export const movementMethods = {
@@ -60,6 +61,7 @@ export const movementMethods = {
         }
 
         this.cell = { i: i + di, j: j + dj };
+        this.stepped = [di, dj];
         this.net?.sendNow({ t: 'move', i: this.cell.i, j: this.cell.j }); // the shared dungeon checks every step
         this.audio.play('step');
         // Wading through a pool is slower, and splashy.
@@ -87,6 +89,18 @@ export const movementMethods = {
         } else if (this.onWayUp()) {
             this.log(this.depth === 1 ? 'Daylight! Press E to leave the dungeon.' : 'A ladder leads up into the light. Press E to climb.', 'good');
         }
+    },
+
+    // On ice (a rerun's, reruns.js) every step carries a hero one square further, unless something is in the way.
+    slideOn() {
+        const [di, dj] = this.stepped ?? [];
+        this.stepped = null;
+        const to = di === undefined ? null : slideFrom(this.plan.slick, this.cell, [di, dj]);
+        if (!to || this.dead || isHeld(this.me, this.time) || !canMove(this.dungeon, this.cell.i, this.cell.j, di, dj)
+            || !this.inArena(to.i, to.j) || this.monsterAt(to.i, to.j) || (this.net && this.otherAt(to.i, to.j))) return;
+        this.tryMove(di, dj);
+        this.stepped = null; // once is enough
+        if (this.move) this.move.seconds = STEP_SECONDS * 0.7;
     },
 
     face(di, dj) {

@@ -41,7 +41,7 @@ const nameOf = ({ type, role }) => (role === 'boss' ? BOSSES[type.key].title : c
 function whereabouts(monster) {
     const floors = floorsText(monster);
     if (monster.role === 'wild') return floors;
-    const part = monster.role === 'boss' ? 'Boss' : `Fights beside ${bossName({ key: monster.boss })[0]}`;
+    const part = monster.role === 'boss' ? 'Boss' : monster.boss ? `Fights beside ${bossName({ key: monster.boss })[0]}` : 'Guest star in the reruns';
     return `${part}, ${floors.toLowerCase()}`;
 }
 

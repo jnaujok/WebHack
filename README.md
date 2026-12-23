@@ -109,7 +109,9 @@ opens wide, and strike from behind. From half health on stagehands carry the sce
 24 the Whole Union (Grubb, Hrungk and their president) passes a megaphone around, and only the one who has it can be hurt.
 On floor 25 the Warden calls out house rules ("NOBODY MOVES!"): do as he says until the count runs out and he lowers his
 shield. From half health on, a rule he puts politely is a lie: do the opposite.
-Until the deeper floors get bosses of their own, the Stairwell Troll fills in.
+From floor 26 on it is reruns: an earlier boss returns, as strong as you have become since, with one twist. It plays at
+double speed, on ice (you slide a square further than you step), with the lights out (you see it only from two squares
+away, or as it winds up), or with a guest star who joins in at half health. The dungeon's seed decides who and which.
 
 ### Winning
 

@@ -57,6 +57,7 @@ export const DEATH_SOUNDS = {
     queenQuota: 'bugDie', quotaWorker: 'bugDie', crumbPile: 'slimeDie', motherMildew: 'slimeDie', rootKnot: 'slimeDie', buttercup: 'beastDie',
     understudy: 'goblinDie', croupier: 'goblinDie', ringmaster: 'trollDie', circusTiger: 'beastDie', circusDingo: 'beastDie', beastCage: 'clank',
     eyeInTheRafters: 'slimeDie', sceneryFlat: 'clank', sceneShifter: 'goblinDie', demolitionCrew: 'beastDie', unionPresident: 'trollDie', warden: 'trollDie', strikerGrubb: 'trollDie', strikerHrungk: 'trollDie',
+    guestSteward: 'trollDie', guestGerbil: 'beastDie', guestDigger: 'goblinDie', guestSpider: 'beastDie',
     jackal: 'beastDie', sewerRat: 'ratDie', kobold: 'goblinDie', acidBlob: 'slimeDie', floatingEye: 'slimeDie',
     giantAnt: 'bugDie', hillOrc: 'trollDie', yellowMold: 'slimeDie', gasSpore: 'slimeDie', soldierAnt: 'bugDie',
     wolf: 'beastDie', giantBeetle: 'bugDie', ghoul: 'skeletonDie', owlbear: 'trollDie',

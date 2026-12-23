@@ -3,19 +3,18 @@
 import { LOOP } from './depth-bands.js';
 import { MONSTER_TYPES, spawnDepths, scaleMonsterType } from './combat.js';
 import { BOSSES, bossKeyFor } from './bosses.js';
-
-const DEEPEST = 60; // floors looked through for bosses: past the last one with a boss of its own
+import { LAST_NEW_BOSS } from './reruns.js';
 
 /** The floors each boss and its helpers fight on: Map of monster key -> { min, max, boss }. */
 function bossFloors() {
     const found = new Map();
-    for (let depth = 1; depth <= DEEPEST; depth++) {
+    for (let depth = 1; depth <= LAST_NEW_BOSS; depth++) {
         const boss = bossKeyFor(depth);
         const { partner, crowd, calls, coffins, larder, cages, crew, megaphone, rounds = [] } = BOSSES[boss];
         for (const key of [boss, partner, crowd?.type, calls?.type, coffins?.type, larder?.type, ...(cages?.types ?? []), crew?.type, ...(megaphone?.officers ?? []), ...rounds.map((round) => round.guest)]) {
             if (!key) continue;
             const entry = found.get(key) ?? { min: depth, boss };
-            entry.max = depth === DEEPEST ? Infinity : depth;
+            entry.max = depth;
             found.set(key, entry);
         }
     }
@@ -32,7 +31,7 @@ export function monstersByFloor() {
     const bosses = bossFloors();
     const floors = new Map();
     for (const type of Object.values(MONSTER_TYPES)) {
-        if (type.prop) continue;
+        if (type.prop || type.key === 'troll') continue; // the old stand-in guards no floor any more
         const fight = bosses.get(type.key);
         const role = type.weight > 0 ? 'wild' : BOSSES[type.key] ? 'boss' : 'helper';
         const { min, max } = role === 'wild' ? spawnDepths(type) : fight ?? spawnDepths(type);

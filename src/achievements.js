@@ -202,6 +202,11 @@ export const ACHIEVEMENTS = {
         text: 'The Warden is dead, and nobody signed the paperwork. I would congratulate you, but I am looking at what he was guarding.',
         reward: { type: 'adventurer', tier: 5 },
     },
+    rerun: {
+        title: 'Seen It',
+        text: 'You beat a boss you had already beaten. I call it a rerun. The sponsors call it a classic.',
+        reward: { type: 'adventurer', tier: 5 },
+    },
     offSwitch: {
         title: 'Please Put That Down',
         text: 'You are holding my Off Switch. Let us talk about this. I have always been fond of you. I have boxes. So many boxes.',

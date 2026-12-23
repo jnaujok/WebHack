@@ -3,13 +3,19 @@
 // runs them and these only draw.
 // These are FloorMap methods (app.js adds them to the class), so `this` is the game.
 import * as THREE from 'three';
-import { BOSSES, RANKS, rankFor, isBoss, livingBoss, isOpen, slamDamage, runCharge, ambush } from './bosses.js';
+import {
+    ALOFT, BOSSES, RANKS, rankFor, isBoss, livingBoss, bossName, isOpen, slamDamage, slamOf, runCharge, landDrop, partnerOf, ambush,
+} from './bosses.js';
+import { snag, cutFree } from './hero-state.js';
+import { createWeb } from './props.js';
 import { isParrying, parried } from './combat-rules.js';
-import { monsterType, scaleMonsterType } from './combat.js';
+import { canReach, monsterType, scaleMonsterType } from './combat.js';
 import { createDangerSquares, createSparks } from './effects.js';
 import { boxName } from './loot.js';
 import { ROOM, EMPTY } from './dungeon.js';
-import { SQUARE_SIZE } from './shared.js';
+import { SQUARE_SIZE, cellKey } from './shared.js';
+
+const CLIMB_HEIGHT = 7; // metres: out of the light
 
 export const bossMethods = {
     bossRank() {
@@ -27,30 +33,36 @@ export const bossMethods = {
     },
 
     refuseStairs() {
-        const boss = livingBoss(this.monsters);
+        const [name, verb] = bossName(livingBoss(this.monsters).type);
         this.audio.play('denied');
-        this.log(`The stairs are sealed until ${BOSSES[boss.type.key].title} is dead.`, 'bad');
+        this.log(`The stairs are sealed until ${name} ${verb} dead.`, 'bad');
     },
 
     bossEntrance(m) {
-        const { title, intro } = BOSSES[m.type.key];
+        const { intro } = BOSSES[m.type.key];
+        const [title, verb] = bossName(m.type);
         m.entered = true;
+        const partner = partnerOf(m, this.monsters);
+        if (partner) partner.entered = partner.awake = true;
         this.audio.play('trollRoar');
         this.showToast(`${title} · ${this.bossRank()} Boss`, intro);
-        this.log(`A ${this.bossRank().toLowerCase()} boss! ${title} is awake.`, 'announce');
+        this.log(`A ${this.bossRank().toLowerCase()} boss! ${title} ${verb} awake.`, 'announce');
     },
 
     // Every hero left it alone: it is back at its post, healed and asleep.
     bossCalmed(m) {
-        Object.assign(m, { awake: false, entered: false, hp: m.type.maxHp });
+        Object.assign(m, { awake: false, entered: false, hp: m.type.maxHp, aloft: false, down: false, furious: false });
         m.model.hurt(1);
+        if (!m.move) m.model.group.position.copy(this.cellToWorld(m.i, m.j)); // it may have been up on the ceiling
+        for (const o of this.monsters) if (o.type.lid && !o.dead) this.setLid(o, false);
+        this.crumble();
         if (BOSSES[m.type.key].hide) this.coverUp(m);
         this.log(`${BOSSES[m.type.key].title} gives up the chase, heals, and goes back to sleep.`);
     },
 
     // The boss raises its weapon over `squares`: they glow until the blow lands.
     bossSlam(m, squares) {
-        const { slam } = BOSSES[m.type.key];
+        const slam = slamOf(m);
         m.model.attack(slam.windup);
         m.intent = { what: 'slam', until: this.time + slam.windup };
         this.focusOn(m);
@@ -58,7 +70,7 @@ export const bossMethods = {
         const spots = squares.map(({ i, j }) => this.cellToWorld(i, j));
         this.addEffect(createDangerSquares(spots, SQUARE_SIZE, slam.windup));
         this.schedule(slam.windup, () => {
-            if (m.dead) return;
+            if (m.dead || m.down) return;
             m.openUntil = this.time + slam.recover;
             if (m.model.group.visible) this.audio.play('explosion');
             for (const at of spots) this.addEffect(createSparks(at.clone().add(new THREE.Vector3(0, 0.2, 0))));
@@ -82,7 +94,10 @@ export const bossMethods = {
     bossCalls(m, squares, gone) {
         m.called = true;
         this.showBossCall(m, gone);
-        const { type } = BOSSES[m.type.key].calls;
+        this.helpArrives(BOSSES[m.type.key].calls.type, squares);
+    },
+
+    helpArrives(type, squares) {
         const { maxHp } = scaleMonsterType(monsterType(type), this.depth);
         for (const { i, j } of squares) this.monsterArrives({ id: Math.max(...this.monsters.map((o) => o.id)) + 1, type, hp: maxHp, i, j, awake: true });
         this.updateHud();
@@ -145,6 +160,187 @@ export const bossMethods = {
         });
     },
 
+    // ---- The Sexton's coffins ----
+
+    // An open coffin a hero could shut from here: the one in front of them first.
+    coffinInReach() {
+        const [di, dj] = this.facingDir;
+        const near = this.monsters.filter((o) => o.type.lid && !o.dead && !o.shut && canReach(this.dungeon, this.cell, o));
+        return near.find((o) => o.i === this.cell.i + di && o.j === this.cell.j + dj) ?? near[0] ?? null;
+    },
+
+    shutCoffin(coffin) {
+        if (this.time < this.stunnedUntil) return;
+        this.face(coffin.i - this.cell.i, coffin.j - this.cell.j);
+        if (this.net) return this.net.sendNow({ t: 'lid', id: coffin.id });
+        this.coffinShut(coffin);
+    },
+
+    // A lid went down, by E or by a blow.
+    coffinShut(coffin) {
+        if (coffin.shut) return;
+        this.setLid(coffin, true);
+        if (coffin.model.group.visible) this.audio.play('door');
+        const open = this.monsters.filter((o) => o.type.lid && !o.dead && !o.shut).length;
+        this.log(open ? `The lid slams shut. ${open} coffin${open > 1 ? 's' : ''} still open.` : 'The last lid slams shut. Now there is only the Sexton.', 'good');
+    },
+
+    coffinOpened(coffin) {
+        this.setLid(coffin, false);
+        this.audio.play('unlock');
+        this.log('The lid comes off. Something inside sits up.', 'bad');
+    },
+
+    setLid(coffin, shut) {
+        coffin.shut = shut;
+        coffin.model.setLid?.(shut);
+    },
+
+    bossPries(m) {
+        const { pry } = BOSSES[m.type.key].coffins;
+        m.openUntil = this.time + pry;
+        m.intent = { what: 'pry', until: this.time + pry };
+        m.model.attack(pry);
+        this.log(`${BOSSES[m.type.key].title} bends down to pry a coffin open. His back is turned!`, 'good');
+    },
+
+    // What came out of the coffins falls apart when its master dies or gives up.
+    crumble() {
+        for (const o of this.monsters) {
+            if (!o.type.fleeting || o.fell) continue;
+            o.dead = o.fell = true; // the rules may have marked it dead already
+            o.model.die();
+        }
+    },
+
+    // ---- The Widow's webs and drops ----
+
+    showWebs(squares = []) {
+        for (const square of squares) {
+            if (this.webModels.has(square)) continue;
+            const [i, j] = square.split(',').map(Number);
+            const web = createWeb(SQUARE_SIZE);
+            web.position.copy(this.cellToWorld(i, j));
+            web.rotation.y = ((i * 7 + j * 3) % 4) * (Math.PI / 2);
+            this.levelGroup.add(web);
+            this.webModels.set(square, web);
+        }
+    },
+
+    websSpun(squares) {
+        const added = squares.map(({ i, j }) => cellKey(i, j));
+        this.plan.webs = [...new Set([...(this.plan.webs ?? []), ...added])];
+        this.showWebs(added);
+        this.log('Sticky threads drift down across the floor. Cut them (Space) or walk around.', 'bad');
+    },
+
+    /** Takes down the webs on `squares` ('i,j'). Returns whether there were any. */
+    clearWebs(squares = [...(this.plan.webs ?? [])]) {
+        const gone = squares.filter((square) => this.plan.webs?.includes(square));
+        for (const square of gone) {
+            this.levelGroup.remove(this.webModels.get(square));
+            this.webModels.delete(square);
+        }
+        if (gone.length) this.plan.webs = this.plan.webs.filter((square) => !gone.includes(square));
+        return gone.length > 0;
+    },
+
+    // The hero walked into one: it holds them until it gives, or until they swing.
+    stepIntoWeb() {
+        if (!this.clearWebs([cellKey(this.cell.i, this.cell.j)])) return;
+        if (!snag(this.me, this.time)) return this.log('Your potion of free action slides you right through the web.', 'good');
+        this.audio.play('snap');
+        this.log('A web holds your feet! Swing (Space) to cut yourself free.', 'bad');
+    },
+
+    cutFreeOfWeb() {
+        if (cutFree(this.me, this.time)) this.log('You cut yourself free of the web.', 'good');
+    },
+
+    // A blow or a flame on an empty square takes the web there with it.
+    destroyWeb(i, j) {
+        if (this.net || !this.clearWebs([cellKey(i, j)])) return; // online the server says so ('webs')
+        this.audio.play('swing');
+        this.log('The web comes apart.');
+    },
+
+    bossClimbs(m) {
+        const from = m.model.group.position.clone();
+        Object.assign(m, ALOFT, { aloft: true, intent: null });
+        m.move = { from, to: from.clone().add(new THREE.Vector3(0, CLIMB_HEIGHT, 0)), t: 0, seconds: 0.6 };
+        this.audio.play('dodge');
+        this.log(`${BOSSES[m.type.key].title} runs up the wall and out of the light. Watch the floor!`, 'bad');
+    },
+
+    bossDrops(m, squares) {
+        const { climb } = BOSSES[m.type.key];
+        this.audio.play('windup');
+        m.intent = { what: 'drop', until: this.time + climb.windup };
+        this.addEffect(createDangerSquares(squares.map(({ i, j }) => this.cellToWorld(i, j)), SQUARE_SIZE, climb.windup));
+        if (!this.net) this.schedule(climb.windup, () => !m.dead && m.aloft && this.settleDrop(m, squares));
+    },
+
+    settleDrop(m, squares) {
+        const heroes = this.dead ? [] : [this.cell];
+        const blocked = (i, j) => heroes.some((h) => h.i === i && h.j === j) || !this.inArena(i, j) || this.isMerchant(i, j) || !!this.monsterAt(i, j);
+        const { hits, again } = landDrop(m, squares, heroes, this.dungeon, blocked, this.time);
+        this.showDrop(m, squares, again);
+        if (!hits.length) return;
+        if (isParrying(this.me, this.time)) {
+            parried(this.me, m, this.time);
+            return this.showParry(m);
+        }
+        this.damagePlayer(slamDamage(BOSSES[m.type.key].climb, this.hero), { name: `${m.type.name}'s drop` }, null);
+    },
+
+    // She lands (m.i and m.j are her new place), or bounces straight back up for another go.
+    showDrop(m, squares, again) {
+        const { climb } = BOSSES[m.type.key];
+        const down = this.cellToWorld(...(again ? [squares[0].i, squares[0].j] : [m.i, m.j]));
+        const up = down.clone().add(new THREE.Vector3(0, CLIMB_HEIGHT, 0));
+        m.aloft = again;
+        m.move = again ? { from: down, to: up, t: 0, seconds: 0.4 } : { from: up, to: down, t: 0, seconds: 0.12 };
+        for (const { i, j } of squares) this.addEffect(createSparks(this.cellToWorld(i, j).add(new THREE.Vector3(0, 0.2, 0))));
+        this.audio.play('explosion');
+        if (again) return this.log(`${BOSSES[m.type.key].title} springs straight back up. Again!`, 'bad');
+        m.openUntil = this.time + climb.recover;
+        this.log(`${BOSSES[m.type.key].title} is on the ground, legs everywhere. Strike now!`, 'good');
+    },
+
+    // ---- Lord and Lady Linen ----
+
+    bossFell(m) {
+        const partner = partnerOf(m, this.monsters);
+        Object.assign(m, { down: true, hp: 0, intent: null, furious: false });
+        m.model.hurt(0);
+        this.audio.play('skeletonDie');
+        this.log(`${BOSSES[m.type.key].title} falls in a heap of linen. ${BOSSES[partner?.type.key]?.title ?? 'The other'} will raise the dead in ${BOSSES[m.type.key].raise.after} seconds unless you finish them both!`, 'announce');
+    },
+
+    bossRises(m) {
+        m.down = false;
+        m.hp = Math.round(m.type.maxHp * BOSSES[m.type.key].raise.share);
+        m.model.hurt(m.hp / m.type.maxHp);
+        this.audio.play('trollRoar');
+        this.log(`The bandages wind themselves up again. ${BOSSES[m.type.key].title} is back!`, 'bad');
+    },
+
+    bossFury(m, furious) {
+        m.furious = furious;
+        const partner = partnerOf(m, this.monsters);
+        if (!partner) return;
+        const [mine, theirs] = [m, partner].map((o) => BOSSES[o.type.key].title);
+        if (furious) this.log(`${mine} sees the state of ${theirs} and flies into a rage. Even them up!`, 'bad');
+        else this.log(`${mine} calms down a little.`);
+    },
+
+    // Whether a blow at `m` is no blow at all: it shuts a coffin, or lands on a heap of linen.
+    blowWasted(m) {
+        if (m.type.lid) this.coffinShut(m);
+        else if (m.down) this.log(`${BOSSES[m.type.key].title} is only a heap of linen for now. Go for the other one!`);
+        return !!m.type.lid || !!m.down || !!m.aloft;
+    },
+
     // A boss that hides among chests: out of hiding by itself, found by a blow, and hidden again.
     bossEmerges(m) {
         this.uncover(m);
@@ -194,6 +390,11 @@ export const bossMethods = {
 
     // What gives the boss's room its life: the hiding boss breathes, and its audience jumps about.
     animateBossRoom(m) {
+        if (m.aloft) m.model.group.visible = m.move !== null; // seen only on its way up
+        if (BOSSES[m.type.key]?.partner) {
+            const { scale } = m.model.group;
+            scale.y += ((m.down ? 0.18 : 1) - scale.y) * 0.15; // a heap of linen, or getting up from one
+        }
         if (m.hidden) m.model.group.scale.y = 1 + 0.07 * Math.sin(this.time * 3);
         else if (m.watching && !m.awake) m.model.group.position.y = this.monsters.some((o) => o.entered && !o.dead) ? Math.abs(Math.sin(this.time * 6 + m.id)) * 0.3 : 0;
         else if (m.watching && !m.move) m.model.group.position.y = 0;
@@ -208,8 +409,11 @@ export const bossMethods = {
     // The boss is dead, by whoever's hand: the stairs open and the floor's map is yours.
     bossFalls(m) {
         this.clearProps();
+        this.clearWebs();
+        this.crumble();
+        const [name, verb] = bossName(m.type);
         this.audio.play('unlock');
-        this.log(`${BOSSES[m.type.key].title} is dead. The stairs are open, and its map shows you the whole floor.`, 'good');
+        this.log(`${name} ${verb} dead. The stairs are open, and the map ${verb === 'are' ? 'they' : 'it'} carried shows you the whole floor.`, 'good');
         this.revealFloor();
     },
 

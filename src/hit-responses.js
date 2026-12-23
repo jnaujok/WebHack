@@ -81,6 +81,12 @@ export const HIT_RESPONSES = {
     motherClutter: { kind: 'chips', colors: [0x4a2a10, 0x7a4a20, 0xb07a40] },
     mimicChild: { kind: 'chips', colors: [0x4a2a10, 0x7a4a20, 0xb07a40] },
     junkChest: { kind: 'chips', colors: [0x4a2a10, 0x7a4a20, 0xb07a40] },
+    sexton: { kind: 'blood', colors: [0x3a4a20, 0x6a7a30, 0x9aa050] },
+    graveSkeleton: { kind: 'chips', colors: [0x361949, 0x713898, 0xd8d0b8] },
+    openCoffin: { kind: 'chips', colors: [0x4a2a10, 0x7a4a20, 0xb07a40] },
+    widow: { kind: 'blood', colors: INSECT },
+    lordLinen: { kind: 'dust', colors: [0x6a5a40, 0xa08a60, 0xd0bc90] },
+    ladyLinen: { kind: 'dust', colors: [0x6a5a40, 0xa08a60, 0xd0bc90] },
     troll: { kind: 'blood', colors: TROLL },
 };
 

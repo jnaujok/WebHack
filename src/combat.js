@@ -2,7 +2,7 @@
 // (Attack and damage rolls follow the DragonSpawn rules in character.js.)
 // No three.js / DOM dependencies, so it can be tested in Node.
 import { canMove } from './dungeon.js';
-import { ARENA_SIZE, BOSSES, bossKeyFor, shuffleSquares } from './bosses.js';
+import { ARENA_SIZE, BOSSES, bossKeyFor, shuffleSquares, helpSquares } from './bosses.js';
 
 // Monsters as DragonSpawn-style stat blocks: health, dodge, attack bonus (added to the d20),
 // damage dice (+ bonus), and armor rank. `acid` attacks only count half of the target's armor;
@@ -15,7 +15,8 @@ import { ARENA_SIZE, BOSSES, bossKeyFor, shuffleSquares } from './bosses.js';
 // inert: never moves or attacks (it only hurts what touches it). noAttack: moves but never strikes.
 // passive: what happens to you when you hit it in melee ({ kind: 'acid' | 'paralyze' | 'spores',
 // sides, seconds }). poison: extra damage that armor doesn't stop. paralyze: seconds a hit freezes
-// you. hold: seconds a hit pins you in place. explodes: damage dice to everything adjacent on death.
+// you. pierce: this much of a blow's damage always gets past armor. hold: seconds a hit pins you in
+// place. explodes: damage dice to everything adjacent on death.
 // breath: a ranged attack down a straight row or column ({ count, sides, range, element:
 // 'fire' | 'cold' | 'acid' | 'mind', cooldown, style }); fire is reduced by Elemental Control -
 // Fire's protection. `style` picks its words (BREATHS in combat-rules.js) when they differ from the element's.
@@ -328,6 +329,30 @@ export const MONSTER_TYPES = {
         name: 'chest', maxHp: 1, dodge: 0, attack: 0, damage: { sides: 1, bonus: 0 }, armor: 0, inert: true, prop: true,
         money: [0, 0], potionChance: 0, stepSeconds: 1, windup: 1, attackCooldown: 9, weight: 0, look: 'largeMimic', size: 1.1,
     },
+    sexton: { // the boss of floor 4: a gravedigger ghoul
+        name: 'gravedigger', maxHp: 125, dodge: 3, attack: 6, damage: { sides: 6, bonus: 0 }, pierce: 1, armor: 3, undead: true, paralyze: 0.8,
+        money: [500, 1500], potionChance: 1, stepSeconds: 0.55, windup: 0.5, attackCooldown: 2.7, weight: 0, minDepth: 4, look: 'ghoul', size: 1.25,
+    },
+    openCoffin: { // his: `lid` means a hero can shut it, and nothing else happens to it
+        name: 'coffin', maxHp: 1, dodge: 0, attack: 0, damage: { sides: 1, bonus: 0 }, armor: 0, inert: true, prop: true, lid: true,
+        money: [0, 0], potionChance: 0, stepSeconds: 1, windup: 1, attackCooldown: 9, weight: 0, minDepth: 4,
+    },
+    graveSkeleton: { // what climbs out of them. `fleeting`: it leaves no body, and goes when its master does
+        name: 'grave skeleton', maxHp: 12, dodge: 2, attack: 4, damage: { sides: 6, bonus: 0 }, pierce: 1, armor: 2, blade: true, undead: true, fleeting: true,
+        money: [0, 0], potionChance: 0, stepSeconds: 0.5, windup: 0.4, attackCooldown: 2.2, weight: 0, minDepth: 4, look: 'skeleton',
+    },
+    widow: { // the boss of floor 5: a spider the size of a cart
+        name: 'widow spider', maxHp: 245, dodge: 4, attack: 8, damage: { count: 2, sides: 4, bonus: 2 }, pierce: 1, armor: 3,
+        money: [500, 1500], potionChance: 1, stepSeconds: 0.32, windup: 0.45, attackCooldown: 2.1, weight: 0, minDepth: 5, look: 'giantSpider', size: 1.7,
+    },
+    lordLinen: { // the bosses of floor 6: neither dies while the other stands
+        name: 'lord mummy', maxHp: 95, dodge: 2, attack: 8, damage: { sides: 8, bonus: 2 }, pierce: 1, armor: 3, undead: true,
+        money: [400, 1200], potionChance: 1, stepSeconds: 0.7, windup: 0.5, attackCooldown: 4.2, weight: 0, minDepth: 6, look: 'humanMummy', size: 1.15,
+    },
+    ladyLinen: {
+        name: 'lady mummy', maxHp: 95, dodge: 3, attack: 8, damage: { sides: 8, bonus: 2 }, pierce: 1, armor: 2, undead: true,
+        money: [400, 1200], potionChance: 1, stepSeconds: 0.6, windup: 0.5, attackCooldown: 4.2, weight: 0, minDepth: 6, look: 'humanMummy',
+    },
     troll: { // boss only
         name: 'troll', maxHp: 30, dodge: 2, attack: 2, damage: { sides: 8, bonus: 3 }, armor: 5,
         money: [300, 900], potionChance: 1, stepSeconds: 0.55, windup: 0.7, attackCooldown: 2.2, weight: 0,
@@ -507,11 +532,24 @@ export function spawnMonsters(dungeon, plan, start, depth = 1, random = Math.ran
         const type = scaleMonsterType(MONSTER_TYPES[bossKeyFor(depth)], depth);
         monsters.push({ id: monsters.length, type, hp: type.maxHp, ...post, awake: false });
         taken.add(cellKey(post.i, post.j));
-        const { crowd, hide } = BOSSES[type.key];
+        const { crowd, hide, partner } = BOSSES[type.key];
+        const room = dungeon.rooms[plan.bossRoom];
+        const isTaken = (i, j) => taken.has(cellKey(i, j));
         if (hide) monsters[monsters.length - 1].hidden = true;
+        if (partner) { // the other one sleeps beside it
+            const inRoom = (i, j) => i >= room.x && i < room.x + room.width && j >= room.y && j < room.y + room.height;
+            const partnerType = scaleMonsterType(MONSTER_TYPES[partner], depth);
+            const beds = helpSquares(dungeon, post, 12, (i, j) => isTaken(i, j) || !inRoom(i, j));
+            const bed = beds.find(({ i, j }) => {
+                const reach = distanceMap({ ...dungeon, blocked: new Set([...(dungeon.blocked ?? []), cellKey(i, j)]) }, start);
+                return reach.has(cellKey(post.i, post.j)) && reach.has(cellKey(plan.stairs.i, plan.stairs.j));
+            }) ?? beds[0];
+            if (bed) {
+                monsters.push({ id: monsters.length, type: partnerType, hp: partnerType.maxHp, ...bed, awake: false });
+                taken.add(cellKey(bed.i, bed.j));
+            }
+        }
         if (crowd) {
-            const room = dungeon.rooms[plan.bossRoom];
-            const isTaken = (i, j) => taken.has(cellKey(i, j));
             const crowdType = scaleMonsterType(MONSTER_TYPES[crowd.type], depth);
             const seats = shuffleSquares(dungeon, post, (i, j) => i >= room.x && i < room.x + room.width && j >= room.y && j < room.y + room.height, isTaken, Infinity, random, crowd.edge);
             const blocked = new Set(dungeon.blocked);

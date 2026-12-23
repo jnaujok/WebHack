@@ -776,7 +776,7 @@ export const levelMethods = {
     },
 
     inLitRoom(i, j) {
-        const room = this.roomIndex[i][j];
+        const room = this.roomIndex[i]?.[j] ?? -1;
         return room >= 0 && this.plan.litRooms.includes(room);
     },
 

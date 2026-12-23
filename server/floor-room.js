@@ -15,7 +15,7 @@ import {
     monsterBlow, breathDamage, heroBlow, heroAsTarget, stealCoins, hideawaySquare, passiveDefence, SWORD_IMPACT_SECONDS,
     isParrying, parried, takeRiposte, PARRY_WINDOW, PARRY_COOLDOWN,
 } from '../src/combat-rules.js';
-import { createHeroState, isBuffed, giveBuff, recordHit, paralyse } from '../src/hero-state.js';
+import { createHeroState, isBuffed, giveBuff, recordHit, paralyse, snag, cutFree, WEB_SECONDS } from '../src/hero-state.js';
 import { armorRank, rollDamage, swingCooldown } from '../src/character.js';
 import { itemBonus, useRevive } from '../src/loot.js';
 import { POTIONS, randomPotionType } from '../src/potions.js';
@@ -23,7 +23,7 @@ import { announce } from './announcer.js';
 import { roomAbilities } from './room-abilities.js';
 import { roomWater } from './room-water.js';
 import { roomBoss } from './room-boss.js';
-import { isBoss, isOpen } from '../src/bosses.js';
+import { BOSSES, isBoss, isOpen, fallsDown, livingBoss, partnerOf } from '../src/bosses.js';
 import { Waters } from '../src/water.js';
 import { rollRemains, rollSearch, SEARCHABLE } from '../src/inventory.js';
 import { keyFor, spendKey, rollPick, markUnlocked, chestLock, stashedKey, PICK_SECONDS } from '../src/locks.js';
@@ -110,6 +110,7 @@ export class FloorRoom {
                 items: [...this.items.values()], remains: [...this.remains.values()].map(({ find, ...body }) => body), looted: [...this.looted],
                 unlocked: this.plan.unlocked,
                 surfaces: this.waters.snapshot(this.time),
+                webs: this.plan.webs,
             }],
             [{ except: id }, { t: 'joined', player: this.describe(player) }],
             this.say('arrive', { name: player.name }),
@@ -138,7 +139,9 @@ export class FloorRoom {
         if (!legal) return [[id, { t: 'correct', i: cell.i, j: cell.j }]];
         player.state.cell = { i, j };
         player.state.facingDir = [di, dj];
-        return [[{ except: id }, { t: 'moved', id, i, j }]];
+        const out = [[{ except: id }, { t: 'moved', id, i, j }]];
+        if (this.clearWeb(i, j, out)) snag(player.state, this.time, WEB_SECONDS - 0.15); // a little slack for the network
+        return out;
     }
 
     /** The living player on square (i, j) other than `except`, if any: nobody walks through anybody. */
@@ -177,7 +180,7 @@ export class FloorRoom {
             i: p.state.cell.i, j: p.state.cell.j, dead: p.state.dead, id: p.id,
             sight: Math.max(1, MONSTER_SIGHT - itemBonus(p.hero, 'stealth')),
         }));
-        const floor = { dungeon: this.dungeon, monsters: this.monsters, isSafe: (i, j) => this.isSafe(i, j), isMerchant: (i, j) => this.isMerchant(i, j), inArena: (i, j) => this.inArena(i, j), bossPost: this.plan.bossPost, stairs: this.plan.stairs };
+        const floor = { dungeon: this.dungeon, monsters: this.monsters, isSafe: (i, j) => this.isSafe(i, j), isMerchant: (i, j) => this.isMerchant(i, j), inArena: (i, j) => this.inArena(i, j), bossPost: this.plan.bossPost, stairs: this.plan.stairs, webs: this.plan.webs };
         this.burnFires(out);
         this.soakEveryone();
         const steps = [];
@@ -194,6 +197,9 @@ export class FloorRoom {
             else if (type === 'call') this.callHelp(m, event.squares, event.gone, out);
             else if (type === 'charge') this.windUpCharge(m, event, out);
             else if (type === 'hide') out.push(['all', { t: 'monster', ev: 'hide', id: m.id, moves: event.moves }]);
+            else if (type === 'raise') this.helpArrives(BOSSES[m.type.key].coffins.type, event.squares, out);
+            else if (type === 'spin') this.spinWebs(event.squares, out);
+            else if (type === 'drop') this.windUpDrop(m, event.squares, out);
             else if (type === 'calmed') this.calmBoss(m, out);
             else out.push(['all', { t: 'monster', ev: type, id: m.id }]);
         });
@@ -227,7 +233,7 @@ export class FloorRoom {
         out.push(['all', { t: 'monster', ev: 'attack', id: monster.id, target: targetId }]);
         this.schedule(monster.type.windup, (later) => {
             const target = this.players.get(targetId);
-            if (monster.dead || !target || target.state.dead) return;
+            if (monster.dead || monster.down || !target || target.state.dead) return;
             const { cell } = target.state;
             if (!canReach(this.dungeon, monster, cell)) return later.push([targetId, { t: 'missed', id: monster.id, why: 'reach' }]);
             if (this.isSafe(cell.i, cell.j)) return later.push([targetId, { t: 'missed', id: monster.id, why: 'safe' }]);
@@ -283,7 +289,9 @@ export class FloorRoom {
      */
     attack(id, di, dj) {
         const player = this.players.get(id);
-        if (!player || player.state.dead || !UNIT_STEPS.has(`${di},${dj}`) || this.time < player.state.attackReadyAt) return [];
+        if (!player || player.state.dead || !UNIT_STEPS.has(`${di},${dj}`)) return [];
+        cutFree(player.state, this.time); // any swing cuts the web around your feet
+        if (this.time < player.state.attackReadyAt) return [];
         player.state.attackReadyAt = this.time + swingCooldown(player.hero) - 0.05; // a little slack for the network
         player.state.facingDir = [di, dj];
         this.schedule(SWORD_IMPACT_SECONDS, (later) => this.landBlow(player, di, dj, later));
@@ -305,7 +313,7 @@ export class FloorRoom {
         const at = { i: cell.i + di, j: cell.j + dj };
         const monster = this.monsters.find((m) => !m.dead && m.i === at.i && m.j === at.j);
         if (monster) {
-            if (!canReach(this.dungeon, cell, monster)) return;
+            if (!canReach(this.dungeon, cell, monster) || this.blowWasted(monster, player, out)) return;
             monster.awake = true;
             const riposte = takeRiposte(player.state, monster, this.time);
             const open = isBoss(monster.type) && isOpen(monster, this.time); // off balance after a slam
@@ -322,6 +330,7 @@ export class FloorRoom {
             this.passive(player, monster, out);
             return;
         }
+        if (canMove(this.dungeon, cell.i, cell.j, di, dj)) this.clearWeb(at.i, at.j, out);
         // Players can fight anywhere but in the safe rooms (the market and the stairwell rooms).
         const target = [...this.players.values()].find((p) => p !== player && !p.state.dead && p.state.cell.i === at.i && p.state.cell.j === at.j);
         if (!target || !canReach(this.dungeon, cell, at)) return;
@@ -348,13 +357,16 @@ export class FloorRoom {
 
     // Wounds a monster and kills it at 0. `by` is the player's id (null for the floor itself).
     woundMonster(monster, amount, by, source, out, announce = true) {
+        if (this.blowWasted(monster, this.players.get(by), out)) return;
         monster.awake = true;
         if (monster.type.disguise && revealMonster(monster, this.time)) out.push(['all', { t: 'monster', ev: 'reveal', id: monster.id }]);
         if (monster.hidden) amount += this.findBoss(monster, out);
         monster.hp -= amount;
         if (by !== null && isBoss(monster.type)) (monster.fighters ??= new Set()).add(by);
         if (announce) out.push(['all', { t: 'struck', by, monster: monster.id, hit: true, damage: amount, hp: Math.max(0, monster.hp), source }]);
-        if (monster.hp <= 0) this.killMonster(monster, by, out);
+        if (monster.hp > 0) return;
+        if (isBoss(monster.type) && fallsDown(monster, this.monsters)) return out.push(['all', { t: 'monster', ev: 'fell', id: monster.id }]);
+        this.killMonster(monster, by, out);
     }
 
     killMonster(monster, by, out) {
@@ -362,12 +374,13 @@ export class FloorRoom {
         monster.dead = true;
         out.push(['all', { t: 'died', id: monster.id, by }]);
         if (monster.type.prop) return; // only a chest: no score, no loot
-        if (isBoss(monster.type)) for (const m of this.monsters) if (m.type.prop) m.dead = true; // the browsers clear them away too
         const killer = this.players.get(by);
         if (killer) this.scores?.kill(this.seed, killer.token);
         if (killer && this.once('blood')) out.push(this.say('firstBlood', { name: killer.name, monster: monster.type.name }), ...this.award(killer, 'openingAct'));
-        this.dropLoot(monster, out);
-        if (isBoss(monster.type)) this.rewardFighters(monster, out);
+        if (!monster.type.fleeting) this.dropLoot(monster, out);
+        const partner = partnerOf(monster, this.monsters);
+        if (partner) this.killMonster(partner, by, out); // it was only waiting to be raised
+        else if (isBoss(monster.type) && !livingBoss(this.monsters)) this.bossBeaten(out);
         if (monster.type.explodes) this.burst(monster, out);
     }
 
@@ -610,7 +623,7 @@ export class FloorRoom {
     }
 
     monsterList() {
-        return this.monsters.map((m) => ({ id: m.id, type: m.type.key, i: m.i, j: m.j, hp: m.hp, maxHp: m.type.maxHp, awake: m.awake, entered: m.entered || undefined, hidden: m.hidden || undefined, dead: m.dead }));
+        return this.monsters.map((m) => ({ id: m.id, type: m.type.key, i: m.i, j: m.j, hp: m.hp, maxHp: m.type.maxHp, awake: m.awake, entered: m.entered || undefined, hidden: m.hidden || undefined, shut: m.shut || undefined, down: m.down || undefined, aloft: m.aloft || undefined, furious: m.furious || undefined, dead: m.dead }));
     }
 }
 

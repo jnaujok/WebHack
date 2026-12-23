@@ -5,13 +5,14 @@ import * as THREE from 'three';
 import { createMonsterModel, monsterBody } from './monsters.js';
 import { createFlameJet, createExplosion, createSparks, createHitSpray } from './effects.js';
 import { ACHIEVEMENTS } from './achievements.js';
-import { isBoss } from './bosses.js';
+import { BOSSES, isBoss, fallsDown, livingBoss, partnerOf } from './bosses.js';
 import { hitResponse, sprayCount } from './hit-responses.js';
 import { itemBonus, useRevive } from './loot.js';
 import { randomPotionType } from './potions.js';
 import {
     monsterType, scaleMonsterType, canReach, rollLoot,
 } from './combat.js';
+import { canMove } from './dungeon.js';
 import { runMonsters, revealMonster, canBreatheAt } from './monster-ai.js';
 import { paralyse, hold, recordHit } from './hero-state.js';
 import {
@@ -43,6 +44,7 @@ export const fightingMethods = {
         const model = createMonsterModel(m.type.look ?? m.type.key, m.type.stepSeconds, monsterBody(m.id));
         if (m.type.size) for (const part of model.group.children) part.scale.multiplyScalar(m.type.size), part.position.multiplyScalar(m.type.size);
         if (m.type.key === 'mimicChild') model.setRevealed(true);
+        if (m.shut) model.setLid(true);
         model.group.position.copy(this.cellToWorld(m.i, m.j));
         model.group.rotation.y = Math.random() * Math.PI * 2;
         model.group.visible = false;
@@ -72,6 +74,7 @@ export const fightingMethods = {
         this.attackReadyAt = this.time + swingCooldown(hero);
         this.warrior.attack();
         this.audio.play('swing');
+        this.cutFreeOfWeb();
         if (this.net) return this.sendAttack(); // the shared dungeon's server rolls the blow
 
         // The blow lands a moment later, on whatever is in the faced square at that point.
@@ -79,7 +82,8 @@ export const fightingMethods = {
             if (this.dead) return;
             const [di, dj] = this.facingDir;
             const target = this.monsterAt(this.cell.i + di, this.cell.j + dj);
-            if (!target || !canReach(this.dungeon, this.cell, target)) return;
+            if (!target && canMove(this.dungeon, this.cell.i, this.cell.j, di, dj)) this.destroyWeb(this.cell.i + di, this.cell.j + dj);
+            if (!target || !canReach(this.dungeon, this.cell, target) || this.blowWasted(target)) return;
             const { type } = target;
             target.awake = true;
             this.focusOn(target);
@@ -181,7 +185,7 @@ export const fightingMethods = {
 
         // Telegraphed: the blow only lands if the player is still within reach after the wind-up.
         this.schedule(type.windup, () => {
-            if (monster.dead || this.dead) return;
+            if (monster.dead || monster.down || this.dead) return;
             if (!canReach(this.dungeon, monster, this.cell)) {
                 this.log(`You step out of the ${type.name}'s reach.`);
                 return;
@@ -322,7 +326,7 @@ export const fightingMethods = {
     thinkForMonsters(dt) {
         const sight = Math.max(1, MONSTER_SIGHT - itemBonus(this.hero, 'stealth'));
         const heroes = [{ i: this.cell.i, j: this.cell.j, dead: this.dead, sight }];
-        const floor = { dungeon: this.dungeon, monsters: this.monsters, isSafe: (i, j) => this.isSafe(i, j), isMerchant: (i, j) => this.isMerchant(i, j), inArena: (i, j) => this.inArena(i, j), bossPost: this.plan.bossPost, stairs: this.plan.stairs };
+        const floor = { dungeon: this.dungeon, monsters: this.monsters, isSafe: (i, j) => this.isSafe(i, j), isMerchant: (i, j) => this.isMerchant(i, j), inArena: (i, j) => this.inArena(i, j), bossPost: this.plan.bossPost, stairs: this.plan.stairs, webs: this.plan.webs };
         runMonsters(floor, heroes, this.time, dt, (event) => this.showMonsterEvent(event));
     },
 
@@ -374,6 +378,22 @@ export const fightingMethods = {
             this.bossEmerges(m);
         } else if (type === 'hide') {
             this.bossHides(m, moves);
+        } else if (type === 'raise') {
+            this.helpArrives(BOSSES[m.type.key].coffins.type, squares);
+        } else if (type === 'pry') {
+            this.bossPries(m);
+        } else if (type === 'opened') {
+            this.coffinOpened(m);
+        } else if (type === 'spin') {
+            this.websSpun(squares);
+        } else if (type === 'climb') {
+            this.bossClimbs(m);
+        } else if (type === 'drop') {
+            this.bossDrops(m, squares);
+        } else if (type === 'furious' || type === 'cooled') {
+            this.bossFury(m, type === 'furious');
+        } else if (type === 'rise') {
+            this.bossRises(m);
         } else if (type === 'calmed') {
             this.bossCalmed(m);
         } else if (type === 'attack') {
@@ -410,7 +430,7 @@ export const fightingMethods = {
 
     // Shared by sword, caltrops and traps: wound a monster, and handle its death and loot.
     damageMonster(target, amount, message, source = 'weapon') {
-        if (this.net) return; // in the shared dungeon the server settles every wound
+        if (this.net || this.blowWasted(target)) return; // in the shared dungeon the server settles every wound
         const { type } = target;
         target.awake = true;
         this.focusOn(target);
@@ -422,6 +442,10 @@ export const fightingMethods = {
         target.model.hurt(Math.max(target.hp, 0) / type.maxHp);
         this.showWound(target, amount, target.hp <= 0, this.player.position);
         if (target.hp > 0) return this.log(message);
+        if (isBoss(type) && fallsDown(target, this.monsters)) {
+            this.log(message);
+            return this.bossFell(target);
+        }
         this.killMonster(target, message, source, amount >= hpBefore * 2);
     },
 
@@ -441,12 +465,13 @@ export const fightingMethods = {
     killMonster(target, message, source, overkill) {
         const { type } = target;
         target.dead = true;
+        if (type.fleeting) target.fell = true;
         target.model.die();
         this.audio.play((DEATH_SOUNDS[type.key] ?? 'goblinDie'));
         if (type.prop) return this.log('Only a chest, and an empty one. Something nearby is trying not to laugh.');
-        const loot = this.net ? null : rollLoot(type); // the shared dungeon's server drops the loot for everyone
+        const loot = this.net || type.fleeting ? null : rollLoot(type); // the shared dungeon's server drops the loot for everyone
         if (!loot) {
-            // nothing here: 'items' or 'remains' follows from the server
+            // nothing here: 'items' or 'remains' follows from the server, or it crumbled to nothing
         } else if (type.explodes) {
             // Nothing left of it to search: its coin scatters on the floor.
             this.addItem('gold', target.i, target.j, loot.money + (target.stolen ?? 0));
@@ -460,7 +485,9 @@ export const fightingMethods = {
         this.totalKills++;
         this.log(`${message} The ${type.name} dies!`.trim(), 'good');
         this.killAchievements(target, source, overkill);
-        if (isBoss(type)) {
+        const partner = this.net ? null : partnerOf(target, this.monsters);
+        if (partner) this.killMonster(partner, '', 'partner', false); // it was only waiting to be raised
+        if (isBoss(type) && !livingBoss(this.monsters) && !partner) {
             this.plan.bossMine = true; // this hero's kill (level-builder.js: the pacifist's exception)
             this.bossFalls(target);
             if (!this.net) this.takeBossPrize(); // the shared dungeon's server gives everyone who fought one

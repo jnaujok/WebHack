@@ -139,6 +139,7 @@ export const inventoryMethods = {
             sealed: this.stairsSealed(),
             merchant: plan.market?.merchants.find((m) => canReach(this.dungeon, cell, m))?.kind,
             guild: this.atGuild(),
+            coffin: !!this.coffinInReach(),
             search: this.searchTarget(),
             lock: this.lockSituation(),
             boxes: this.hero.boxes.length,

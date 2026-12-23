@@ -31,6 +31,7 @@ export const roomAbilities = {
 
     // A blow from a skill or spell lands: everyone hears it (and the monster's health), and it may die.
     strike(player, monster, damage, source, out, extra = {}) {
+        if (this.blowWasted(monster, player, out)) return;
         out.push(['all', {
             t: 'struck', by: player.id, monster: monster.id, hit: true, damage: damage.afterArmor, total: damage.total,
             armor: monster.type.armor, hp: Math.max(0, monster.hp - damage.afterArmor), source, ...extra,
@@ -79,6 +80,7 @@ export const roomAbilities = {
             const j = cell.j + dj;
             this.fires.push({ i, j, until: this.time + fire.seconds, nextBurn: this.time + 0.15, fire, by: id });
             out.push([{ except: id }, { t: 'flame', by: id, i, j, seconds: fire.seconds }]);
+            this.clearWeb(i, j, out);
             this.fireOnWater(i, j, out);
         }
         return out;

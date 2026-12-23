@@ -63,8 +63,13 @@ parry it), then hit the boss while it is off balance. If everyone leaves its roo
 heals and goes back to sleep. Beating it opens the stairs, maps the floor, and earns a Boss Box and a
 star. Floor 1 belongs to Grubb, the shop steward. On floor 2 Nibbles, a gerbil the size of a dog, charges in
 straight lines and stuns itself on whatever it hits when you step aside. On floor 3 Mother Clutter hides
-among five chests, and only one of them is breathing. Until the deeper floors get bosses of their own, the
-Stairwell Troll fills in.
+among five chests, and only one of them is breathing.
+
+On floor 4 the Sexton's open coffins keep sending out skeletons until you shut them (E, or a blow). On
+floor 5 the Widow Upstairs climbs out of sight and drops on marked squares, and her webs hold your feet
+until you swing (Space). On floor 6 Lord and Lady Linen raise each other from the dead, so wear them down
+evenly and finish both within ten seconds. Until the deeper floors get bosses of their own, the Stairwell
+Troll fills in.
 
 ## The shared dungeon (early test)
 

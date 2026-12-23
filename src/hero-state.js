@@ -16,7 +16,8 @@ export function createHeroState(cell = { i: 0, j: 0 }) {
         facingDir: [0, 1], // grid direction faced; a melee attack strikes this square
         attackReadyAt: 0,
         stunnedUntil: 0, // reeling from a heavy blow, or paralysed
-        heldUntil: 0, // pinned by a hug
+        heldUntil: 0, // pinned by a hug or a web
+        webbed: false, // by a web: a swing cuts you free
         poisonUntil: 0,
         nextPoisonTick: 0,
         buffs: {}, // timed potion effects: name -> time it wears off
@@ -70,6 +71,25 @@ export function paralyse(state, seconds, now) {
 export function hold(state, seconds, now) {
     if (isBuffed(state, 'freeAction', now)) return false;
     state.heldUntil = now + seconds;
+    state.webbed = false;
+    return true;
+}
+
+export const WEB_SECONDS = 2.5; // a web holds your feet this long, unless you cut yourself free
+
+/** A web catches the hero's feet. False if free action lets them slip through. */
+export function snag(state, now, seconds = WEB_SECONDS) {
+    if (!hold(state, seconds, now)) return false;
+    state.webbed = true;
+    return true;
+}
+
+/** A swing cuts the hero out of a web. Returns whether one was holding them. */
+export function cutFree(state, now) {
+    if (!state.webbed) return false;
+    state.webbed = false;
+    if (!isHeld(state, now)) return false;
+    state.heldUntil = now;
     return true;
 }
 

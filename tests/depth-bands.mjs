@@ -80,6 +80,15 @@ for (const [n, band] of BANDS.entries()) {
     check(native / all > 0.15 && native / all < 0.85, `${band.key}: its own creatures are a good share (${(native / all).toFixed(2)})`);
 }
 
+// The Crypts belong to the dead: well over half of what wanders there, of many kinds, none of them most of it.
+for (const depth of [4, 5, 6]) {
+    const met = Array.from({ length: 60 }, (_, s) => planFloor(`band-${s}`, depth).monsters.filter((m) => m.type.weight > 0)).flat().map((m) => m.type);
+    const dead = met.filter((t) => t.undead);
+    const kinds = Map.groupBy(dead, (t) => t.key);
+    check(dead.length / met.length > 0.55, `floor ${depth}: mostly undead (${(dead.length / met.length).toFixed(2)})`);
+    check(kinds.size >= 8 && [...kinds.values()].every((k) => k.length < dead.length / 2), `floor ${depth}: many kinds of undead (${[...kinds.keys()].join(', ')})`);
+}
+
 // Nothing weak strays deep: whatever wanders a floor has the health for it.
 for (let depth = 1; depth <= 60; depth++) {
     for (const type of Object.values(MONSTER_TYPES)) {

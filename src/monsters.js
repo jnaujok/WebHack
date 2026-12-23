@@ -1242,7 +1242,7 @@ Object.assign(BUILDERS, {
 });
 
 // The depth bands' own creatures (themed-monsters.js, and deep-models.js from the Foundry down).
-Object.assign(BUILDERS, themedBuilders({ part, joint, lambert, glow }), deepBuilders({ part, joint, lambert, glow, quadruped, insect, flier, blob }));
+Object.assign(BUILDERS, themedBuilders({ part, joint, lambert, glow, skeleton: BUILDERS.skeleton }), deepBuilders({ part, joint, lambert, glow, quadruped, insect, flier, blob }));
 
 function createProceduralMonster(typeName) {
     const group = new THREE.Group(); // positioned and turned by the game
@@ -1393,6 +1393,13 @@ const RIGGED = {
         clothes: ['character-outfits/outfits/Male_Ranger.gltf'],
         tint: 0x86a8b8,
         weapon: { path: 'fantasy-props/Sword_Bronze.gltf', bone: 'hand_r' },
+    },
+    // The human zombie: a villager in the clothes he was buried in, all of him the same grave-green.
+    humanZombie: {
+        path: 'base-characters/Superhero_Male_FullBody.gltf',
+        head: 'SuperHero_Male',
+        clothes: ['character-outfits/outfits/Male_Peasant.gltf'],
+        stone: 0x98a57c,
     },
     // The drowned sailor: a man in work clothes, gone the green of pond water.
     drownedSailor: {

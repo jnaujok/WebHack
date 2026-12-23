@@ -329,8 +329,8 @@ Object.assign(BUILDERS, {
     floatingEye(body) {
         const eye = joint(body, 0, 1.2, 0); // hovers at head height
         part(eye, new THREE.SphereGeometry(0.3, 20, 16), new THREE.MeshPhongMaterial({ color: 0xe8eef8, shininess: 80, specular: 0xffffff }));
-        part(eye, new THREE.SphereGeometry(0.14, 16, 12), lambert(0x2860c8, { emissive: 0x0a1a40 }), 0, 0, 0.21).scale.z = 0.5;
-        part(eye, new THREE.SphereGeometry(0.07, 12, 8), new THREE.MeshBasicMaterial({ color: 0x050505 }), 0, 0, 0.27).scale.z = 0.4;
+        part(eye, new THREE.SphereGeometry(0.14, 16, 12), lambert(0x2860c8, { emissive: 0x0a1a40 }), 0, 0, 0.25).scale.z = 0.5; // stands just proud of the white
+        part(eye, new THREE.SphereGeometry(0.07, 12, 8), new THREE.MeshBasicMaterial({ color: 0x050505 }), 0, 0, 0.305).scale.z = 0.4;
         return {
             height: 1.5,
             weapon: null,
@@ -1479,6 +1479,7 @@ function createGeneratedMonster(path, spec, stepSeconds) {
     if (walk !== rig.walk) rig.walk.setEffectiveWeight(0);
     if (rig.run !== walk) rig.run.setEffectiveWeight(0);
     walk.timeScale = rig.winged ? 1 : Math.min(speed / (fast ? runSpeed : walkSpeed), 2.5); // Fly is in place
+    if (rig.backwards) walk.timeScale *= -1; // it faces the other way from its skeleton, so its steps do too
 
     let walking = 0;
     let swing = -1; // 0..1 wind-up, 1..2 blow, -1 idle

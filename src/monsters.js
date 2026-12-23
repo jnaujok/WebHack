@@ -6,7 +6,7 @@
 // Rigged models fall back to primitives if not loaded.
 import { BOSSES, bossKeyFor } from './bosses.js';
 import * as THREE from 'three';
-import { getModel, isLoaded, characterClips, attachSkinned, trimToBones, ANIMATION_LIBRARY } from './models.js';
+import { getModel, isLoaded, characterClips, attachSkinned, attachAtRest, trimToBones, ANIMATION_LIBRARY } from './models.js';
 import {
     generatedMonsterPaths, hasGeneratedModel, createGeneratedRig, holdInHand, swingPose, bitePose, insectBitePose, wormStrikePose, tentacleLashPose, flinchPose, applyTurns, FALLEN_TURNS,
     WALK_SPEED_PER_LEG, RUN_SPEED_PER_LEG,
@@ -579,6 +579,298 @@ BUILDERS.drainLever = (body) => {
     };
 };
 
+// The Vicar's candle stand: lit, or out.
+BUILDERS.vigilCandle = (body) => {
+    const iron = lambert(0x3a3632);
+    part(body, new THREE.CylinderGeometry(0.28, 0.34, 0.08, 12), iron, 0, 0.04, 0);
+    part(body, new THREE.CylinderGeometry(0.035, 0.05, 1.2, 8), iron, 0, 0.66, 0);
+    part(body, new THREE.BoxGeometry(0.62, 0.05, 0.07), iron, 0, 1.22, 0);
+    const flames = [-0.28, 0, 0.28].map((x, n) => {
+        const top = n === 1 ? 1.62 : 1.5;
+        part(body, new THREE.CylinderGeometry(0.05, 0.06, top - 1.22, 8), lambert(0xe8dcc0), x, (top + 1.22) / 2, 0);
+        return part(body, new THREE.SphereGeometry(0.06, 8, 8).scale(1, 1.9, 1), glow(0xffc860), x, top + 0.1, 0);
+    });
+    let lit = false;
+    return {
+        height: 1.8,
+        weapon: null,
+        setLid: (value) => (lit = value),
+        idle: (t) => {
+            flames.forEach((flame, n) => {
+                flame.visible = lit;
+                flame.scale.y = 1 + 0.18 * Math.sin(t * 11 + n * 2);
+            });
+        },
+    };
+};
+
+// One of the Professor's bookcases: violet light between the books until it has been searched.
+BUILDERS.soulShelf = (body) => {
+    const wood = lambert(0x3a2418);
+    [-1, 1].forEach((side) => part(body, new THREE.BoxGeometry(0.08, 2, 0.5), wood, side * 0.68, 1, 0));
+    [0.05, 0.68, 1.32, 1.96].forEach((y) => part(body, new THREE.BoxGeometry(1.4, 0.08, 0.5), wood, 0, y, 0));
+    const shine = glow(0x8a50ff);
+    part(body, new THREE.BoxGeometry(1.28, 1.86, 0.06), shine, 0, 1, 0);
+    [-0.5, 0, 0.5].forEach((x, n) => part(body, new THREE.OctahedronGeometry(0.13 - (n % 2) * 0.03), shine, x, 2.2, 0)); // the light shows from above too
+    part(body, new THREE.BoxGeometry(1.44, 0.03, 0.08), shine, 0, 2.01, 0.2);
+    part(body, new THREE.BoxGeometry(1.44, 0.03, 0.08), shine, 0, 2.01, -0.2);
+    const colors = [0x5a2a2a, 0x2a4a3a, 0x2a3458, 0x6a5228];
+    for (const y of [0.09, 0.72, 1.36]) {
+        for (let n = 0; n < 7; n++) {
+            const tall = 0.36 + ((n * 5 + y * 10) % 4) * 0.04;
+            for (const side of [-1, 1]) part(body, new THREE.BoxGeometry(0.13, tall, 0.17), lambert(colors[(n + Math.round(y * 3)) % 4]), -0.54 + n * 0.18, y + tall / 2, side * 0.13);
+        }
+    }
+    let searched = false;
+    return {
+        height: 2.1,
+        weapon: null,
+        setLid: (value) => (searched = value),
+        idle: (t) => shine.color.setHSL(0.72, searched ? 0 : 0.9, searched ? 0.06 : 0.5 + 0.12 * Math.sin(t * 3)),
+    };
+};
+
+// The lever that turns the Foreman's belts: a red arrow while they run his way, a green one once it is pulled.
+BUILDERS.beltLever = (body) => {
+    const model = BUILDERS.drainLever(body);
+    const paint = lambert(0xd8a020);
+    [-0.3, 0, 0.3].forEach((x) => part(body, new THREE.BoxGeometry(0.12, 0.13, 0.72), paint, x, 0.06, 0)); // hazard stripes
+    return model;
+};
+
+// A small brick forge: dead coals, or a fire with sparks.
+BUILDERS.coldForge = (body) => {
+    const brick = lambert(0x6a3a2c);
+    const iron = lambert(0x34343a);
+    part(body, new THREE.BoxGeometry(1.3, 0.75, 1.3), brick, 0, 0.375, 0);
+    [-1, 1].forEach((side) => {
+        part(body, new THREE.BoxGeometry(0.12, 0.2, 1.3), iron, side * 0.6, 0.83, 0);
+        part(body, new THREE.BoxGeometry(1.3, 0.2, 0.12), iron, 0, 0.83, side * 0.6);
+    });
+    const coals = lambert(0x241c1a);
+    for (let k = 0; k < 9; k++) part(body, new THREE.IcosahedronGeometry(0.2, 0), coals, ((k % 3) - 1) * 0.32, 0.78, (Math.floor(k / 3) - 1) * 0.32).rotation.set(k, k * 2, 0);
+    const flames = Array.from({ length: 6 }, (_, k) => part(body, new THREE.ConeGeometry(0.17, 0.75, 7).translate(0, 0.37, 0),
+        new THREE.MeshBasicMaterial({ color: k % 2 ? 0xffc040 : 0xff6a18, transparent: true, opacity: 0.85 }), Math.cos(k * 2.4) * 0.28, 0.82, Math.sin(k * 2.4) * 0.28));
+    let lit = false;
+    return {
+        height: 1.7,
+        weapon: null,
+        setLid: (value) => (lit = value),
+        idle: (t) => {
+            coals.emissive.setHex(lit ? 0xd04010 : 0x000000);
+            flames.forEach((flame, k) => {
+                flame.visible = lit;
+                flame.scale.y = 0.8 + 0.4 * Math.sin(t * 12 + k * 2);
+            });
+        },
+    };
+};
+
+// One of Bertha's vents: a grating that leaks steam, or one with an iron plug in it.
+BUILDERS.steamVent = (body) => {
+    const brass = lambert(0xa87c34);
+    part(body, new THREE.CylinderGeometry(0.55, 0.62, 0.3, 16), lambert(0x44464c), 0, 0.15, 0);
+    part(body, new THREE.TorusGeometry(0.5, 0.07, 8, 20).rotateX(Math.PI / 2), brass, 0, 0.31, 0);
+    [-0.24, 0, 0.24].forEach((x) => part(body, new THREE.BoxGeometry(0.07, 0.05, 0.86), brass, x, 0.31, 0));
+    const plug = joint(body, 0, 0.3, 0);
+    part(plug, new THREE.CylinderGeometry(0.4, 0.44, 0.26, 12), lambert(0x6a6c74), 0, 0.13, 0);
+    part(plug, new THREE.TorusGeometry(0.15, 0.04, 6, 12), brass, 0, 0.36, 0);
+    const puffs = Array.from({ length: 5 }, () => part(body, new THREE.SphereGeometry(0.22, 8, 6), new THREE.MeshBasicMaterial({ color: 0xe8f0f4, transparent: true, opacity: 0.4, depthWrite: false })));
+    let plugged = false;
+    return {
+        height: 1.3,
+        weapon: null,
+        setLid: (value) => (plugged = value),
+        idle: (t) => {
+            plug.visible = plugged;
+            puffs.forEach((puff, k) => {
+                const rise = (t * 0.6 + k / 5) % 1;
+                puff.visible = !plugged;
+                puff.position.set(Math.sin(k * 2.4 + t) * 0.12, 0.35 + rise * 1.3, Math.cos(k * 2.4 + t) * 0.12);
+                puff.scale.setScalar(0.5 + rise);
+                puff.material.opacity = 0.4 * (1 - rise);
+            });
+        },
+    };
+};
+
+// The Unfinished: an iron statue 2.4 m tall, with a hammer, square shoulders and no face.
+BUILDERS.unfinished = (body) => {
+    const iron = () => new THREE.MeshPhongMaterial({ color: 0x5a5e66, shininess: 40, specular: 0x8a8e96 });
+    const rough = iron();
+    const legs = [-1, 1].map((side) => {
+        const hip = joint(body, side * 0.27, 0.95, 0);
+        part(hip, new THREE.BoxGeometry(0.36, 0.9, 0.42), rough, 0, -0.43, 0);
+        part(hip, new THREE.BoxGeometry(0.42, 0.16, 0.62), rough, 0, -0.87, 0.06);
+        return hip;
+    });
+    part(body, new THREE.BoxGeometry(0.84, 0.36, 0.5), rough, 0, 1.05, 0);
+    const chest = joint(body, 0, 1.2, 0);
+    part(chest, new THREE.CylinderGeometry(0.62, 0.44, 0.85, 6), rough, 0, 0.4, 0).scale.z = 0.72;
+    part(chest, new THREE.BoxGeometry(0.2, 0.34, 0.1), rough, 0.18, 0.45, 0.42).rotation.z = 0.5; // a casting seam nobody filed off
+    part(chest, new THREE.CylinderGeometry(0.13, 0.16, 0.2, 8), rough, 0, 0.9, 0);
+    part(chest, new THREE.CylinderGeometry(0.23, 0.2, 0.42, 10), rough, 0, 1.14, 0); // the head: a blank
+    part(chest, new THREE.BoxGeometry(0.1, 0.12, 0.05), glow(0xff8a30), 0, 1.16, 0.2); // the one thing in it
+    const arms = [-1, 1].map((side) => {
+        const shoulder = joint(chest, side * 0.68, 0.72, 0);
+        part(shoulder, new THREE.IcosahedronGeometry(0.25, 0), rough);
+        part(shoulder, new THREE.BoxGeometry(0.24, 0.8, 0.26), rough, 0, -0.42, 0);
+        part(shoulder, new THREE.BoxGeometry(0.28, 0.24, 0.3), rough, 0, -0.88, 0.02);
+        return shoulder;
+    });
+    part(arms[1], new THREE.CylinderGeometry(0.045, 0.045, 1.1, 8).rotateX(Math.PI / 2), lambert(0x4a3018), 0, -0.9, 0.35);
+    part(arms[1], new THREE.BoxGeometry(0.5, 0.32, 0.3), iron(), 0, -0.9, 0.88);
+    return {
+        height: 2.6,
+        weapon: arms[1],
+        idle: (t, b, walk = 0) => {
+            legs.forEach((leg, n) => (leg.rotation.x = Math.sin(t * 6 + n * Math.PI) * 0.45 * walk));
+            arms[0].rotation.x = Math.sin(t * 6) * 0.35 * walk;
+            chest.rotation.y = Math.sin(t * 0.7) * 0.05;
+        },
+    };
+};
+
+// Brass Bertha: a beetle the size of a cart, under a riveted shell with a funnel on it. Without the
+// shell she is a boiler on six legs.
+BUILDERS.brassBertha = (body) => {
+    const brass = new THREE.MeshPhongMaterial({ color: 0xc08a34, shininess: 90, specular: 0xffe0a0 });
+    const dark = new THREE.MeshPhongMaterial({ color: 0x4a4440, shininess: 40, specular: 0x8a8480 });
+    const boiler = part(body, new THREE.CapsuleGeometry(0.42, 0.9, 6, 14).rotateX(Math.PI / 2), dark, 0, 0.72, -0.1);
+    const core = [-0.4, 0, 0.4].map((z) => part(body, new THREE.TorusGeometry(0.43, 0.035, 6, 18), glow(0xff7a20), 0, 0.72, z - 0.1)); // the fire inside
+    const legs = [-1, 1].flatMap((side) => [-0.6, 0, 0.6].map((z, n) => {
+        const hip = joint(body, side * 0.42, 0.62, z);
+        const thigh = part(hip, new THREE.CylinderGeometry(0.06, 0.05, 0.62, 8), brass, side * 0.26, 0.04, 0);
+        thigh.rotation.z = side * -1.25;
+        const shin = part(hip, new THREE.CylinderGeometry(0.05, 0.025, 0.72, 8), dark, side * 0.62, -0.26, 0);
+        shin.rotation.z = side * 0.25;
+        return { hip, phase: n * 2 + (side > 0 ? Math.PI : 0) };
+    }));
+    const shell = joint(body, 0, 0.72, -0.15);
+    [-1, 1].forEach((side) => part(shell, new THREE.SphereGeometry(0.86, 18, 12, side > 0 ? -Math.PI / 2 : Math.PI / 2, Math.PI, 0, Math.PI / 2).scale(0.9, 0.85, 1.25), brass, side * 0.03, 0.02, 0));
+    for (let k = 0; k < 10; k++) part(shell, new THREE.SphereGeometry(0.045, 6, 5), dark, Math.cos((k / 10) * Math.PI * 2) * 0.72, 0.2, Math.sin((k / 10) * Math.PI * 2) * 1.0);
+    part(shell, new THREE.CylinderGeometry(0.16, 0.12, 0.55, 12), dark, 0, 0.95, -0.35); // the funnel
+    const puffs = [0, 1, 2].map(() => part(shell, new THREE.SphereGeometry(0.16, 8, 6), new THREE.MeshBasicMaterial({ color: 0xd8dce0, transparent: true, opacity: 0.4, depthWrite: false })));
+    const head = joint(body, 0, 0.68, 0.95);
+    part(head, new THREE.SphereGeometry(0.34, 14, 10), brass);
+    [-1, 1].forEach((side) => {
+        part(head, new THREE.SphereGeometry(0.09, 10, 8), glow(0xffb040), side * 0.2, 0.14, 0.24);
+        const jaw = part(head, new THREE.ConeGeometry(0.08, 0.5, 6).rotateX(Math.PI / 2), dark, side * 0.17, -0.12, 0.45);
+        jaw.rotation.y = side * -0.3;
+    });
+    return {
+        height: 1.9,
+        weapon: head,
+        setBare: (bare) => (shell.visible = !bare),
+        idle: (t, b, walk = 0) => {
+            for (const { hip, phase } of legs) hip.rotation.y = Math.sin(t * 14 + phase) * 0.4 * walk;
+            boiler.scale.setScalar(1 + Math.sin(t * 5) * 0.015);
+            for (const ring of core) ring.material.color.setHSL(0.06, 1, 0.45 + 0.12 * Math.sin(t * 5));
+            puffs.forEach((puff, k) => {
+                const rise = (t * 0.7 + k / 3) % 1;
+                puff.position.set(0, 1.25 + rise * 0.9, -0.35 - rise * 0.3);
+                puff.scale.setScalar(0.6 + rise);
+                puff.material.opacity = 0.4 * (1 - rise);
+            });
+        },
+    };
+};
+
+// A heap of crumbs from somebody's enormous sandwich, for Queen Quota's workers to carry off.
+const crumbMaterials = () => [0xd8b070, 0xa87838, 0xf0dca8].map((color) => lambert(color));
+BUILDERS.crumbPile = (body) => {
+    const colors = crumbMaterials();
+    const heap = joint(body, 0, 0, 0);
+    for (let k = 0; k < 26; k++) {
+        const out = Math.sqrt(k / 26) * 0.75;
+        const lump = part(heap, new THREE.DodecahedronGeometry(0.13 + (k % 4) * 0.035, 0), colors[k % 3], Math.cos(k * 2.4) * out, 0.1 + (0.75 - out) * 0.75, Math.sin(k * 2.4) * out);
+        lump.rotation.set(k, k * 2, 0);
+    }
+    const dust = part(body, new THREE.CircleGeometry(0.6, 12).rotateX(-Math.PI / 2), lambert(0x8a6a40), 0, 0.03, 0);
+    let gone = false;
+    return {
+        height: 1.1,
+        weapon: null,
+        setLid: (value) => (gone = value),
+        idle: () => {
+            heap.visible = !gone;
+            dust.visible = gone;
+        },
+    };
+};
+
+// Mother Mildew: a heap of yellow mold taller than a man, with folds, fruiting stalks and a slow, wet mouth.
+BUILDERS.motherMildew = (body) => {
+    const flesh = new THREE.MeshPhongMaterial({ color: 0xc8a830, shininess: 25, specular: 0x6a5a20 });
+    const pale = lambert(0xe8d878);
+    const dark = lambert(0x5a4818);
+    const lumps = Array.from({ length: 15 }, (_, k) => {
+        const ring = k < 8 ? 0 : k < 13 ? 1 : 2;
+        const angle = k * 2.4;
+        const out = [0.72, 0.42, 0.1][ring];
+        const lump = part(body, new THREE.SphereGeometry([0.5, 0.46, 0.44][ring], 14, 10), flesh, Math.cos(angle) * out, [0.35, 0.95, 1.5][ring], Math.sin(angle) * out);
+        lump.scale.y = 0.8;
+        return lump;
+    });
+    const stalks = Array.from({ length: 11 }, (_, k) => {
+        const angle = k * 2.1 + 0.4;
+        const stalk = joint(body, Math.cos(angle) * (0.75 - (k % 3) * 0.22), 0.65 + (k % 3) * 0.55, Math.sin(angle) * (0.75 - (k % 3) * 0.22));
+        stalk.rotation.set(Math.sin(angle) * 0.6, 0, -Math.cos(angle) * 0.6);
+        part(stalk, new THREE.CylinderGeometry(0.025, 0.045, 0.5, 6), pale, 0, 0.25, 0);
+        part(stalk, new THREE.SphereGeometry(0.1, 10, 7), pale, 0, 0.52, 0);
+        return stalk;
+    });
+    const face = joint(body, 0, 1.15, 0.72);
+    const mouth = part(face, new THREE.SphereGeometry(0.3, 14, 10), dark, 0, -0.12, 0.02);
+    mouth.scale.set(1.2, 0.6, 0.5);
+    [-1, 1].forEach((side) => part(face, new THREE.SphereGeometry(0.075, 10, 8), glow(0xff7a20), side * 0.24, 0.24, 0.08));
+    return {
+        height: 2.3,
+        weapon: face,
+        idle: (t) => {
+            lumps.forEach((lump, k) => lump.scale.set(1 + 0.05 * Math.sin(t * 1.5 + k), 0.8 + 0.06 * Math.sin(t * 1.5 + k + 1), 1 + 0.05 * Math.sin(t * 1.5 + k)));
+            stalks.forEach((stalk, k) => (stalk.rotation.y = 0.25 * Math.sin(t * 1.2 + k)));
+            mouth.scale.y = 0.45 + 0.2 * Math.sin(t * 1.1);
+        },
+    };
+};
+
+// One of the knots she feeds through: roots as thick as an arm around a glowing bulb, or a cut stump.
+BUILDERS.rootKnot = (body) => {
+    const bark = lambert(0x6a5228);
+    const roots = Array.from({ length: 7 }, (_, k) => {
+        const arm = joint(body, 0, 0.12, 0);
+        arm.rotation.y = k * 0.9;
+        const arch = part(arm, new THREE.TorusGeometry(0.34, 0.085, 7, 12, Math.PI), bark, 0.38, 0, 0);
+        arch.scale.y = 1 + (k % 3) * 0.35;
+        return arch;
+    });
+    const bulb = part(body, new THREE.SphereGeometry(0.34, 14, 10), new THREE.MeshLambertMaterial({ color: 0xe0c848, emissive: 0x806010 }), 0, 0.62, 0);
+    let cut = false;
+    return {
+        height: 1.2,
+        weapon: null,
+        setLid: (value) => (cut = value),
+        idle: (t) => {
+            bulb.scale.setScalar(cut ? 0.35 : 1 + 0.1 * Math.sin(t * 3));
+            bulb.position.y = cut ? 0.12 : 0.62;
+            bulb.material.emissive.setHex(cut ? 0x000000 : 0x806010);
+            bulb.material.color.setHex(cut ? 0x4a3a20 : 0xe0c848);
+            for (const arch of roots) arch.rotation.z = cut ? -0.9 : 0;
+        },
+    };
+};
+
+// The Foreman's hard hat, to sit on a head of about 0.3 m.
+function createHardHat() {
+    const yellow = new THREE.MeshPhongMaterial({ color: 0xf0b818, shininess: 60 });
+    const hat = new THREE.Group();
+    part(hat, new THREE.SphereGeometry(0.2, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), yellow);
+    part(hat, new THREE.CylinderGeometry(0.25, 0.25, 0.02, 18), yellow, 0, 0, 0.03);
+    part(hat, new THREE.BoxGeometry(0.05, 0.05, 0.36), yellow, 0, 0.18, 0);
+    return hat;
+}
+
 // ---- Creatures from the Dungeon Crawler Carl books ----
 
 Object.assign(BUILDERS, {
@@ -790,6 +1082,7 @@ function createProceduralMonster(typeName) {
     let windup = 0.3;
     let hurtTime = -1;
     let deathTime = -1;
+    let heat = 0; // 0 cold .. 1 glowing
     const STRIKE_SECONDS = 0.18;
     const HURT_SECONDS = 0.18;
     const DEATH_SECONDS = 0.7;
@@ -823,6 +1116,7 @@ function createProceduralMonster(typeName) {
             for (const m of flashMaterials) m.emissive.setRGB(strength * 0.9, 0, 0);
             if (strength === 0) hurtTime = -1;
         }
+        if (heat > 0 && hurtTime < 0) for (const m of flashMaterials) m.emissive.setRGB(0.6 * heat, 0.13 * heat, 0.01 * heat);
 
         if (deathTime >= 0) {
             deathTime += dt;
@@ -854,6 +1148,11 @@ function createProceduralMonster(typeName) {
         isGone: () => deathTime >= DEATH_SECONDS,
         setRevealed: (revealed) => model.setRevealed?.(revealed),
         setLid: (shut) => model.setLid?.(shut),
+        setBare: (bare) => model.setBare?.(bare),
+        setHeat: (value) => {
+            if (heat > 0 && value <= 0) for (const m of flashMaterials) m.emissive.setRGB(0, 0, 0);
+            heat = value;
+        },
     };
 }
 
@@ -1144,6 +1443,7 @@ function createGeneratedMonster(path, spec, stepSeconds) {
     let hurtTime = -1;
     let flinch = -1;
     let deadTime = -1;
+    let heat = 0; // 0 cold .. 1 glowing
     const BLOW_SECONDS = 0.45;
     const FLINCH_SECONDS = 0.3;
     const FALL_SECONDS = 0.6;
@@ -1216,6 +1516,7 @@ function createGeneratedMonster(path, spec, stepSeconds) {
             for (const m of flashMaterials) m.emissive.setRGB(strength * 0.9, 0, 0);
             if (strength === 0) hurtTime = -1;
         }
+        if (heat > 0 && hurtTime < 0) for (const m of flashMaterials) m.emissive.setRGB(0.6 * heat, 0.13 * heat, 0.01 * heat);
         bar.quaternion.setFromAxisAngle(UP, -group.rotation.y).multiply(camera.quaternion);
     }
 
@@ -1239,9 +1540,15 @@ function createGeneratedMonster(path, spec, stepSeconds) {
             character.position.z = 0;
             if (!rig.creature && !rig.insect && !rig.worm && !rig.tentacled) applyTurns(rig, FALLEN_TURNS); // the pose then stays as it is while it falls
         },
+        setHeat: (value) => {
+            if (heat > 0 && value <= 0) for (const m of flashMaterials) m.emissive.setRGB(0, 0, 0);
+            heat = value;
+        },
         isGone: () => deadTime >= FALL_SECONDS + LIE_SECONDS + SINK_SECONDS,
     };
 }
+
+export const BAT = 'vampireBat'; // what the Vicar crosses his room as
 
 /**
  * The generated model files (of those in `available`) for the monsters that can be met on a floor:
@@ -1251,8 +1558,9 @@ function createGeneratedMonster(path, spec, stepSeconds) {
 export function floorMonsterModelPaths(depth, available) {
     const have = new Set(available);
     // The floor's boss and everyone in its fight, whatever floor their models are from.
-    const { crowd, calls, coffins, partner } = BOSSES[bossKeyFor(depth)];
-    const cast = new Set([bossKeyFor(depth), partner, crowd?.type, calls?.type, coffins?.type].filter(Boolean).map((key) => MONSTER_TYPES[key].look ?? key));
+    const { crowd, calls, coffins, larder, partner, rounds, flit } = BOSSES[bossKeyFor(depth)];
+    const cast = new Set([bossKeyFor(depth), partner, crowd?.type, calls?.type, coffins?.type, larder?.type, ...(rounds ?? []).map((round) => round.guest), flit?.to === 'dark' && BAT].filter(Boolean)
+        .flatMap((key) => [key, MONSTER_TYPES[key].look, MONSTER_TYPES[key].kin].filter(Boolean)));
     return Object.values(MONSTER_TYPES)
         .filter((type) => type.key === 'troll' || cast.has(type.key) || (depth >= spawnDepths(type).min && depth <= spawnDepths(type).max))
         .flatMap((type) => generatedMonsterPaths(type.key).filter((path) => have.has(path)));
@@ -1266,6 +1574,47 @@ export function monsterBody(id) {
     let hash = 0;
     for (const c of String(id)) hash = (hash * 31 + c.charCodeAt(0)) | 0;
     return hash & 1 ? 'female' : 'male';
+}
+
+/**
+ * The model `type` is drawn with: one made for it (or for its `kin`) if there is one, at its real
+ * size, else its `look`: another monster's model, made `size` times as big.
+ */
+export function createTypeModel(type, body = 'male') {
+    const own = type.kin ?? type.key;
+    const made = ownModelPaths(type, body).some(hasGeneratedModel);
+    const model = createMonsterModel(made ? own : type.look ?? type.key, type.stepSeconds, body);
+    if (type.hat && !made) wearHat(model.group);
+    const load = type.carries && createLoad();
+    const size = made ? (type.kin ? type.size / MONSTER_TYPES[type.kin].size : 1) : type.size ?? 1;
+    if (size !== 1) for (const part of model.group.children) part.scale.multiplyScalar(size), part.position.multiplyScalar(size);
+    if (load) {
+        model.group.add(load);
+        model.setLaden = (laden) => (load.visible = laden);
+    }
+    return model;
+}
+
+// The crumb a worker ant carries home, held up over its head.
+function createLoad() {
+    const crumb = new THREE.Mesh(new THREE.DodecahedronGeometry(0.26, 0), crumbMaterials()[0]);
+    crumb.position.set(0, 0.95, 0.25);
+    crumb.visible = false;
+    return crumb;
+}
+
+/** The files a model made for `type` itself (or its `kin`) may be in, best first. */
+export const ownModelPaths = (type, body) => generatedMonsterPaths(type.kin ?? type.key, body);
+
+function wearHat(group) {
+    const [character] = group.children;
+    const head = character.getObjectByName('Head');
+    if (!head) return;
+    character.updateMatrixWorld(true);
+    const top = character.worldToLocal(head.getWorldPosition(new THREE.Vector3()));
+    const crown = character.getObjectByName('HeadTop_End');
+    const lift = crown ? character.worldToLocal(crown.getWorldPosition(new THREE.Vector3())).y - top.y : 0.2;
+    attachAtRest(character, 'Head', createHardHat(), top.add(new THREE.Vector3(0, lift, 0.02)));
 }
 
 /**

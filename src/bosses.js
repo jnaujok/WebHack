@@ -30,7 +30,8 @@ export function rankFor(depth) {
 //   hide: it lies among the chests of its `crowd` until a hero finds it, stands beside it for
 //     `spring` seconds, or `patience` runs out. After `fight` seconds in the open it hides again and
 //     the chests shuffle. The first blow on it in hiding takes an extra `ambush` of its health.
-//   crowd: what shares its room from the start ({ type, count, edge }). `watching` ones sit still
+//   crowd: what shares its room from the start ({ type, count, edge, spread }), along the walls
+//     (`edge`) and well apart (`spread`). `watching` ones sit still
 //     until they are hurt.
 //   coffins: every open coffin of its crowd sends out a `type` every `every` seconds (the first after
 //     `first`, then one coffin after another, `apart` seconds between them), up to `most` at a time,
@@ -55,6 +56,49 @@ export function rankFor(depth) {
 //   platform: its room has a raised strip along one wall (terrain.js). It keeps off it until half health.
 //   flood: every `every` seconds (`angryEvery` from half health on) water crashes through the room,
 //     everywhere but on the platform: a `share` of full health. It stands for `stands` seconds.
+//   dark: out of reach of every lit candle of its crowd it gains `heal` of its health a second and
+//     blows do only `felt` of their damage.
+//   snuff: every `every` seconds (the first after `first`) it puts out the lit candle nearest to it
+//     (`angryCount` of them from half health on), `windup` seconds after it begins. E or a blow lights one.
+//   flit: from half health on it leaves for somewhere better every `every` seconds: `to` the 'dark', or
+//     a 'book' that still holds a part of its soul.
+//   bolt: a missile down a row or column, `range` squares or until a shelf stops it: a `share` of full
+//     health for everyone in the line.
+//   soul: some of its crowd's shelves hold a book (`books` of them). While one is left it doesn't die, but
+//     falls and gets up again (raise). E or a blow searches a shelf, and burns the book in it.
+//   rounds: the fight changes as its health drops below each `at`: only the moves in `uses` are its own
+//     then, besides those no round lists. `words` announce it and `guest` is who joins in.
+//   belts: conveyor belts cross its room (belts.js). They carry whoever stands on them a square every
+//     `step` seconds (`angryStep` from half health on), away from the furnace in the wall. A lever of its
+//     crowd turns them toward it for `feeds` seconds, and rests for `rest` after. A boss caught on them
+//     then loses its feet and rides in: that costs it `burn` of its health and `stun` seconds, and turns the belts back. Every
+//     `every` seconds (the first after `first`) it turns them itself, for `shift` seconds, if a hero is on
+//     one. The furnace takes a `share` of a hero's full health.
+//   hard: a shell, or cold iron: blows do only `felt` of their damage.
+//   forge: its crowd are forges. E or a blow lights one, for `burns` seconds, and it must cool for `cools`
+//     before it can be lit again. Beside a lit one the boss isn't hard, nor for `soft` seconds after.
+//   hurl: from half health on it throws molten metal at a hero and the squares around them, every
+//     `cooldown` seconds. It burns there for `burns` seconds: `sear` of full health for every second on it.
+//   steam: every vent of its crowd blows over the squares next to it every `every` seconds (the first
+//     after `first`, the others `apart` seconds later each), until a hero plugs it (E, or any blow).
+//   blast: when every vent is plugged its shell bursts over everything within `radius` squares. That
+//     costs it `cost` of its health and leaves it open for `stun` seconds. Without the shell its
+//     steps, and the waits between its attacks, take only `quick` of the time, and a blow does `tender` times its damage.
+//   larder: it is as big as its last meals: `start` of them at first, `most` at once, and one fewer for every
+//     `hunger` seconds without food. Each turns aside `thick` of a blow and adds `heft` to its slam's
+//     share, but with none left it feels `tender` times a blow. `workers` of `type` (a new one every `every` seconds,
+//     the first after `first`) carry the `crumbs` of each pile of its crowd to it, one at a time, and a meal
+//     heals `meal` of its health. E, or any blow, takes a pile away from them. It stays where it is until
+//     half health, then goes and eats the piles whole.
+//   roots: it is hard while one of its crowd's root knots is whole. E or a blow cuts one: that costs it `cost` of its health.
+//   mold: mold creeps out from it and from every whole root, a square each every `every` seconds (`angryEvery`
+//     from half health on), over `most` of its room at the most. Whoever stands still on it loses `sear` of
+//     their full health a second. It doesn't grow under anyone's feet, and a blow or a fire on a square clears it.
+//   spores: a burst on a hero and the squares around them, every `cooldown` seconds, that leaves mold there.
+//   glare: every `every` seconds (the first after `first`) its horn lights up for `warn` seconds, and then for `holds`
+//     more it runs down the first hero who moves, `runs` seconds later: a `share` of full health. If nobody does, it stops beside
+//     the nearest one and lets itself be hit for `calm` seconds. (`angryEvery`, `angryWarn`, `angryHolds` from half health on.)
+//   hurl, steam, blast and spores are marked for `windup` seconds and take a `share` of full health.
 //   anger: what is said at half health, if nothing else shows it. shrinks: its size after it has called help.
 export const BOSSES = {
     grubb: {
@@ -143,6 +187,104 @@ export const BOSSES = {
         flood: { first: 8, every: 30, angryEvery: 20, windup: 3.5, share: 0.4, stands: 5 },
         anger: 'Hrungk loosens his tie. The floods will come faster now, and he is coming up after you!',
     },
+    vicar: {
+        title: 'The Vicar of Night',
+        intro: 'Evensong begins at dusk. It has been dusk for nine hundred years. Please keep your candle lit during the service.',
+        theme: 'hall',
+        slam: { windup: 0.9, share: 0.3, recover: 1.5, cooldown: 7, angryCooldown: 5.5 },
+        dark: { heal: 0.03, felt: 0.3 },
+        snuff: { first: 5, every: 10, windup: 1.2, angryCount: 2 },
+        flit: { every: 9, to: 'dark', words: 'The Vicar folds up into a bat and flaps off to the darkest corner!' },
+        crowd: { type: 'vigilCandle', count: 4, edge: true, spread: true },
+    },
+    professor: {
+        title: 'Professor Emeritus',
+        intro: 'He has tenure. He has had it since before the building. Office hours are over, and so are you.',
+        theme: 'library',
+        bolt: { windup: 1, share: 0.3, range: 9, cooldown: 4.5, angryCooldown: 3.5 },
+        soul: { books: 3 },
+        raise: { after: 8, share: 0.5 },
+        flit: { every: 9, to: 'book', words: 'The Professor vanishes, and turns up beside one of the bookcases. Now why that one?' },
+        crowd: { type: 'soulShelf', count: 6 },
+    },
+    showrunner: {
+        title: 'The Showrunner',
+        intro: 'Welcome to our midseason finale! Three rounds, one star, and a very short contract. Yours.',
+        theme: 'hall',
+        platform: true,
+        slam: { windup: 0.9, share: 0.3, recover: 1.5, cooldown: 7, angryCooldown: 6 },
+        charge: { windup: 0.9, range: 8, stepSeconds: 0.06, share: 0.35, crash: 0.08, stun: 3, cooldown: 5, angryCooldown: 5, bounceWindup: 0.6 },
+        heal: 0.02,
+        flood: { first: 3, every: 16, angryEvery: 16, windup: 3.5, share: 0.35, stands: 5 },
+        dark: { heal: 0.02, felt: 0.3 },
+        snuff: { first: 2, every: 7, windup: 1.2, angryCount: 2 },
+        rounds: [
+            { at: 1, uses: ['charge'] },
+            { at: 0.67, uses: ['heal', 'flood'], guest: 'pilotPup', words: 'Round two! The Showrunner calls for water. You have seen this episode: get high, and keep him wet.' },
+            { at: 0.34, uses: ['dark', 'snuff'], guest: 'pilotPup', words: 'Round three! The Showrunner calls for the lights. Keep the candles lit, or nothing you do will show.' },
+        ],
+        crowd: { type: 'vigilCandle', count: 4, edge: true, spread: true },
+    },
+    foreman: {
+        title: 'The Foreman',
+        intro: 'Four hundred days without an accident. He keeps the sign up to date himself. He would like to start the count again.',
+        theme: 'foundry',
+        slam: { windup: 0.9, share: 0.3, recover: 1.5, cooldown: 6, angryCooldown: 5 },
+        belts: { step: 0.6, angryStep: 0.3, feeds: 6, rest: 7, share: 0.3, burn: 0.25, stun: 3, first: 6, every: 13, shift: 4 },
+        anger: 'The Foreman kicks the gearbox. The belts scream, and run twice as fast!',
+        crowd: { type: 'beltLever', count: 2, beside: 'belts', spread: true },
+    },
+    unfinished: {
+        title: 'The Unfinished',
+        intro: 'The smith died before he got to the face. It has been looking for somebody to finish it. You have a lovely face.',
+        theme: 'foundry',
+        slam: { windup: 1, share: 0.3, recover: 1.5, cooldown: 8, angryCooldown: 7 },
+        hard: { felt: 0.1 },
+        forge: { burns: 11, cools: 12, soft: 4.5 },
+        hurl: { windup: 1.3, share: 0.2, cooldown: 8, burns: 5, sear: 0.05 },
+        anger: 'The Unfinished tears a white-hot handful out of its own chest. Watch where it throws it!',
+        crowd: { type: 'coldForge', count: 3, edge: true, spread: true },
+    },
+    brassBertha: {
+        title: 'Brass Bertha',
+        intro: 'Built to haul coal. Rebuilt to haul more coal. Nobody remembers who told her to haul people. She runs very hot.',
+        theme: 'foundry',
+        slam: { windup: 0.9, share: 0.3, recover: 1.4, cooldown: 7, angryCooldown: 5 },
+        charge: { windup: 0.9, range: 8, stepSeconds: 0.06, share: 0.35, cooldown: 9, angryCooldown: 8 },
+        hard: { felt: 0.12 },
+        steam: { first: 4, apart: 2, every: 6, windup: 1.1, share: 0.25 },
+        blast: { windup: 2.4, radius: 3, share: 0.5, cost: 0.25, stun: 2.5, quick: 0.6, tender: 1.35 },
+        crowd: { type: 'steamVent', count: 4, edge: true, spread: true },
+    },
+    queenQuota: {
+        title: 'Queen Quota',
+        intro: 'She expects fifteen crumbs an hour, every hour. The workers have never met her targets. You are about to be counted as a crumb.',
+        theme: 'cave',
+        slam: { windup: 0.9, share: 0.3, recover: 1.5, cooldown: 7, angryCooldown: 5.5 },
+        larder: { type: 'quotaWorker', workers: 3, first: 1.5, every: 7, crumbs: 3, load: 0.8, start: 3, most: 6, hunger: 5, meal: 0.03, thick: 0.17, heft: 0.03, tender: 1.35 },
+        anger: 'Queen Quota heaves herself off the nest. If you want something eaten, eat it yourself!',
+        crowd: { type: 'crumbPile', count: 5, edge: true, spread: true },
+    },
+    motherMildew: {
+        title: 'Mother Mildew',
+        intro: 'She started as a stain. Nobody wiped her up. Now she is the room, and the room would like you to stay.',
+        theme: 'cave',
+        slam: { windup: 0.9, share: 0.3, recover: 1.6, cooldown: 6, angryCooldown: 5 },
+        hard: { felt: 0.12 },
+        roots: { cost: 0.1 },
+        mold: { every: 3, angryEvery: 1.8, most: 0.6, sear: 0.08 },
+        spores: { windup: 1.2, share: 0.25, cooldown: 6, angryCooldown: 4.5 },
+        anger: 'Mother Mildew shudders from wall to wall. The mold comes back twice as fast!',
+        crowd: { type: 'rootKnot', count: 4, edge: true, spread: true },
+    },
+    buttercup: {
+        title: 'Buttercup',
+        intro: 'Somebody wished for a pony. Somebody was not specific. When her horn lights up, hold very, very still.',
+        theme: 'cave',
+        charge: { windup: 0.9, range: 8, stepSeconds: 0.05, share: 0.45, cooldown: 4.5, angryCooldown: 4 },
+        glare: { first: 4, every: 9, angryEvery: 7, warn: 1.2, angryWarn: 0.8, holds: 2.2, angryHolds: 3.2, runs: 0.4, share: 0.45, calm: 2.8 },
+        anger: 'Buttercup\'s eyes go the color of old wine. Her horn will light up sooner now, and stay lit longer!',
+    },
     // Every floor whose own boss isn't built yet.
     troll: {
         title: 'The Stairwell Troll',
@@ -151,7 +293,7 @@ export const BOSSES = {
 };
 
 /** The monster type that is the boss of floor `depth`. */
-export const bossKeyFor = (depth) => ({ 1: 'grubb', 2: 'nibbles', 3: 'motherClutter', 4: 'sexton', 5: 'widow', 6: 'lordLinen', 7: 'blockage', 8: 'oldRime', 9: 'hrungk' })[depth] ?? 'troll';
+export const bossKeyFor = (depth) => ({ 1: 'grubb', 2: 'nibbles', 3: 'motherClutter', 4: 'sexton', 5: 'widow', 6: 'lordLinen', 7: 'blockage', 8: 'oldRime', 9: 'hrungk', 10: 'vicar', 11: 'professor', 12: 'showrunner', 13: 'foreman', 14: 'unfinished', 15: 'brassBertha', 16: 'queenQuota', 17: 'motherMildew', 18: 'buttercup' })[depth] ?? 'troll';
 
 export const isBoss = (type) => Object.hasOwn(BOSSES, type.key);
 
@@ -175,8 +317,8 @@ export function slamSquares(dungeon, from, [di, dj]) {
 }
 
 /** What a slam does to `hero`: a share of their full health that armor doesn't stop. */
-export function slamDamage({ share }, hero) {
-    const amount = Math.max(MIN_SLAM_DAMAGE, Math.ceil(hero.maxHealth * share));
+export function slamDamage({ share, least = MIN_SLAM_DAMAGE }, hero) {
+    const amount = Math.max(least, Math.ceil(hero.maxHealth * share));
     return { total: amount, afterArmor: amount, absorbed: 0, openEnded: 0 };
 }
 
@@ -261,9 +403,109 @@ function chargeCost(boss, share) {
     boss.lastHp = boss.hp;
 }
 
-/** The share of its health `boss` gains each second as things stand: in its bath, or while it is dry. */
+/** The moves `boss` has now: all of them, but for those that belong to another round of its fight. */
+export function movesOf(boss) {
+    const all = BOSSES[boss.type.key];
+    if (!all?.rounds) return all;
+    const now = all.rounds[boss.round ?? 0].uses;
+    const others = all.rounds.flatMap((round) => round.uses).filter((move) => !now.includes(move));
+    return Object.fromEntries(Object.entries(all).filter(([move]) => !others.includes(move)));
+}
+
+const CANDLE_LIGHT = 3.2; // squares a lit candle's light reaches
+
+/** Whether square (i, j) is within the light of a lit candle stand. */
+export const inCandlelight = (i, j, monsters) => monsters.some((o) => o.type.lit && o.shut && !o.dead && Math.hypot(o.i - i, o.j - j) <= CANDLE_LIGHT);
+
+/** Whether a boss that thrives in the dark stands out of every lit candle's light. */
+export const inTheDark = (boss, monsters) => !!movesOf(boss)?.dark && !inCandlelight(boss.i, boss.j, monsters);
+
+/** How many meals a boss that lives on them has in it. */
+export const bulkOf = (boss) => boss.bulk ?? BOSSES[boss.type.key].larder.start;
+
+/** The piles of the room that still have something in them for a boss and its workers to eat. */
+export const pilesLeft = (monsters) => monsters.filter((o) => o.type.food && !o.shut && !o.dead);
+
+/** `meals` more for a boss that lives on them (or, below 0, that many fewer). */
+export function feed(boss, meals) {
+    const { most, meal } = BOSSES[boss.type.key].larder;
+    boss.bulk = Math.max(0, Math.min(most, bulkOf(boss) + meals));
+    if (meals > 0) boss.hp = boss.lastHp = Math.min(boss.type.maxHp, boss.hp + Math.round(boss.type.maxHp * meal * meals));
+}
+
+/** A root of the boss's is cut: what that costs it. */
+export const cutRoot = (boss) => chargeCost(boss, BOSSES[boss.type.key].roots.cost);
+
+/** Clears the mold from (i, j). Returns whether there was any. */
+export function clearMold(boss, i, j) {
+    if (!boss?.mold?.includes(`${i},${j}`)) return false;
+    boss.mold = boss.mold.filter((square) => square !== `${i},${j}`);
+    return true;
+}
+
+/** How much of a blow of `amount` a monster feels: little, if it is a boss in its darkness or its shell. */
+export function felt(monster, amount) {
+    const { dark, hard, blast, larder } = BOSSES[monster.type.key] ?? {};
+    if (larder) return amount > 0 ? Math.max(1, Math.round(amount * (bulkOf(monster) ? 1 - larder.thick * (bulkOf(monster) - 1) : larder.tender))) : amount;
+    const share = monster.inDark ? dark.felt : monster.hard ? hard.felt : monster.burst ? blast.tender : 1;
+    return amount > 0 ? Math.max(1, Math.round(amount * share)) : amount;
+}
+
+/** Whether a boss's iron or its shell turns blows aside at `now`. A lit forge beside it softens it for a while. */
+export function isHard(boss, monsters, now) {
+    const { hard, forge, roots } = BOSSES[boss.type.key] ?? {};
+    if (!hard || boss.burst) return false;
+    if (roots) return monsters.some((o) => o.type.root && !o.shut && !o.dead);
+    if (forge && monsters.some((o) => o.type.forge && o.shut && !o.dead && Math.max(Math.abs(o.i - boss.i), Math.abs(o.j - boss.j)) <= 1)) boss.softUntil = now + forge.soft;
+    return now >= (boss.softUntil ?? 0);
+}
+
+/** What to say of a boss that turns blows aside: [for the banner, for a blow that did # damage]. */
+export function hardWords(key) {
+    if (BOSSES[key].forge) return ['Cold iron: blows bounce off', 'Cold iron barely feels it (#). Heat it at a forge!'];
+    if (BOSSES[key].roots) return ['Rooted: blows sink in and do nothing', 'The mold closes over the cut (#). Cut her roots!'];
+    return ['Armored in brass: blows bounce off', 'Her shell turns most of it aside (#). Plug the vents!'];
+}
+
+/** Whether a fixture of a boss's room can be seen to with E or a blow: not twice, nor while it cools or resets. */
+export const isReady = (fixture, now) => !fixture.shut && now >= (fixture.coldUntil ?? 0);
+
+/** Turns the boss's belts toward the furnace for `seconds`. One that stands on them loses its feet. */
+export function turnBelts(boss, belts, seconds, now) {
+    boss.feedUntil = now + seconds;
+    boss.riding = !!boss.awake && belts.some((lane) => lane.some(([i, j]) => i === boss.i && j === boss.j));
+    if (boss.riding) boss.busyUntil = boss.feedUntil; // the furnace, or the end of the ride, sets it again
+    return boss.riding;
+}
+
+/** The furnace has the boss: what that costs it, and how long it reels. */
+export function burnBoss(boss, now) {
+    const { burn, stun } = BOSSES[boss.type.key].belts;
+    chargeCost(boss, burn);
+    Object.assign(boss, { riding: false, feedUntil: now, openUntil: now + stun, busyUntil: now + stun }); // one helping, and the belts turn back
+}
+
+/** What stays behind after a marked attack (`what`: hurl, steam, blast or spores) lands on `squares`. */
+export function settleMarked(boss, what, squares, now) {
+    const attack = BOSSES[boss.type.key][what];
+    if (what === 'hurl') boss.embers = [...(boss.embers ?? []), ...squares.map(({ i, j }) => ({ i, j, until: now + attack.burns }))];
+    if (what === 'spores') boss.mold = [...new Set([...(boss.mold ?? []), ...squares.map(({ i, j }) => `${i},${j}`)])];
+    if (what === 'blast') {
+        chargeCost(boss, attack.cost);
+        Object.assign(boss, { bursting: false, burst: true, hard: false, openUntil: now + attack.stun, busyUntil: now + attack.stun });
+    }
+}
+
+/** The shelves of the room that still hold a part of the boss's soul. */
+export const booksLeft = (monsters) => monsters.filter((o) => o.book && !o.shut && !o.dead);
+
+/** The squares a bolt in direction [di, dj] flies over before a wall, or a shelf, stops it. */
+export const boltSquares = (dungeon, from, dir, range, monsters) => chargePath(dungeon, from, dir, range, (i, j) => monsters.some((o) => o.type.prop && !o.dead && o.i === i && o.j === j)).squares;
+
+/** The share of its health `boss` gains each second as things stand: in its bath, in the dark, or while it is dry. */
 export function healingRate(boss, waters, now) {
-    const { bath, heal } = BOSSES[boss.type.key] ?? {};
+    const { bath, heal, dark } = movesOf(boss) ?? {};
+    if (dark) return boss.inDark ? dark.heal : 0;
     if (bath) return waters?.isWater(boss.i, boss.j, now) ? bath.heal : 0;
     return heal && !isWet(boss, now) ? heal : 0;
 }
@@ -302,10 +544,11 @@ export const partnerOf = (boss, monsters) => {
     return (partner && monsters.find((m) => !m.dead && m.type.key === partner)) || null;
 };
 
-/** Whether `boss`, just wounded to 0, only falls down: its partner still stands, and will raise it. */
+/** Whether `boss`, just wounded to 0, only falls down: its partner still stands, or its soul is safe. */
 export function fallsDown(boss, monsters) {
     const partner = partnerOf(boss, monsters);
-    if (!partner || partner.down) return false;
+    const lives = BOSSES[boss.type.key].soul ? booksLeft(monsters).length > 0 : partner && !partner.down;
+    if (!lives) return false;
     Object.assign(boss, { down: true, hp: 0, lastHp: 0, riseAt: undefined, furious: false }); // monster-ai.js starts the clock
     return true;
 }
@@ -321,7 +564,8 @@ export function isFurious(boss, partner) {
 
 /** The slam `boss` would land now. */
 export const slamOf = (boss) => {
-    const { slam, fury } = BOSSES[boss.type.key];
+    const { slam, fury, larder } = BOSSES[boss.type.key];
+    if (larder) return { ...slam, share: slam.share + larder.heft * (bulkOf(boss) - larder.start) };
     return boss.furious ? { ...slam, share: fury.share, cooldown: slam.angryCooldown } : slam;
 };
 

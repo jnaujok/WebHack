@@ -323,11 +323,11 @@ export const MONSTER_TYPES = {
     },
     mimicChild: { // hers
         name: 'small mimic', maxHp: 8, dodge: 1, attack: 2, damage: { sides: 4, bonus: 0 }, armor: 2,
-        money: [20, 80], potionChance: 0.2, stepSeconds: 0.6, windup: 0.4, attackCooldown: 1.5, weight: 0, look: 'largeMimic', size: 0.8,
+        money: [20, 80], potionChance: 0.2, stepSeconds: 0.6, windup: 0.4, attackCooldown: 1.5, weight: 0, look: 'largeMimic', size: 0.8, kin: 'motherClutter',
     },
     junkChest: { // one of the chests she hides among: `prop` means it is no monster at all
         name: 'chest', maxHp: 1, dodge: 0, attack: 0, damage: { sides: 1, bonus: 0 }, armor: 0, inert: true, prop: true,
-        money: [0, 0], potionChance: 0, stepSeconds: 1, windup: 1, attackCooldown: 9, weight: 0, look: 'largeMimic', size: 1.1,
+        money: [0, 0], potionChance: 0, stepSeconds: 1, windup: 1, attackCooldown: 9, weight: 0, look: 'largeMimic', size: 1.1, kin: 'motherClutter',
     },
     sexton: { // the boss of floor 4: a gravedigger ghoul
         name: 'gravedigger', maxHp: 125, dodge: 3, attack: 6, damage: { sides: 6, bonus: 0 }, pierce: 1, armor: 3, undead: true, paralyze: 0.8,
@@ -377,6 +377,78 @@ export const MONSTER_TYPES = {
     hrungk: { // the boss of floor 9: Grubb's own boss
         name: 'regional manager', maxHp: 300, dodge: 3, attack: 11, damage: { count: 2, sides: 6, bonus: 2 }, pierce: 1, armor: 5,
         money: [700, 2100], potionChance: 1, stepSeconds: 0.45, windup: 0.6, attackCooldown: 2.6, weight: 0, minDepth: 9, look: 'rockTroll', size: 1.25,
+    },
+    vicar: { // the boss of floor 10: a vampire who keeps the candles out
+        name: 'vicar', maxHp: 170, dodge: 4, attack: 11, damage: { count: 2, sides: 4, bonus: 2 }, pierce: 1, armor: 5, undead: true,
+        money: [800, 2400], potionChance: 1, stepSeconds: 0.38, windup: 0.5, attackCooldown: 3.8, weight: 0, minDepth: 10, look: 'vampire', size: 1.15,
+    },
+    vigilCandle: { // his four candle stands. A `lid` too: `shut` means a hero has seen to it, here that it is lit
+        name: 'candle stand', maxHp: 1, dodge: 0, attack: 0, damage: { sides: 1, bonus: 0 }, armor: 0, inert: true, prop: true, lid: true, lit: true,
+        money: [0, 0], potionChance: 0, stepSeconds: 1, windup: 1, attackCooldown: 9, weight: 0, minDepth: 10,
+    },
+    professor: { // the boss of floor 11: a lich with his soul in three library books
+        name: 'professor', maxHp: 170, dodge: 4, attack: 12, damage: { count: 2, sides: 5, bonus: 2 }, pierce: 1, armor: 5, undead: true,
+        money: [800, 2400], potionChance: 1, stepSeconds: 0.6, windup: 0.5, attackCooldown: 2.8, weight: 0, minDepth: 11, look: 'lich', size: 1.1,
+    },
+    soulShelf: { // one of his bookcases: a `lid` that is `shut` once it has been searched. Some hold a `book`
+        name: 'bookcase', maxHp: 1, dodge: 0, attack: 0, damage: { sides: 1, bonus: 0 }, armor: 0, inert: true, prop: true, lid: true, shelf: true,
+        money: [0, 0], potionChance: 0, stepSeconds: 1, windup: 1, attackCooldown: 9, weight: 0, minDepth: 11,
+    },
+    showrunner: { // the boss of floor 12: a fiend who has seen what beat the others
+        name: 'showrunner', maxHp: 265, dodge: 4, attack: 12, damage: { count: 2, sides: 6, bonus: 2 }, pierce: 1, armor: 6, fiend: true,
+        money: [1000, 3000], potionChance: 1, stepSeconds: 0.42, windup: 0.5, attackCooldown: 3.1, weight: 0, minDepth: 12, look: 'imp', size: 2.1,
+    },
+    pilotPup: { // his guest stars
+        name: 'stunt pup', maxHp: 24, dodge: 3, attack: 10, damage: { sides: 6, bonus: 1 }, pierce: 1, armor: 3, fiend: true, fleeting: true,
+        money: [0, 0], potionChance: 0, stepSeconds: 0.32, windup: 0.4, attackCooldown: 2.2, weight: 0, minDepth: 12, look: 'hellHoundPup', size: 1.1,
+    },
+    foreman: { // the boss of floor 13: an ogre in a hard hat who runs the belts
+        name: 'foreman', maxHp: 400, dodge: 3, attack: 13, damage: { count: 2, sides: 6, bonus: 2 }, pierce: 1, armor: 6,
+        money: [1200, 3400], potionChance: 1, stepSeconds: 0.5, windup: 0.55, attackCooldown: 3, weight: 0, minDepth: 13, look: 'ogre', size: 1.1, hat: true,
+    },
+    beltLever: { // the levers that turn his belts around: a `lid` too, that springs back up
+        name: 'belt lever', maxHp: 1, dodge: 0, attack: 0, damage: { sides: 1, bonus: 0 }, armor: 0, inert: true, prop: true, lid: true, turnsBelts: true,
+        money: [0, 0], potionChance: 0, stepSeconds: 1, windup: 1, attackCooldown: 9, weight: 0, minDepth: 13,
+    },
+    unfinished: { // the boss of floor 14: an iron statue nobody gave a face
+        name: 'iron statue', maxHp: 130, dodge: 1, attack: 13, damage: { count: 2, sides: 6, bonus: 3 }, pierce: 1, armor: 6,
+        money: [1300, 3600], potionChance: 1, stepSeconds: 0.62, windup: 0.65, attackCooldown: 3.2, weight: 0, minDepth: 14,
+    },
+    coldForge: { // the forges that soften it: a `lid` that is `shut` while it burns
+        name: 'forge', maxHp: 1, dodge: 0, attack: 0, damage: { sides: 1, bonus: 0 }, armor: 0, inert: true, prop: true, lid: true, forge: true,
+        money: [0, 0], potionChance: 0, stepSeconds: 1, windup: 1, attackCooldown: 9, weight: 0, minDepth: 14,
+    },
+    brassBertha: { // the boss of floor 15: a beetle the size of a cart, driven by steam
+        name: 'brass beetle', maxHp: 340, dodge: 3, attack: 14, damage: { count: 2, sides: 6, bonus: 3 }, pierce: 1, armor: 6,
+        money: [1400, 3800], potionChance: 1, stepSeconds: 0.5, windup: 0.5, attackCooldown: 2.4, weight: 0, minDepth: 15,
+    },
+    steamVent: { // her four vents: a `lid` that is `shut` once it is plugged
+        name: 'steam vent', maxHp: 1, dodge: 0, attack: 0, damage: { sides: 1, bonus: 0 }, armor: 0, inert: true, prop: true, lid: true, vent: true,
+        money: [0, 0], potionChance: 0, stepSeconds: 1, windup: 1, attackCooldown: 9, weight: 0, minDepth: 15,
+    },
+    queenQuota: { // the boss of floor 16: an ant queen who is as big as her last meals
+        name: 'ant queen', maxHp: 330, dodge: 3, attack: 14, damage: { count: 2, sides: 6, bonus: 3 }, pierce: 1, armor: 6,
+        money: [1600, 4200], potionChance: 1, stepSeconds: 0.45, windup: 0.5, attackCooldown: 2.8, weight: 0, minDepth: 16, look: 'giantAnt', size: 1.9,
+    },
+    quotaWorker: { // her workers, who `carry` crumbs to her and fight only when there are none left
+        name: 'worker ant', maxHp: 26, dodge: 3, attack: 12, damage: { sides: 6, bonus: 1 }, pierce: 1, armor: 3, carries: true, fleeting: true,
+        money: [0, 0], potionChance: 0, stepSeconds: 0.5, windup: 0.4, attackCooldown: 2.4, weight: 0, minDepth: 16, look: 'giantAnt', size: 0.8,
+    },
+    crumbPile: { // what they carry: a `lid` that is `shut` once it is gone
+        name: 'crumb pile', maxHp: 1, dodge: 0, attack: 0, damage: { sides: 1, bonus: 0 }, armor: 0, inert: true, prop: true, lid: true, food: true,
+        money: [0, 0], potionChance: 0, stepSeconds: 1, windup: 1, attackCooldown: 9, weight: 0, minDepth: 16,
+    },
+    motherMildew: { // the boss of floor 17: a yellow mold that has taken the whole room, and is `rooted` to it
+        name: 'mother mold', maxHp: 260, dodge: 0, attack: 14, damage: { count: 2, sides: 6, bonus: 2 }, pierce: 1, armor: 5, rooted: true,
+        money: [1700, 4400], potionChance: 1, stepSeconds: 1, windup: 0.6, attackCooldown: 3, weight: 0, minDepth: 17,
+    },
+    rootKnot: { // the four knots she feeds through: a `lid` that is `shut` once it is cut
+        name: 'root knot', maxHp: 1, dodge: 0, attack: 0, damage: { sides: 1, bonus: 0 }, armor: 0, inert: true, prop: true, lid: true, root: true,
+        money: [0, 0], potionChance: 0, stepSeconds: 1, windup: 1, attackCooldown: 9, weight: 0, minDepth: 17,
+    },
+    buttercup: { // the boss of floor 18: a unicorn gone wrong
+        name: 'unicorn', maxHp: 400, dodge: 4, attack: 15, damage: { count: 2, sides: 6, bonus: 3 }, pierce: 1, armor: 6,
+        money: [1800, 4600], potionChance: 1, stepSeconds: 0.36, windup: 0.5, attackCooldown: 2.6, weight: 0, minDepth: 18, look: 'grayUnicorn', size: 1.2,
     },
     troll: { // boss only
         name: 'troll', maxHp: 30, dodge: 2, attack: 2, damage: { sides: 8, bonus: 3 }, armor: 5,
@@ -508,7 +580,7 @@ export function scaleMonsterType(type, depth) {
 export function bossPost(dungeon, plan, start) {
     const { x, y, width, height } = dungeon.rooms[plan.bossRoom];
     const reachable = distanceMap(dungeon, start);
-    const platform = new Set(plan.platform);
+    const platform = new Set([...(plan.platform ?? []), ...(plan.belts ?? []).flat().map(([i, j]) => cellKey(i, j))]);
     let best = null;
     for (let i = x; i < x + width; i++) {
         for (let j = y; j < y + height; j++) {
@@ -518,6 +590,22 @@ export function bossPost(dungeon, plan, start) {
         }
     }
     return best && { i: best.i, j: best.j };
+}
+
+// Puts the seats with one square between them and a belt first: from there a hero can pull a lever
+// with the boss still on it. Returns how many there are.
+function besideBelts(seats, belts) {
+    const gap = (seat) => Math.min(...belts.flat().map(([i, j]) => Math.abs(seat.i - i) + Math.abs(seat.j - j)));
+    seats.sort((a, b) => (gap(b) === 2) - (gap(a) === 2));
+    return seats.filter((seat) => gap(seat) === 2).length;
+}
+
+// Brings the seat farthest from everyone already `sitting` forward to seats[n], out of the first `most`.
+function farthestFirst(seats, n, sitting, most) {
+    const room = (seat) => Math.min(...sitting.map((o) => Math.hypot(o.i - seat.i, o.j - seat.j)));
+    let best = n;
+    for (let k = n + 1; k < most; k++) if (room(seats[k]) > room(seats[best])) best = k;
+    [seats[n], seats[best]] = [seats[best], seats[n]];
 }
 
 /**
@@ -558,8 +646,9 @@ export function spawnMonsters(dungeon, plan, start, depth = 1, random = Math.ran
         const type = scaleMonsterType(MONSTER_TYPES[bossKeyFor(depth)], depth);
         monsters.push({ id: monsters.length, type, hp: type.maxHp, ...post, awake: false });
         taken.add(cellKey(post.i, post.j));
-        const { crowd, hide, partner } = BOSSES[type.key];
+        const { crowd, hide, partner, soul } = BOSSES[type.key];
         const room = dungeon.rooms[plan.bossRoom];
+        for (const [i, j] of (plan.belts ?? []).flat()) taken.add(cellKey(i, j)); // nothing stands on the belts
         const isTaken = (i, j) => taken.has(cellKey(i, j));
         if (hide) monsters[monsters.length - 1].hidden = true;
         if (partner) { // the other one sleeps beside it
@@ -580,22 +669,28 @@ export function spawnMonsters(dungeon, plan, start, depth = 1, random = Math.ran
             const inRoom = (i, j) => i >= room.x && i < room.x + room.width && j >= room.y && j < room.y + room.height;
             const seats = shuffleSquares(dungeon, post, inRoom, isTaken, Infinity, random, crowd.edge);
             const blocked = new Set(dungeon.blocked);
+            const sitting = [];
             let seated = 0;
-            const edges = crowd.edge ? seats.length : -1;
+            const open = distanceMap(dungeon, start).size;
+            const first = seats.length;
+            const best = crowd.beside === 'belts' ? besideBelts(seats, plan.belts) : 0;
             for (let n = 0; seated < crowd.count; n++) {
-                // Too few seats along the walls of a cramped room: the middle will have to do.
-                if (n === edges) seats.push(...shuffleSquares(dungeon, post, inRoom, (i, j) => isTaken(i, j) || blocked.has(cellKey(i, j)), Infinity, random));
+                // Too few seats in a cramped room: any free square will have to do, even one that blocks off a
+                // corner (but not where a book, or the boss who goes to it, could end up behind it).
+                if (n === first) seats.push(...shuffleSquares(dungeon, post, inRoom, (i, j) => isTaken(i, j) || blocked.has(cellKey(i, j)), Infinity, random));
                 if (n >= seats.length) break;
+                if (crowd.spread && n < first) farthestFirst(seats, n, sitting, n < best ? best : first);
                 const { i, j } = seats[n];
-                // Nobody sits where they would cut the boss or the stairs off from the heroes.
+                // Nobody sits where they would cut the boss, the stairs or any corner of the room off from the heroes.
                 blocked.add(cellKey(i, j));
                 const reach = distanceMap({ ...dungeon, blocked }, start);
-                if (!reach.has(cellKey(post.i, post.j)) || !reach.has(cellKey(plan.stairs.i, plan.stairs.j))) {
+                if (((n < first || soul) && reach.size < open - seated - 1) || !reach.has(cellKey(post.i, post.j)) || !reach.has(cellKey(plan.stairs.i, plan.stairs.j))) {
                     blocked.delete(cellKey(i, j));
                     continue;
                 }
                 seated++;
-                monsters.push({ id: monsters.length, type: crowdType, hp: crowdType.maxHp, i, j, awake: false, watching: !crowdType.prop });
+                sitting.push({ i, j });
+                monsters.push({ id: monsters.length, type: crowdType, hp: crowdType.maxHp, i, j, awake: false, watching: !crowdType.prop, shut: crowdType.lit, book: seated <= (soul?.books ?? 0) || undefined });
             }
         }
     }

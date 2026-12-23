@@ -105,16 +105,17 @@ export const placeMethods = {
         this.lanternLight.intensity = marketSeen ? 1.6 + Math.sin(this.time * 3) * 0.1 : 0;
     },
 
-    // E: descend on the stairs, trade with a merchant beside you, enter the Training Guild, shut a
-    // boss's coffin (or pull its lever), or search.
+    // E: descend on the stairs, trade with a merchant beside you, enter the Training Guild, see to
+    // something of the boss's (a coffin, a lever, a candle stand, a bookcase), or search.
     interact() {
         if (this.dead) return;
         const { stairs } = this.plan;
+        const coffin = this.coffinInReach();
+        if (coffin && this.stairsSealed()) return this.shutCoffin(coffin); // also from on top of the stairs, which are shut
         if (this.cell.i === stairs.i && this.cell.j === stairs.j && !this.move) return this.stairsSealed() ? this.refuseStairs() : this.descend();
         const merchant = this.plan.market?.merchants.find((m) => canReach(this.dungeon, this.cell, m));
         if (merchant) return this.openShop(merchant);
         if (this.atGuild()) return this.openGuild();
-        const coffin = this.coffinInReach();
         if (coffin) return this.shutCoffin(coffin);
         this.search();
     },

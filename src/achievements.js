@@ -132,6 +132,51 @@ export const ACHIEVEMENTS = {
         text: 'You removed Hrungk, Regional Manager. The position is open. Applicants must be large, green and good with water.',
         reward: { type: 'weapon', tier: 3 },
     },
+    vicar: {
+        title: 'Lights Out',
+        text: 'You ended the Vicar of Night in broad candlelight. Evensong is cancelled. The congregation, which was four candle stands, has been told.',
+        reward: { type: 'weapon', tier: 3 },
+    },
+    professor: {
+        title: 'Tenure Denied',
+        text: 'You burned three library books and one Professor Emeritus. The fines for the books are considerable.',
+        reward: { type: 'adventurer', tier: 3 },
+    },
+    showrunner: {
+        title: 'Series Cancelled',
+        text: 'You cancelled the Showrunner after three rounds. The System AI would like it known that it was contracted for two more.',
+        reward: { type: 'weapon', tier: 3 },
+    },
+    foreman: {
+        title: 'Workplace Accident',
+        text: 'You fed the Foreman to his own furnace. The sign now reads: zero days. You are welcome to update it.',
+        reward: { type: 'weapon', tier: 3 },
+    },
+    unfinished: {
+        title: 'Finishing Touches',
+        text: 'You hammered the Unfinished while the iron was hot. Critics call the result "smaller".',
+        reward: { type: 'weapon', tier: 3 },
+    },
+    brassBertha: {
+        title: 'Under Pressure',
+        text: 'You blocked every vent on a steam engine and stood near it. The Dungeon salutes your grasp of engineering, and your remaining eyebrow.',
+        reward: { type: 'adventurer', tier: 3 },
+    },
+    queenQuota: {
+        title: 'Quota Not Met',
+        text: 'You starved an ant queen by tidying up. Your mother would be proud. Hers would not.',
+        reward: { type: 'weapon', tier: 4 },
+    },
+    motherMildew: {
+        title: 'Deep Clean',
+        text: 'You removed Mother Mildew, root and all. The room has asked for its deposit back.',
+        reward: { type: 'adventurer', tier: 4 },
+    },
+    buttercup: {
+        title: 'Red Light, Green Light',
+        text: 'You stood perfectly still in front of a charging unicorn, and then you did something unforgivable to it. The children in the audience are being led out.',
+        reward: { type: 'weapon', tier: 4 },
+    },
     trolls3: {
         title: 'Serial Bridge Inspector',
         text: 'Three trolls. The union letter has escalated to a strongly worded pamphlet.',

@@ -11,7 +11,7 @@ and served by a small Express server.
 - **Procedural dungeons** built from modular 3D tiles, with doors, torches, traps and treasure.
 - **Depth bands:** the dungeon changes every few floors. The Upper Halls (1-3) give way to the Crypts
   (4-6, tombs and fewer torches), the Drowned Caves (7-9, flooded rooms, drips from the roof) and the
-  Sunken Cathedral (10 on, great lit halls), each with its own room mix, light and air.
+  Sunken Cathedral (10-12, great lit halls) and the Foundry (13 on, forges, anvils and sparks), each with its own room mix, light and air.
 - **NetHack bestiary:** kobolds, jackals, hill orcs, floating eyes, gelatinous cubes, liches and
   more, with stats drawn from NetHack (see [`NethackMonsters.md`](NethackMonsters.md)).
 - **Guests from Dungeon Crawler Carl:** frenzied gerbils, lava-spitting llamas, danger dingoes, feral
@@ -74,8 +74,25 @@ On floor 7 the Blockage heals while it soaks in its pool: pull the three drain l
 empty it. On floor 8 Old Rime freezes the water and anyone standing in it, but she can't stop on ice:
 stay on the far side of it when she charges and she ends up on her back. On floor 9 Hrungk, Grubb's boss,
 heals all the time unless he is wet, and his room floods every half minute, so get up on the platform and
-leave him in the water. Until the deeper floors get bosses of their own, the Stairwell
-Troll fills in.
+leave him in the water.
+
+On floor 10 the Vicar of Night heals in the dark and barely feels your blows there, and he keeps snuffing out
+his four candle stands: light them again (E, or a blow) and fight him where the light reaches. On floor 11
+Professor Emeritus gets up again every time he falls, until you find and burn the three books that hold his soul
+(search the glowing bookcases with E, and use them as cover from his frost bolts). On floor 12 the Showrunner
+puts on a finale in three rounds: Nibbles' charge, Hrungk's flood and the Vicar's darkness.
+
+On floor 13 the Foreman runs two conveyor belts away from a furnace: when he steps on one, pull a lever (E, or a
+blow) to turn them around and he rides into the fire. He throws the switch on you too. On floor 14 the Unfinished,
+an iron statue, barely feels a blow until you light a forge (E) with the statue beside it, and each forge burns out
+in a few seconds. On floor 15 Brass Bertha's shell turns blows aside while four vents let off her steam: plug them
+all (E), run clear of the blast, and hit what is left of her.
+
+On floor 16 Queen Quota is as big as her last meals: sweep up the crumb piles (E) before her workers can carry them
+to her, and she shrinks until every blow tells. On floor 17 Mother Mildew never moves, but her mold does: swing at a
+square (or burn it) to clear it, don't stand still on it, and cut the four roots (E) that close her wounds. On floor
+18 Buttercup runs down anyone who moves while her horn is lit: stand still and she trots up and puts her head down.
+Until the deeper floors get bosses of their own, the Stairwell Troll fills in.
 
 ## The shared dungeon (early test)
 

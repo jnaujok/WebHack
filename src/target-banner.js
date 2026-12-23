@@ -3,7 +3,7 @@
 // or that last went for you, else the nearest awake one you can see. These are FloorMap methods
 // (app.js adds them to the class), so `this` is the game.
 import { isWet } from './water.js';
-import { BOSSES, healingRate, isBoss, isOpen, partnerOf } from './bosses.js';
+import { BOSSES, booksLeft, bulkOf, hardWords, healingRate, isBoss, isOpen, partnerOf } from './bosses.js';
 import { BREATHS, breathWords } from './combat-rules.js';
 
 export const FOCUS_SECONDS = 6; // a monster you fought stays the target this long after the last blow
@@ -16,9 +16,15 @@ const INTENTS = {
     charge: 'About to charge! Get out of its line',
     drop: 'Dropping! Get off the red squares',
     frost: 'Drawing a breath of frost! Get out of the water',
+    bolt: 'Casting a frost bolt! Get out of its line',
+    snuff: 'Snuffing out the candles',
+    hurl: 'Throwing molten metal! Get off the red squares',
+    blast: 'About to burst! RUN',
+    spores: 'Swelling with spores! Get off the red squares',
+    glare: 'Her horn is lit! STAND STILL',
     pry: 'Prying a coffin open: strike now',
 };
-const URGENT = new Set([...Object.values(INTENTS).filter((words) => words !== INTENTS.pry), ...Object.values(BREATHS).map((b) => b.doing)]); // about to hit you: get out of the way
+const URGENT = new Set([...Object.values(INTENTS).filter((words) => words !== INTENTS.pry && words !== INTENTS.snuff), ...Object.values(BREATHS).map((b) => b.doing)]); // about to hit you: get out of the way
 
 /**
  * What `m` is doing at `now`, in words, for the banner: [doing, ...conditions]. The doing is the
@@ -26,7 +32,7 @@ const URGENT = new Set([...Object.values(INTENTS).filter((words) => words !== IN
  */
 export function monsterStatus(m, now) {
     let doing = 'Hunting';
-    if (m.down) doing = 'Down, and about to be raised';
+    if (m.down) doing = BOSSES[m.type.key].soul ? 'Down, but not for good: burn his books' : 'Down, and about to be raised';
     else if (m.intent && now < m.intent.until) doing = m.intent.what === 'breath' ? breathWords(m.type.breath).doing : INTENTS[m.intent.what] ?? doing;
     else if (now < (m.stunnedUntil ?? 0)) doing = 'Stunned';
     else if (now < (m.staggeredUntil ?? 0)) doing = 'Staggered';
@@ -39,6 +45,10 @@ export function monsterStatus(m, now) {
     else if (!m.awake) doing = 'Asleep';
     const conditions = [];
     if (m.furious) conditions.push('Furious');
+    if (m.inDark) conditions.push('Wrapped in the dark');
+    if (m.hard && m.awake) conditions.push(hardWords(m.type.key)[0]);
+    if (BOSSES[m.type.key]?.larder && m.awake) conditions.push(['Starving: she feels everything', 'Hungry', 'Hungry', 'Well fed', 'Well fed', 'Stuffed: blows sink in', 'Stuffed: blows sink in'][bulkOf(m)]);
+    if (m.riding) conditions.push('Riding the belt');
     if (isWet(m, now)) conditions.push('Wet');
     return [doing, ...conditions];
 }
@@ -93,6 +103,8 @@ export const targetBannerMethods = {
         const name = boss ? BOSSES[m.type.key].title : capitalise(m.type.name);
         const partner = boss && partnerOf(m, this.monsters);
         if (partner) conditions.push(`${BOSSES[partner.type.key].title} ${partner.down ? 'is down' : `${Math.ceil((partner.hp / partner.type.maxHp) * 100)}%`}`);
+        const books = boss && BOSSES[m.type.key].soul ? booksLeft(this.monsters).length : 0;
+        if (books) conditions.push(`${books} soul book${books > 1 ? 's' : ''} left`);
         if (boss && m.hp < m.type.maxHp && healingRate(m, this.waters, this.time)) conditions.push(BOSSES[m.type.key].bath ? 'Healing in the water' : 'Healing');
         const state = [...(boss ? [`${this.bossRank()} boss`] : []), doing, ...conditions].join(' · ');
         banner.hidden = false;

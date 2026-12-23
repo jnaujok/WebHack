@@ -579,6 +579,57 @@ BUILDERS.drainLever = (body) => {
     };
 };
 
+// The Vicar's candle stand: lit, or out.
+BUILDERS.vigilCandle = (body) => {
+    const iron = lambert(0x3a3632);
+    part(body, new THREE.CylinderGeometry(0.28, 0.34, 0.08, 12), iron, 0, 0.04, 0);
+    part(body, new THREE.CylinderGeometry(0.035, 0.05, 1.2, 8), iron, 0, 0.66, 0);
+    part(body, new THREE.BoxGeometry(0.62, 0.05, 0.07), iron, 0, 1.22, 0);
+    const flames = [-0.28, 0, 0.28].map((x, n) => {
+        const top = n === 1 ? 1.62 : 1.5;
+        part(body, new THREE.CylinderGeometry(0.05, 0.06, top - 1.22, 8), lambert(0xe8dcc0), x, (top + 1.22) / 2, 0);
+        return part(body, new THREE.SphereGeometry(0.06, 8, 8).scale(1, 1.9, 1), glow(0xffc860), x, top + 0.1, 0);
+    });
+    let lit = false;
+    return {
+        height: 1.8,
+        weapon: null,
+        setLid: (value) => (lit = value),
+        idle: (t) => {
+            flames.forEach((flame, n) => {
+                flame.visible = lit;
+                flame.scale.y = 1 + 0.18 * Math.sin(t * 11 + n * 2);
+            });
+        },
+    };
+};
+
+// One of the Professor's bookcases: violet light between the books until it has been searched.
+BUILDERS.soulShelf = (body) => {
+    const wood = lambert(0x3a2418);
+    [-1, 1].forEach((side) => part(body, new THREE.BoxGeometry(0.08, 2, 0.5), wood, side * 0.68, 1, 0));
+    [0.05, 0.68, 1.32, 1.96].forEach((y) => part(body, new THREE.BoxGeometry(1.4, 0.08, 0.5), wood, 0, y, 0));
+    const shine = glow(0x8a50ff);
+    part(body, new THREE.BoxGeometry(1.28, 1.86, 0.06), shine, 0, 1, 0);
+    [-0.5, 0, 0.5].forEach((x, n) => part(body, new THREE.OctahedronGeometry(0.13 - (n % 2) * 0.03), shine, x, 2.2, 0)); // the light shows from above too
+    part(body, new THREE.BoxGeometry(1.44, 0.03, 0.08), shine, 0, 2.01, 0.2);
+    part(body, new THREE.BoxGeometry(1.44, 0.03, 0.08), shine, 0, 2.01, -0.2);
+    const colors = [0x5a2a2a, 0x2a4a3a, 0x2a3458, 0x6a5228];
+    for (const y of [0.09, 0.72, 1.36]) {
+        for (let n = 0; n < 7; n++) {
+            const tall = 0.36 + ((n * 5 + y * 10) % 4) * 0.04;
+            for (const side of [-1, 1]) part(body, new THREE.BoxGeometry(0.13, tall, 0.17), lambert(colors[(n + Math.round(y * 3)) % 4]), -0.54 + n * 0.18, y + tall / 2, side * 0.13);
+        }
+    }
+    let searched = false;
+    return {
+        height: 2.1,
+        weapon: null,
+        setLid: (value) => (searched = value),
+        idle: (t) => shine.color.setHSL(0.72, searched ? 0 : 0.9, searched ? 0.06 : 0.5 + 0.12 * Math.sin(t * 3)),
+    };
+};
+
 // ---- Creatures from the Dungeon Crawler Carl books ----
 
 Object.assign(BUILDERS, {
@@ -1242,6 +1293,8 @@ function createGeneratedMonster(path, spec, stepSeconds) {
     };
 }
 
+export const BAT = 'vampireBat'; // what the Vicar crosses his room as
+
 /**
  * The generated model files (of those in `available`) for the monsters that can be met on a floor:
  * every type whose spawn depths reach it, and the troll boss on every floor. The game loads these
@@ -1250,8 +1303,8 @@ function createGeneratedMonster(path, spec, stepSeconds) {
 export function floorMonsterModelPaths(depth, available) {
     const have = new Set(available);
     // The floor's boss and everyone in its fight, whatever floor their models are from.
-    const { crowd, calls, coffins, partner } = BOSSES[bossKeyFor(depth)];
-    const cast = new Set([bossKeyFor(depth), partner, crowd?.type, calls?.type, coffins?.type].filter(Boolean).map((key) => MONSTER_TYPES[key].look ?? key));
+    const { crowd, calls, coffins, partner, rounds, flit } = BOSSES[bossKeyFor(depth)];
+    const cast = new Set([bossKeyFor(depth), partner, crowd?.type, calls?.type, coffins?.type, ...(rounds ?? []).map((round) => round.guest), flit?.to === 'dark' && BAT].filter(Boolean).map((key) => MONSTER_TYPES[key].look ?? key));
     return Object.values(MONSTER_TYPES)
         .filter((type) => type.key === 'troll' || cast.has(type.key) || (depth >= spawnDepths(type).min && depth <= spawnDepths(type).max))
         .flatMap((type) => generatedMonsterPaths(type.key).filter((path) => have.has(path)));

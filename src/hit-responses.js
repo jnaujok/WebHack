@@ -93,6 +93,12 @@ export const HIT_RESPONSES = {
     oldRime: { kind: 'blood', colors: [0x6a0a20, 0xa82838, 0xd8e8f8] },
     rimeWolf: { kind: 'blood', colors: [0x6a0a20, 0xa82838, 0xd8e8f8] },
     hrungk: { kind: 'blood', colors: TROLL },
+    vicar: { kind: 'blood', colors: DARK_RED },
+    vigilCandle: { kind: 'chips', colors: [0x3a3632, 0xe8dcc0, 0xffc860] },
+    professor: { kind: 'dust', colors: [0x361949, 0x713898, 0xaf76d8] },
+    soulShelf: { kind: 'chips', colors: [0x3a2418, 0x6a5228, 0x8a50ff] },
+    showrunner: { kind: 'blood', colors: EMBER },
+    pilotPup: { kind: 'blood', colors: EMBER },
     troll: { kind: 'blood', colors: TROLL },
 };
 

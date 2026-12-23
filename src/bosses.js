@@ -30,7 +30,8 @@ export function rankFor(depth) {
 //   hide: it lies among the chests of its `crowd` until a hero finds it, stands beside it for
 //     `spring` seconds, or `patience` runs out. After `fight` seconds in the open it hides again and
 //     the chests shuffle. The first blow on it in hiding takes an extra `ambush` of its health.
-//   crowd: what shares its room from the start ({ type, count, edge }). `watching` ones sit still
+//   crowd: what shares its room from the start ({ type, count, edge, spread }), along the walls
+//     (`edge`) and well apart (`spread`). `watching` ones sit still
 //     until they are hurt.
 //   coffins: every open coffin of its crowd sends out a `type` every `every` seconds (the first after
 //     `first`, then one coffin after another, `apart` seconds between them), up to `most` at a time,
@@ -55,6 +56,18 @@ export function rankFor(depth) {
 //   platform: its room has a raised strip along one wall (terrain.js). It keeps off it until half health.
 //   flood: every `every` seconds (`angryEvery` from half health on) water crashes through the room,
 //     everywhere but on the platform: a `share` of full health. It stands for `stands` seconds.
+//   dark: out of reach of every lit candle of its crowd it gains `heal` of its health a second and
+//     blows do only `felt` of their damage.
+//   snuff: every `every` seconds (the first after `first`) it puts out the lit candle nearest to it
+//     (`angryCount` of them from half health on), `windup` seconds after it begins. E or a blow lights one.
+//   flit: from half health on it leaves for somewhere better every `every` seconds: `to` the 'dark', or
+//     a 'book' that still holds a part of its soul.
+//   bolt: a missile down a row or column, `range` squares or until a shelf stops it: a `share` of full
+//     health for everyone in the line.
+//   soul: some of its crowd's shelves hold a book (`books` of them). While one is left it doesn't die, but
+//     falls and gets up again (raise). E or a blow searches a shelf, and burns the book in it.
+//   rounds: the fight changes as its health drops below each `at`: only the moves in `uses` are its own
+//     then, besides those no round lists. `words` announce it and `guest` is who joins in.
 //   anger: what is said at half health, if nothing else shows it. shrinks: its size after it has called help.
 export const BOSSES = {
     grubb: {
@@ -143,6 +156,44 @@ export const BOSSES = {
         flood: { first: 8, every: 30, angryEvery: 20, windup: 3.5, share: 0.4, stands: 5 },
         anger: 'Hrungk loosens his tie. The floods will come faster now, and he is coming up after you!',
     },
+    vicar: {
+        title: 'The Vicar of Night',
+        intro: 'Evensong begins at dusk. It has been dusk for nine hundred years. Please keep your candle lit during the service.',
+        theme: 'hall',
+        slam: { windup: 0.9, share: 0.3, recover: 1.5, cooldown: 7, angryCooldown: 5.5 },
+        dark: { heal: 0.03, felt: 0.3 },
+        snuff: { first: 5, every: 10, windup: 1.2, angryCount: 2 },
+        flit: { every: 9, to: 'dark', words: 'The Vicar folds up into a bat and flaps off to the darkest corner!' },
+        crowd: { type: 'vigilCandle', count: 4, edge: true, spread: true },
+    },
+    professor: {
+        title: 'Professor Emeritus',
+        intro: 'He has tenure. He has had it since before the building. Office hours are over, and so are you.',
+        theme: 'library',
+        bolt: { windup: 1, share: 0.3, range: 9, cooldown: 4.5, angryCooldown: 3.5 },
+        soul: { books: 3 },
+        raise: { after: 8, share: 0.5 },
+        flit: { every: 9, to: 'book', words: 'The Professor vanishes, and turns up beside one of the bookcases. Now why that one?' },
+        crowd: { type: 'soulShelf', count: 6 },
+    },
+    showrunner: {
+        title: 'The Showrunner',
+        intro: 'Welcome to our midseason finale! Three rounds, one star, and a very short contract. Yours.',
+        theme: 'hall',
+        platform: true,
+        slam: { windup: 0.9, share: 0.3, recover: 1.5, cooldown: 7, angryCooldown: 6 },
+        charge: { windup: 0.9, range: 8, stepSeconds: 0.06, share: 0.35, crash: 0.08, stun: 3, cooldown: 5, angryCooldown: 5, bounceWindup: 0.6 },
+        heal: 0.02,
+        flood: { first: 3, every: 16, angryEvery: 16, windup: 3.5, share: 0.35, stands: 5 },
+        dark: { heal: 0.02, felt: 0.3 },
+        snuff: { first: 2, every: 7, windup: 1.2, angryCount: 2 },
+        rounds: [
+            { at: 1, uses: ['charge'] },
+            { at: 0.67, uses: ['heal', 'flood'], guest: 'pilotPup', words: 'Round two! The Showrunner calls for water. You have seen this episode: get high, and keep him wet.' },
+            { at: 0.34, uses: ['dark', 'snuff'], guest: 'pilotPup', words: 'Round three! The Showrunner calls for the lights. Keep the candles lit, or nothing you do will show.' },
+        ],
+        crowd: { type: 'vigilCandle', count: 4, edge: true, spread: true },
+    },
     // Every floor whose own boss isn't built yet.
     troll: {
         title: 'The Stairwell Troll',
@@ -151,7 +202,7 @@ export const BOSSES = {
 };
 
 /** The monster type that is the boss of floor `depth`. */
-export const bossKeyFor = (depth) => ({ 1: 'grubb', 2: 'nibbles', 3: 'motherClutter', 4: 'sexton', 5: 'widow', 6: 'lordLinen', 7: 'blockage', 8: 'oldRime', 9: 'hrungk' })[depth] ?? 'troll';
+export const bossKeyFor = (depth) => ({ 1: 'grubb', 2: 'nibbles', 3: 'motherClutter', 4: 'sexton', 5: 'widow', 6: 'lordLinen', 7: 'blockage', 8: 'oldRime', 9: 'hrungk', 10: 'vicar', 11: 'professor', 12: 'showrunner' })[depth] ?? 'troll';
 
 export const isBoss = (type) => Object.hasOwn(BOSSES, type.key);
 
@@ -261,9 +312,36 @@ function chargeCost(boss, share) {
     boss.lastHp = boss.hp;
 }
 
-/** The share of its health `boss` gains each second as things stand: in its bath, or while it is dry. */
+/** The moves `boss` has now: all of them, but for those that belong to another round of its fight. */
+export function movesOf(boss) {
+    const all = BOSSES[boss.type.key];
+    if (!all?.rounds) return all;
+    const now = all.rounds[boss.round ?? 0].uses;
+    const others = all.rounds.flatMap((round) => round.uses).filter((move) => !now.includes(move));
+    return Object.fromEntries(Object.entries(all).filter(([move]) => !others.includes(move)));
+}
+
+const CANDLE_LIGHT = 3.2; // squares a lit candle's light reaches
+
+/** Whether square (i, j) is within the light of a lit candle stand. */
+export const inCandlelight = (i, j, monsters) => monsters.some((o) => o.type.lit && o.shut && !o.dead && Math.hypot(o.i - i, o.j - j) <= CANDLE_LIGHT);
+
+/** Whether a boss that thrives in the dark stands out of every lit candle's light. */
+export const inTheDark = (boss, monsters) => !!movesOf(boss)?.dark && !inCandlelight(boss.i, boss.j, monsters);
+
+/** How much of a blow of `amount` a monster feels: little, if it is a boss wrapped in its darkness. */
+export const felt = (monster, amount) => (amount > 0 && monster.inDark ? Math.max(1, Math.round(amount * BOSSES[monster.type.key].dark.felt)) : amount);
+
+/** The shelves of the room that still hold a part of the boss's soul. */
+export const booksLeft = (monsters) => monsters.filter((o) => o.book && !o.shut && !o.dead);
+
+/** The squares a bolt in direction [di, dj] flies over before a wall, or a shelf, stops it. */
+export const boltSquares = (dungeon, from, dir, range, monsters) => chargePath(dungeon, from, dir, range, (i, j) => monsters.some((o) => o.type.prop && !o.dead && o.i === i && o.j === j)).squares;
+
+/** The share of its health `boss` gains each second as things stand: in its bath, in the dark, or while it is dry. */
 export function healingRate(boss, waters, now) {
-    const { bath, heal } = BOSSES[boss.type.key] ?? {};
+    const { bath, heal, dark } = movesOf(boss) ?? {};
+    if (dark) return boss.inDark ? dark.heal : 0;
     if (bath) return waters?.isWater(boss.i, boss.j, now) ? bath.heal : 0;
     return heal && !isWet(boss, now) ? heal : 0;
 }
@@ -302,10 +380,11 @@ export const partnerOf = (boss, monsters) => {
     return (partner && monsters.find((m) => !m.dead && m.type.key === partner)) || null;
 };
 
-/** Whether `boss`, just wounded to 0, only falls down: its partner still stands, and will raise it. */
+/** Whether `boss`, just wounded to 0, only falls down: its partner still stands, or its soul is safe. */
 export function fallsDown(boss, monsters) {
     const partner = partnerOf(boss, monsters);
-    if (!partner || partner.down) return false;
+    const lives = BOSSES[boss.type.key].soul ? booksLeft(monsters).length > 0 : partner && !partner.down;
+    if (!lives) return false;
     Object.assign(boss, { down: true, hp: 0, lastHp: 0, riseAt: undefined, furious: false }); // monster-ai.js starts the clock
     return true;
 }

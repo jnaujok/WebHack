@@ -4,7 +4,7 @@
 import { readFileSync } from 'node:fs';
 import {
     ARENA_SIZE, BOSSES, CALM_SECONDS, RANKS, bossHealth, bossKeyFor, helpSquares, isBoss, livingBoss, rankFor, slamDamage, slamSquares, slamOf, ambush, chargePath, runCharge,
-    dropSquares, landDrop, drainSquares, floodSquares, healingRate, fallsDown, isFurious, bossName,
+    dropSquares, landDrop, drainSquares, floodSquares, healingRate, fallsDown, isFurious, bossName, felt, movesOf, booksLeft, boltSquares,
 } from '../src/bosses.js';
 import { MONSTER_TYPES, distanceMap, monsterType, scaleMonsterType } from '../src/combat.js';
 import { createHeroState, giveBuff, isHeld, snag, cutFree } from '../src/hero-state.js';
@@ -35,13 +35,14 @@ for (const [key, boss] of Object.entries(BOSSES)) {
     check(boss.title && boss.intro, `${key} has an announcement`);
     if (boss.crowd) check(!!MONSTER_TYPES[boss.crowd.type], `${key} has a real crowd`);
     if (boss.calls) check(!!MONSTER_TYPES[boss.calls.type], `${key} calls a real monster`);
+    for (const { guest, uses } of boss.rounds ?? []) check((!guest || MONSTER_TYPES[guest].fleeting) && uses.every((move) => boss[move]), `${key} has every move its rounds use`);
     if (boss.coffins) check(MONSTER_TYPES[boss.coffins.type]?.fleeting && MONSTER_TYPES[boss.crowd.type].lid, `${key} has coffins and something in them`);
     if (boss.partner) check(BOSSES[boss.partner].partner === key, `${key} and its partner belong together`);
 }
-check([1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(bossKeyFor).join() === 'grubb,nibbles,motherClutter,sexton,widow,lordLinen,blockage,oldRime,hrungk,troll', 'each floor has its own boss');
+check([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13].map(bossKeyFor).join() === 'grubb,nibbles,motherClutter,sexton,widow,lordLinen,blockage,oldRime,hrungk,vicar,professor,showrunner,troll', 'each floor has its own boss');
 check([1, 3, 4, 6, 7, 9, 10, 15, 16, 21, 22, 40].map(rankFor).join() === '0,0,1,1,2,2,3,3,4,4,5,5', 'ranks by floor');
 check(RANKS.length === 6 && BOX_TYPES.boss && Object.keys(rollBox({ type: 'boss', tier: 5 }, [], Math.random, 25)).length > 0, 'a Boss Box opens');
-check(['grubb', 'nibbles', 'motherClutter', 'sexton', 'widow', 'lordLinen', 'blockage', 'oldRime', 'hrungk'].every((key) => ACHIEVEMENTS[key]), 'beating each boss is an achievement');
+check(['grubb', 'nibbles', 'motherClutter', 'sexton', 'widow', 'lordLinen', 'blockage', 'oldRime', 'hrungk', 'vicar', 'professor', 'showrunner'].every((key) => ACHIEVEMENTS[key]), 'beating each boss is an achievement');
 check(bossHealth(50, 1) === 50 && bossHealth(50, 3) === 110, 'more health for more heroes');
 check(slamDamage(BOSSES.grubb.slam, { maxHealth: 14 }).afterArmor === 5 && slamDamage(BOSSES.grubb.slam, { maxHealth: 5 }).afterArmor === 3, 'a slam takes a share of full health');
 
@@ -49,7 +50,7 @@ check(slamDamage(BOSSES.grubb.slam, { maxHealth: 14 }).afterArmor === 5 && slamD
 let roomy = 0;
 let floors = 0;
 for (let s = 0; s < 60; s++) {
-    for (const depth of [1, 2, 3, 4, 5, 6, 7, 8, 9, 12]) {
+    for (const depth of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]) {
         const { dungeon, plan, monsters, cell } = planFloor(`boss-${s}`, depth);
         const at = `boss-${s}/${depth}`;
         const rooms = roomIndexGrid(dungeon);
@@ -66,11 +67,15 @@ for (let s = 0; s < 60; s++) {
             check(dry.length >= 4 && !dry.includes(`${boss.i},${boss.j}`) && dry.every((k) => plan.terrain.dais.some((q) => q.join() === k)), `${at}: its room has a platform to stand on, and it starts below`);
         }
         const company = monsters.filter((m) => !bosses.includes(m) && rooms[m.i][m.j] === plan.bossRoom);
-        check(company.length === (crowd?.count ?? 0) && company.every((m) => m.type.key === crowd.type), `${at}: only the boss and its crowd are in its room`);
+        const { soul } = BOSSES[boss.type.key]; // a cramped library may have fewer shelves, but never a corner cut off by them
+        check((soul ? company.length > 0 && company.length <= crowd.count : company.length === (crowd?.count ?? 0)) && company.every((m) => m.type.key === crowd.type), `${at}: only the boss and its crowd are in its room`);
+        const lit = company.filter((m) => m.type.lit);
+        check(lit.every((m) => m.shut) && company.filter((m) => m.book).length === Math.min(soul?.books ?? 0, company.length), `${at}: its candles are lit, and its books are on the shelves`);
         check(boss.i !== plan.stairs.i || boss.j !== plan.stairs.j, `${at}: not on the stairs`);
         check(plan.bossPost.i === boss.i && plan.bossPost.j === boss.j, `${at}: its post is remembered`);
         // Even with its crowd sitting still.
         const reach = distanceMap({ ...dungeon, blocked: new Set([...dungeon.blocked, ...[...company, ...bosses.slice(1)].map((m) => `${m.i},${m.j}`)]) }, cell);
+        if (soul) check(reach.size === distanceMap(dungeon, cell).size - company.length, `${at}: its shelves cut nothing off`);
         check(reach.has(`${boss.i},${boss.j}`) && reach.has(`${plan.stairs.i},${plan.stairs.j}`), `${at}: a hero can walk to it and to the stairs`);
         for (const m of monsters) check(!dungeon.blocked.has(`${m.i},${m.j}`), `${at}: nothing stands inside furniture`);
         const { width, height } = dungeon.rooms[plan.bossRoom];
@@ -418,6 +423,90 @@ const POOL = [[4, 5], [5, 5], [6, 5], [4, 6], [5, 6], [6, 6]];
     check(floodSquares(floor.dungeon, floor.dungeon.rooms[0], floor.inArena, null).length === ROOM_SIZE ** 2, 'with no platform it would reach everywhere');
 }
 
+// ---- The Vicar: heals and barely feels blows in the dark, and puts the candles out ----
+const fixture = (id, type, i, j, over = {}) => ({ id, type: monsterType(type), hp: 1, i, j, awake: false, busyUntil: 0, attackReadyAt: 0, dead: false, ...over });
+{
+    const { boss, floor, events, run, count } = arena('vicar');
+    const candles = [[1, 1], [9, 1], [1, 9], [9, 9]].map(([i, j], n) => fixture(n + 1, 'vigilCandle', i, j, { shut: true }));
+    floor.monsters.push(...candles);
+    const { dark, snuff, flit } = BOSSES.vicar;
+    const far = { i: 10, j: 5, dead: false, sight: 12, id: 1 };
+    Object.assign(boss, { awake: true, hp: 150, busyUntil: 3, snuffAt: 99 });
+    run([far], 1);
+    check(boss.inDark && Math.abs(boss.hp - 150 - boss.type.maxHp * dark.heal) < 1, 'out of the candlelight he heals');
+    check(felt(boss, 20) === Math.round(20 * dark.felt) && felt(boss, 1) === 1 && felt(boss, 0) === 0, 'and barely feels a blow');
+    Object.assign(boss, { i: 2, j: 2, hp: 150 });
+    run([far], 1);
+    check(!boss.inDark && boss.hp === 150 && felt(boss, 20) === 20, 'in the light he does neither');
+    Object.assign(boss, { snuffAt: 0, busyUntil: 0 });
+    run([far], snuff.windup + 0.3);
+    check(count('snuff') === 1 && !candles[0].shut && candles.slice(1).every((c) => c.shut), 'he snuffs the nearest candle');
+    Object.assign(boss, { hp: 60, snuffAt: 0, flitAt: 99, busyUntil: 0 });
+    run([far], snuff.windup + 0.3);
+    check(candles.filter((c) => c.shut).length === 1, 'two at a time from half health on');
+    Object.assign(boss, { hp: 60, snuffAt: 99, flitAt: undefined, busyUntil: 0 });
+    run([far], 1.5);
+    const lit = candles.find((c) => c.shut);
+    check(events.some((e) => e.type === 'flit') && Math.hypot(boss.i - lit.i, boss.j - lit.j) > 5 && flit.every > 1, 'and flies off to a dark corner');
+    floor.monsters[0].awake = true;
+    run([], 0.1);
+    run([{ i: 20, j: 5, dead: false, sight: 0, id: 1 }], 40);
+    check(count('calmed') === 1 && candles.every((c) => c.shut) && !boss.inDark, 'when he gives up the candles are lit again');
+}
+
+// ---- The Professor: bolts down the rows, and a soul in three books ----
+{
+    const { boss, floor, events, run, count, now } = arena('professor');
+    const shelves = [[1, 1], [9, 1], [1, 9], [9, 9]].map(([i, j], n) => fixture(n + 1, 'soulShelf', i, j, { book: n < 3 || undefined }));
+    floor.monsters.push(...shelves);
+    const target = { i: 5, j: 9, dead: false, sight: 12, id: 1 };
+    Object.assign(boss, { awake: true });
+    run([target], 0.2);
+    const bolt = events.find((e) => e.type === 'bolt');
+    check(bolt?.squares.some((q) => q.i === 5 && q.j === 9) && bolt.squares.every((q) => q.i === 5), 'he casts down the column at a hero in it');
+    const cover = fixture(9, 'soulShelf', 5, 7);
+    floor.monsters.push(cover);
+    check(!boltSquares(floor.dungeon, { i: 5, j: 5 }, [0, 1], 9, floor.monsters).some((q) => q.j >= 7), 'a bookcase stops it');
+    const { raise } = BOSSES.professor;
+    boss.hp = 0;
+    check(fallsDown(boss, floor.monsters) && boss.down, 'he only falls while his soul is on the shelves');
+    run([target], raise.after + 0.2);
+    check(count('rise') === 1 && !boss.down && boss.hp >= boss.type.maxHp * raise.share, 'and gets up again');
+    shelves[0].shut = shelves[1].shut = true;
+    Object.assign(boss, { hp: 40, flitAt: undefined, busyUntil: 0 });
+    const from = now();
+    run([target], 3);
+    const flit = events.find((e) => e.type === 'flit' && e.time >= from);
+    check(!!flit && booksLeft(floor.monsters).length === 1, 'from half health on he goes to a book that is left');
+    shelves[2].shut = true;
+    check(!fallsDown(boss, floor.monsters), 'with all three burned he can die');
+}
+
+// ---- The Showrunner: three rounds, each with an old trick ----
+{
+    const { boss, floor, events, run, count } = arena('showrunner');
+    floor.waters = new Waters(floor.dungeon, { decor: { pools: [], props: [] } });
+    floor.dungeon.rooms = [{ x: 0, y: 0, width: ROOM_SIZE, height: ROOM_SIZE }];
+    floor.bossRoom = 0;
+    floor.platform = new Set(Array.from({ length: ROOM_SIZE }, (_, i) => [`${i},0`, `${i},1`]).flat());
+    floor.monsters.push(fixture(1, 'vigilCandle', 9, 9, { shut: true }));
+    const target = { i: 5, j: 10, dead: false, sight: 12, id: 1 };
+    boss.awake = true;
+    run([target], 1);
+    check(count('charge') === 1 && movesOf(boss).slam && !movesOf(boss).flood && !movesOf(boss).dark && healingRate(boss, floor.waters, 0) === 0, 'round one: he charges, and nothing else');
+    boss.hp = boss.type.maxHp * 0.3;
+    boss.busyUntil = 0;
+    run([target], 0.1);
+    check(boss.round === 1 && count('round') === 1 && events.at(-1).squares.length === 1, 'round two comes first however hard he was hit, with a guest');
+    check(movesOf(boss).flood && !movesOf(boss).charge && healingRate(boss, floor.waters, 0) > 0, 'he heals while he is dry');
+    run([target], 1.5);
+    check(boss.round === 2 && movesOf(boss).dark && !movesOf(boss).flood && count('round') === 2, 'round three: the dark');
+    Object.assign(boss, { i: 1, j: 1 });
+    check(healingRate(Object.assign(boss, { inDark: true }), floor.waters, 0) > 0 && healingRate({ ...boss, inDark: false }, floor.waters, 0) === 0, 'where only the candles stop him healing');
+    run([target], 20);
+    check(count('charge') === 1 && count('round') === 2, 'there is no round four');
+}
+
 // ---- Blows, saves and hints ----
 {
     const armoured = Object.assign(rollCharacter(seededRandom('armour'), 'warrior'), { armor: 0 });
@@ -429,6 +518,7 @@ const POOL = [[4, 5], [5, 5], [6, 5], [4, 6], [5, 6], [6, 6]];
     check(worst === 1, 'some of a deep boss\'s blow gets past any armor');
     check(contextHint({ coffin: true, search: { name: 'urn' } }).text === 'E: shut the coffin', 'the hint says how to shut a coffin');
     check(contextHint({ lever: true }).text === 'E: pull the drain lever', 'and how to pull a lever');
+    check(contextHint({ candle: true }).text === 'E: light the candles' && contextHint({ shelf: true, stairs: true, sealed: true }).text === 'E: search the glowing bookcase', 'and what to do with candles and bookcases, even from the sealed stairs');
 }
 
 // ---- The shared dungeon ----
@@ -664,6 +754,54 @@ const hero = (name) => Object.assign(rollCharacter(seededRandom(name), 'warrior'
     const drenched = (p) => to(heard, p.id).some((m) => m.t === 'hurt' && m.kind === 'flood' && m.damage === 400);
     check(drenched(ana) && !drenched(bo) && to(heard, bo.id).some((m) => m.ev === 'flooded'), 'the flood hits everyone who is not on the platform');
     check(healingRate(boss, room.waters, room.time) === 0, 'and soaks him');
+}
+
+{
+    // The Vicar's candles, the Professor's bolts and books, and the Showrunner's rounds on the server.
+    const room = new FloorRoom('boss-room', 10);
+    const { id } = room.join('Ana', hero('Ana'));
+    const boss = livingBoss(room.monsters);
+    boss.busyUntil = 99;
+    const candle = room.monsters.find((m) => m.type.lit);
+    candle.shut = false;
+    const out = [];
+    room.woundMonster(candle, 5, id, 'weapon', out);
+    check(candle.shut && !candle.dead && to(out, id).some((m) => m.ev === 'shut' && m.id === candle.id), 'a blow lights a candle for everyone');
+    boss.inDark = true;
+    room.strike(room.players.get(id), boss, { total: 30, afterArmor: 20 }, 'bolt', out);
+    check(boss.hp === boss.type.maxHp - 6 && to(out, id).at(-1).damage === 6, 'in the dark he feels less of a spell, and everyone hears how much');
+    room.woundMonster(boss, 20, id, 'blast', out);
+    check(boss.hp === boss.type.maxHp - 12, 'or of anything else');
+}
+{
+    const room = new FloorRoom('boss-room', 11);
+    const { id } = room.join('Ana', hero('Ana'));
+    const ana = room.players.get(id);
+    const boss = livingBoss(room.monsters);
+    boss.busyUntil = 99;
+    const out = [];
+    const line = [{ ...ana.state.cell }];
+    room.windUpBolt(boss, line, out);
+    for (let t = 0; t < BOSSES.professor.bolt.windup + 0.1; t += 0.05) out.push(...room.tick(0.05));
+    check(to(out, id).some((m) => m.t === 'hurt' && m.kind === 'bolt' && m.damage === 300), 'a bolt takes its share of whoever is in the line');
+    room.woundMonster(boss, 9999, id, 'weapon', out);
+    check(boss.down && !boss.dead, 'he falls');
+    const books = room.monsters.filter((m) => m.book);
+    books.forEach((shelf) => room.woundMonster(shelf, 5, id, 'weapon', out));
+    check(boss.dead && to(out, id).filter((m) => m.t === 'prize').length === 1 && !room.stairsSealedFor(id), 'and burning his last book while he is down finishes him, with one prize');
+}
+{
+    const room = new FloorRoom('boss-room', 12);
+    const { id } = room.join('Ana', hero('Ana'));
+    const boss = livingBoss(room.monsters);
+    Object.assign(boss, { awake: true, hp: 150, lastHp: 150 });
+    const r = room.dungeon.rooms[room.plan.bossRoom];
+    room.players.get(id).state.cell = { i: r.x, j: r.y };
+    const out = [];
+    for (let t = 0; t < 2; t += 0.05) out.push(...room.tick(0.05));
+    check(to(out, id).some((m) => m.ev === 'round' && m.round === 1) && to(out, id).some((m) => m.t === 'spawned' && m.monsters[0].type === 'pilotPup'), 'a new round is announced, and its guest arrives');
+    const late = to(room.join('Bo', hero('Bo')).out, 2).find((m) => m.t === 'welcome');
+    check(late.monsters.find((m) => m.type === 'showrunner').round === 1, 'newcomers hear which round it is');
 }
 
 // ---- The page ----

@@ -535,3 +535,38 @@ export function createHitSpray(at, floorY, { kind, colors }, dir, count) {
         },
     };
 }
+
+/** `model` (a monster's, as createMonsterModel makes it) flying from one place to another in `seconds`. */
+export function createFlight(model, from, to, seconds, camera) {
+    const { group } = model;
+    group.rotation.y = Math.atan2(to.x - from.x, to.z - from.z);
+    let age = 0;
+    return {
+        group,
+        update(dt) {
+            age += dt;
+            group.position.lerpVectors(from, to, Math.min(1, age / seconds));
+            model.update(dt, camera, true);
+            return age < seconds;
+        },
+    };
+}
+
+/** The dark a boss wraps itself in: veils around it. The game turns and hides the group. */
+export function createShroud() {
+    const group = new THREE.Group();
+    const veil = new THREE.MeshBasicMaterial({ color: 0x140820, transparent: true, opacity: 0.45, depthWrite: false, side: THREE.DoubleSide });
+    for (const [radius, start] of [[0.75, 0], [0.95, 2.2], [0.85, 4.1]]) {
+        group.add(new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.6, radius, 2.3, 20, 1, true, start, 2.6).translate(0, 1.15, 0), veil));
+    }
+    return group;
+}
+
+/** Darkness lying on squares (their centres in the world). */
+export function createGloom(spots, size) {
+    const material = new THREE.MeshBasicMaterial({ color: 0x080314, transparent: true, opacity: 0.62, depthWrite: false });
+    const gloom = new THREE.InstancedMesh(new THREE.PlaneGeometry(size, size).rotateX(-Math.PI / 2), material, spots.length);
+    spots.forEach((at, n) => gloom.setMatrixAt(n, new THREE.Matrix4().makeTranslation(at.x, at.y + 0.04, at.z)));
+    gloom.frustumCulled = false; // its bounds are those of a single square
+    return gloom;
+}

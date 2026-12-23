@@ -132,6 +132,21 @@ export const ACHIEVEMENTS = {
         text: 'You removed Hrungk, Regional Manager. The position is open. Applicants must be large, green and good with water.',
         reward: { type: 'weapon', tier: 3 },
     },
+    vicar: {
+        title: 'Lights Out',
+        text: 'You ended the Vicar of Night in broad candlelight. Evensong is cancelled. The congregation, which was four candle stands, has been told.',
+        reward: { type: 'weapon', tier: 3 },
+    },
+    professor: {
+        title: 'Tenure Denied',
+        text: 'You burned three library books and one Professor Emeritus. The fines for the books are considerable.',
+        reward: { type: 'adventurer', tier: 3 },
+    },
+    showrunner: {
+        title: 'Series Cancelled',
+        text: 'You cancelled the Showrunner after three rounds. The System AI would like it known that it was contracted for two more.',
+        reward: { type: 'weapon', tier: 3 },
+    },
     trolls3: {
         title: 'Serial Bridge Inspector',
         text: 'Three trolls. The union letter has escalated to a strongly worded pamphlet.',

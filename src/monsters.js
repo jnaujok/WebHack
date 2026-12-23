@@ -8,7 +8,7 @@ import { BOSSES, bossKeyFor } from './bosses.js';
 import * as THREE from 'three';
 import { getModel, isLoaded, characterClips, attachSkinned, trimToBones, ANIMATION_LIBRARY } from './models.js';
 import {
-    generatedMonsterPaths, hasGeneratedModel, createGeneratedRig, holdInHand, swingPose, bitePose, insectBitePose, flinchPose, applyTurns, FALLEN_TURNS,
+    generatedMonsterPaths, hasGeneratedModel, createGeneratedRig, holdInHand, swingPose, bitePose, insectBitePose, wormStrikePose, tentacleLashPose, flinchPose, applyTurns, FALLEN_TURNS,
     WALK_SPEED_PER_LEG, RUN_SPEED_PER_LEG,
 } from './generated-characters.js';
 import { MONSTER_TYPES, spawnDepths } from './combat.js';
@@ -884,6 +884,7 @@ const WALK_SPEED = 1.5; // m/s the Walk_Loop clip covers for a human-sized chara
 const JOG_SPEED = 3.4; // m/s for Jog_Fwd_Loop
 const SQUARE = 2; // metres per grid square
 const HURT_SECONDS = 0.18;
+const TENTACLE_FLOAT = 0.35; // metres: how high a tentacled body's tips hang above the floor
 const FLIGHT_HEIGHT = 1.5; // metres: where a winged monster's middle flies, about head height
 const LIE_SECONDS = 1.6; // the body lies still this long after the death animation...
 const SINK_SECONDS = 0.8; // ...then sinks into the floor
@@ -1088,7 +1089,7 @@ function createGeneratedMonster(path, spec, stepSeconds) {
         o.frustumCulled = false; // skinned bounds don't follow the animation
     });
 
-    if (spec?.weapon && !rig.creature && !rig.insect) {
+    if (spec?.weapon && !rig.creature && !rig.insect && !rig.worm && !rig.tentacled) {
         // Held out of the fist, pointing forward, placed in the rest pose (the bone's own axes
         // depend on which rigger made it). Giants keep their scaled-up weapon.
         const weapon = spec.weapon.make === 'club' ? createClub() : getModel(spec.weapon.path);
@@ -1097,7 +1098,8 @@ function createGeneratedMonster(path, spec, stepSeconds) {
     }
 
     // A winged monster flies at head height, bobbing as it flaps.
-    const flight = rig.winged ? FLIGHT_HEIGHT - rig.height / 2 : 0;
+    // A body with tentacles drifts a little above the floor, its tips hanging clear.
+    const flight = rig.winged ? FLIGHT_HEIGHT - rig.height / 2 : rig.tentacled ? TENTACLE_FLOAT : 0;
     const { bar, set: setHealth } = healthBar(group, rig.height + flight);
     let flown = Math.random() * 10;
 
@@ -1137,7 +1139,12 @@ function createGeneratedMonster(path, spec, stepSeconds) {
                 flinch += dt / FLINCH_SECONDS;
                 if (flinch >= 1) flinch = -1;
             }
-            if (rig.insect) {
+            if (rig.worm || rig.tentacled) {
+                // A worm rears and strikes; tentacles draw back and whip forward.
+                const strike = (rig.worm ? wormStrikePose : tentacleLashPose)(swing);
+                applyTurns(rig, strike.turns);
+                character.position.z = strike.lunge * rig.height;
+            } else if (rig.insect) {
                 // Six legs: the jaws open, then the head snaps down as the body lunges.
                 const bite = insectBitePose(swing);
                 applyTurns(rig, bite.turns);
@@ -1151,6 +1158,10 @@ function createGeneratedMonster(path, spec, stepSeconds) {
                 applyTurns(rig, swingPose(swing));
             }
             applyTurns(rig, flinchPose(flinch));
+            if (rig.tentacled) {
+                flown += dt;
+                fall.position.y = flight + Math.sin(flown * 2) * 0.06; // a slow bob
+            }
             if (rig.winged) {
                 // Hover and bob; a bite swoops down toward the foe's head.
                 flown += dt;
@@ -1163,7 +1174,9 @@ function createGeneratedMonster(path, spec, stepSeconds) {
             deadTime += dt;
             const p = Math.min(deadTime / FALL_SECONDS, 1);
             const fallen = (Math.PI / 2) * (1 - (1 - p) * (1 - p));
-            if (rig.insect) fall.rotation.z = 2 * fallen; // an insect flips onto its back, legs in the air
+            if (rig.tentacled) fall.rotation.x = fallen * 0.3; // sags as it drops to the floor
+            else if (rig.worm) fall.rotation.z = fallen; // rolls onto its side
+            else if (rig.insect) fall.rotation.z = 2 * fallen; // an insect flips onto its back, legs in the air
             else if (rig.winged) fall.rotation.x = fallen;
             else if (rig.creature) fall.rotation.z = fallen;
             else fall.rotation.x = -fallen;
@@ -1199,7 +1212,7 @@ function createGeneratedMonster(path, spec, stepSeconds) {
             swing = flinch = -1;
             bar.visible = false;
             character.position.z = 0;
-            if (!rig.creature && !rig.insect) applyTurns(rig, FALLEN_TURNS); // the pose then stays as it is while it falls
+            if (!rig.creature && !rig.insect && !rig.worm && !rig.tentacled) applyTurns(rig, FALLEN_TURNS); // the pose then stays as it is while it falls
         },
         isGone: () => deadTime >= FALL_SECONDS + LIE_SECONDS + SINK_SECONDS,
     };

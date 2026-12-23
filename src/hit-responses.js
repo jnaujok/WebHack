@@ -131,6 +131,13 @@ export const HIT_RESPONSES = {
     circusTiger: { kind: 'blood', colors: RED },
     circusDingo: { kind: 'blood', colors: RED },
     beastCage: { kind: 'chips', colors: [0x4a4c52, 0x8a5a2a, 0xc04a3a] },
+    eyeInTheRafters: { kind: 'slime', colors: [0xf0ece4, 0x9fe8ff, 0xc03040] },
+    sceneryFlat: { kind: 'chips', colors: [0x7a5838, 0x78b8e0, 0xe89a60] },
+    sceneShifter: { kind: 'blood', colors: RED },
+    demolitionCrew: { kind: 'blood', colors: DARK_RED },
+    unionPresident: { kind: 'blood', colors: RED },
+    strikerGrubb: { kind: 'blood', colors: TROLL },
+    strikerHrungk: { kind: 'blood', colors: TROLL },
     troll: { kind: 'blood', colors: TROLL },
     // The deep floors (deep-monsters.js)
     slagling: { kind: 'chips', colors: [0x5a1a08, 0xd04a10, 0xffc050] }, // slag

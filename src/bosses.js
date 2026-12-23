@@ -111,6 +111,20 @@ export function rankFor(depth) {
 //     once, and `angryMost`, from half health on). A piece of meat hangs on each, and again `refills` seconds after a hero took it (E).
 //     Dropped (E), it lies there for `lasts` seconds, and the beasts go for whoever is nearest to it. The boss is hard, but a
 //     bite, every `bites` seconds, costs him `cost` of his health, holds him for `holds` and softens him for `soft`.
+//   gaze: it hangs where it is and turns, `speed` radians a second (`angrySpeed` from half health on), the other way every
+//     `turns` seconds (between the two). Whoever is within `half` radians of where it looks for `catches` seconds, with no
+//     scenery in between, freezes for `holds` seconds and loses a `share`, and is safe from it for `spares`. A blow from
+//     within `lid` radians of where it looks does only `felt` of its damage: strike it from behind.
+//   stare: every `every` seconds (`angryEvery`, the first after `first`) it looks everywhere at once, `windup` seconds after it
+//     begins: a `share` of full health for whoever isn't behind its crowd's scenery. Then it is open for `stun` seconds.
+//   crew: from half health on a `type` comes every `every` seconds (the first after `first`), `most` at a time, takes `load`
+//     seconds to pick up a piece of scenery and carries it off, but for the last `leaves`. One that dies on the way drops it.
+//   stomp: like hurl, but it cracks the floor for `lasts` seconds. Whoever stays on a cracked square for `gives` seconds falls
+//     in: `drop` of full health, and `holds` seconds to climb out. From half health on it stomps twice, `again` seconds apart.
+//     It walks around the cracks, but charges over them: a charge with a `slip` that `falls` ends in the first one.
+//   megaphone: only the one of it and its `officers` who has the megaphone can be hurt, and all of that is the boss's health.
+//     They pass it on every `every` seconds (`angryEvery` from half health on). At half health they all strike for `strike` seconds.
+//   squeal: `after` seconds after they get it, whoever has the megaphone shouts at everyone right around them.
 //   hurl, steam, blast and spores are marked for `windup` seconds and take a `share` of full health.
 //   anger: what is said at half health, if nothing else shows it. shrinks: its size after it has called help.
 export const BOSSES = {
@@ -328,6 +342,36 @@ export const BOSSES = {
         anger: 'The Ringmaster cracks his whip, and every cage flies open!',
         crowd: { type: 'beastCage', count: 4, edge: true, spread: true },
     },
+    eyeInTheRafters: {
+        title: 'The Eye in the Rafters',
+        intro: 'It has watched every show from up there for sixty years. It has never blinked, never clapped, and never liked one.',
+        theme: 'backstage',
+        gaze: { speed: 0.75, angrySpeed: 1, turns: [4, 8], half: 0.42, catches: 0.3, holds: 1.2, share: 0.15, spares: 2.5, lid: 1.85, felt: 0.12 },
+        stare: { first: 5, every: 7, angryEvery: 6, windup: 2.4, share: 0.5, stun: 2 },
+        crew: { type: 'sceneShifter', first: 1, every: 7, most: 2, leaves: 2, load: 1 },
+        anger: 'The Eye rolls. "Strike the set!" Stagehands come for the scenery. Stop them, or there will be nowhere to hide!',
+        crowd: { type: 'sceneryFlat', count: 6, spread: true },
+    },
+    demolitionCrew: {
+        title: 'The Demolition Crew',
+        intro: 'The set comes down after every show. The crew is one animal, and it is paid by the square foot. Mind where you stand.',
+        theme: 'backstage',
+        slam: { windup: 0.9, share: 0.3, recover: 1.3, cooldown: 6, angryCooldown: 5 },
+        hard: { felt: 0.15 },
+        stomp: { windup: 1.1, share: 0.25, cooldown: 5, angryCooldown: 4.5, again: 0.5, lasts: 14, gives: 1, drop: 0.15, holds: 1.2 },
+        charge: { windup: 0.9, range: 8, stepSeconds: 0.06, share: 0.4, slip: { falls: true, cost: 0.12, stun: 3.2 }, cooldown: 5, angryCooldown: 4 },
+        anger: 'The Demolition Crew is on overtime now. It stomps twice!',
+    },
+    unionPresident: {
+        title: 'The Whole Union',
+        intro: 'Grubb. Hrungk. And the president of the local. You have been a grievance on twenty-four floors. The meeting will come to order.',
+        theme: 'backstage',
+        slam: { windup: 0.9, share: 0.2, recover: 1.3, cooldown: 8, angryCooldown: 7 },
+        hard: { felt: 0.05 },
+        megaphone: { officers: ['strikerGrubb', 'strikerHrungk'], every: 7, angryEvery: 4.5, strike: 5 },
+        squeal: { after: 2.4, windup: 1.1, share: 0.25 },
+        anger: '"Everybody out!" The whole union sits down on strike. Five seconds, by the contract. Hit anyone you like!',
+    },
     // Every floor whose own boss isn't built yet.
     troll: {
         title: 'The Stairwell Troll',
@@ -336,7 +380,7 @@ export const BOSSES = {
 };
 
 /** The monster type that is the boss of floor `depth`. */
-export const bossKeyFor = (depth) => ({ 1: 'grubb', 2: 'nibbles', 3: 'motherClutter', 4: 'sexton', 5: 'widow', 6: 'lordLinen', 7: 'blockage', 8: 'oldRime', 9: 'hrungk', 10: 'vicar', 11: 'professor', 12: 'showrunner', 13: 'foreman', 14: 'unfinished', 15: 'brassBertha', 16: 'queenQuota', 17: 'motherMildew', 18: 'buttercup', 19: 'understudy', 20: 'croupier', 21: 'ringmaster' })[depth] ?? 'troll';
+export const bossKeyFor = (depth) => ({ 1: 'grubb', 2: 'nibbles', 3: 'motherClutter', 4: 'sexton', 5: 'widow', 6: 'lordLinen', 7: 'blockage', 8: 'oldRime', 9: 'hrungk', 10: 'vicar', 11: 'professor', 12: 'showrunner', 13: 'foreman', 14: 'unfinished', 15: 'brassBertha', 16: 'queenQuota', 17: 'motherMildew', 18: 'buttercup', 19: 'understudy', 20: 'croupier', 21: 'ringmaster', 22: 'eyeInTheRafters', 23: 'demolitionCrew', 24: 'unionPresident' })[depth] ?? 'troll';
 
 export const isBoss = (type) => Object.hasOwn(BOSSES, type.key);
 
@@ -418,12 +462,12 @@ export function runCharge(boss, { dir, bounced }, heroes, dungeon, isSolid, now,
     const clear = at < 0 ? squares : squares.slice(0, at); // it stops in front of whoever it hits
     const ice = charge.slip ? clear.findIndex((q) => isIce(q.i, q.j)) : -1;
     let steps = clear.length;
-    if (ice >= 0) for (steps = ice + 1; steps < clear.length && isIce(clear[steps].i, clear[steps].j);) steps++; // it slides to where the ice ends
+    if (ice >= 0) for (steps = ice + 1; !charge.slip.falls && steps < clear.length && isIce(clear[steps].i, clear[steps].j);) steps++; // it slides to where the ice ends
     if (steps) Object.assign(boss, { i: squares[steps - 1].i, j: squares[steps - 1].j });
     const arrives = now + steps * charge.stepSeconds;
     if (ice >= 0) {
         chargeCost(boss, charge.slip.cost);
-        boss.openUntil = boss.busyUntil = arrives + charge.slip.stun;
+        boss.openUntil = boss.busyUntil = boss.softUntil = arrives + charge.slip.stun;
         return { hit: null, crash: false, steps, bounces: false, slips: true };
     }
     const hit = at < 0 ? null : heroes.find((h) => h.i === squares[at].i && h.j === squares[at].j);
@@ -487,18 +531,19 @@ export function clearMold(boss, i, j) {
     return true;
 }
 
-/** How much of a blow of `amount` a monster feels: little, if it is a boss in its darkness or its shell. */
-export function felt(monster, amount) {
-    const { dark, hard, blast, larder } = BOSSES[monster.type.key] ?? {};
+/** How much of a blow of `amount` a monster feels: little, if it is a boss in its darkness or its shell, or (`lidded`) an eye that saw it coming. */
+export function felt(monster, amount, lidded = false) {
+    const { dark, hard, blast, larder, gaze } = BOSSES[monster.type.officer ? 'unionPresident' : monster.type.key] ?? {};
     if (larder) return amount > 0 ? Math.max(1, Math.round(amount * (bulkOf(monster) ? 1 - larder.thick * (bulkOf(monster) - 1) : larder.tender))) : amount;
-    const share = monster.inDark ? dark.felt : monster.hard ? hard.felt : monster.burst ? blast.tender : 1;
+    const share = monster.inDark ? dark.felt : lidded ? gaze.felt : monster.hard ? hard.felt : monster.burst ? blast.tender : 1;
     return amount > 0 ? Math.max(1, Math.round(amount * share)) : amount;
 }
 
 /** Whether a boss's iron or its shell turns blows aside at `now`. A lit forge beside it softens it for a while. */
 export function isHard(boss, monsters, now) {
-    const { hard, forge, roots } = BOSSES[boss.type.key] ?? {};
+    const { hard, forge, roots, megaphone } = BOSSES[boss.type.key] ?? {};
     if (!hard || boss.burst) return false;
+    if (megaphone) return boss.hard ?? true; // backstage-bosses.js: whoever has the megaphone isn't
     if (roots) return monsters.some((o) => o.type.root && !o.shut && !o.dead);
     if (forge && monsters.some((o) => o.type.forge && o.shut && !o.dead && Math.max(Math.abs(o.i - boss.i), Math.abs(o.j - boss.j)) <= 1)) boss.softUntil = now + forge.soft;
     return now >= (boss.softUntil ?? 0);
@@ -510,12 +555,14 @@ export function hardWords(key) {
     if (BOSSES[key].roots) return ['Rooted: blows sink in and do nothing', 'The mold closes over the cut (#). Cut her roots!'];
     if (BOSSES[key].mirror) return ['Copying you: blows pass through', 'It is only a reflection (#). Walk it onto the spikes!'];
     if (BOSSES[key].wheel) return ['Lucky: most blows only graze him', 'Pure luck: it only grazes him (#). Leave him on a losing color!'];
+    if (BOSSES[key].stomp) return ['Thick hide: blows bounce off', 'Its hide is as thick as a wall (#). Make it charge over the cracks!'];
+    if (BOSSES[key].megaphone) return ['Out of order: only the megaphone can be hurt', 'Point of order! Only whoever has the megaphone can be hurt (#).'];
     if (BOSSES[key].cages) return ['His whip keeps every blow off', 'His whip catches most of it (#). Set his beasts on him!'];
     return ['Armored in brass: blows bounce off', 'Her shell turns most of it aside (#). Plug the vents!'];
 }
 
 /** Whether a fixture of a boss's room can be seen to with E or a blow: not twice, nor while it cools or resets. */
-export const isReady = (fixture, now) => !fixture.shut && now >= (fixture.coldUntil ?? 0);
+export const isReady = (fixture, now) => !fixture.type.flat && !fixture.shut && now >= (fixture.coldUntil ?? 0);
 
 /** Turns the boss's belts toward the furnace for `seconds`. One that stands on them loses its feet. */
 export function turnBelts(boss, belts, seconds, now) {
@@ -532,11 +579,12 @@ export function burnBoss(boss, now) {
     Object.assign(boss, { riding: false, feedUntil: now, openUntil: now + stun, busyUntil: now + stun }); // one helping, and the belts turn back
 }
 
-/** What stays behind after a marked attack (`what`: hurl, steam, blast, spores or shards) lands on `squares`. */
+/** What stays behind after a marked attack (`what`: hurl, steam, blast, spores, shards, stare or stomp) lands on `squares`. */
 export function settleMarked(boss, what, squares, now) {
     const attack = BOSSES[boss.type.key][what];
     if (what === 'hurl') boss.embers = [...(boss.embers ?? []), ...squares.map(({ i, j }) => ({ i, j, until: now + attack.burns }))];
     if (what === 'spores') boss.mold = [...new Set([...(boss.mold ?? []), ...squares.map(({ i, j }) => `${i},${j}`)])];
+    if (what === 'stare') Object.assign(boss, { staring: false, openUntil: now + attack.stun });
     if (what === 'blast') {
         chargeCost(boss, attack.cost);
         Object.assign(boss, { bursting: false, burst: true, hard: false, openUntil: now + attack.stun, busyUntil: now + attack.stun });

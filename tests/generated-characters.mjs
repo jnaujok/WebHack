@@ -242,5 +242,22 @@ const kobold = createMonsterModel('kobold', 0.32);
 check('a missing or broken file falls back', !kobold.group.getObjectByName('Hips'));
 console.warn = warn;
 
+// A boss whose iron is hot glows, and then goes back to the glow it has of its own.
+for (const key of ['brassBertha', 'eyeInTheRafters', 'goblin']) {
+    const hot = createMonsterModel(key, 0.5);
+    const glow = () => {
+        const colors = [];
+        hot.group.traverse((o) => o.isMesh && [o.material].flat().forEach((m) => m.emissive && colors.push(m.emissive.getHex())));
+        return colors.join();
+    };
+    const cold = glow();
+    hot.setHeat(1);
+    hot.update(0.05, camera, false);
+    check(`${key} glows when it is hot`, glow() !== cold);
+    hot.setHeat(0);
+    hot.update(0.05, camera, false);
+    check(`${key} cools down again`, glow() === cold);
+}
+
 console.log(fails ? `${fails} failed` : 'generated characters ok');
 process.exitCode = fails ? 1 : 0;

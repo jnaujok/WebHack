@@ -7,6 +7,7 @@ import {
     ALOFT, BOSSES, RANKS, rankFor, isBoss, livingBoss, bossName, isOpen, slamDamage, slamOf, runCharge, landDrop, partnerOf, ambush, drainSquares, inTheDark, inCandlelight, booksLeft, floodSquares, movesOf, isReady, isHard, turnBelts, settleMarked, bulkOf, clearMold, cutRoot,
 } from './bosses.js';
 import { snag, cutFree } from './hero-state.js';
+import { boardOver, crackFloor, footing } from './backstage-bosses.js';
 import { createMoldPatches, createWeb } from './props.js';
 import { isParrying, parried } from './combat-rules.js';
 import { canReach, monsterType, scaleMonsterType } from './combat.js';
@@ -19,6 +20,8 @@ import { SQUARE_SIZE, cellKey } from './shared.js';
 
 const FLIGHT_SECONDS = 0.8;
 const CLIMB_HEIGHT = 7; // metres: out of the light
+
+const PARRIED = ['hurl', 'spores', 'shards', 'stomp', 'squeal']; // marked attacks a parry turns aside
 
 export const bossMethods = {
     bossRank() {
@@ -57,6 +60,7 @@ export const bossMethods = {
         Object.assign(m, { awake: false, entered: false, hp: m.type.maxHp, aloft: false, down: false, furious: false, round: 0, burst: false, bursting: false, embers: undefined, bulk: undefined, mold: undefined, intent: null, feedUntil: undefined, angered: false });
         m.model.setBare?.(false);
         this.clearCountryBoss(m);
+        this.clearBackstageBoss(m);
         this.showMold(m);
         m.model.hurt(1);
         if (!m.move) m.model.group.position.copy(this.cellToWorld(m.i, m.j)); // it may have been up on the ceiling
@@ -136,8 +140,8 @@ export const bossMethods = {
     settleCharge(m, dir, bounced) {
         const heroes = this.dead ? [] : [this.cell];
         const solid = (i, j) => this.isMerchant(i, j) || this.isSafe(i, j) || this.monsters.some((o) => !o.dead && o !== m && o.i === i && o.j === j);
-        const onIce = (i, j) => this.waters.stateAt(i, j, this.time) === 'ice';
-        const result = runCharge(m, { dir, bounced }, heroes, this.dungeon, solid, this.time, onIce);
+        const result = runCharge(m, { dir, bounced }, heroes, this.dungeon, solid, this.time, footing(m, this.waters, this.time));
+        if (result.slips) boardOver(m, m.i, m.j);
         this.showCharge(m, result);
         if (result.hit) this.bigHit(m, BOSSES[m.type.key].charge, 'charge');
     },
@@ -165,9 +169,11 @@ export const bossMethods = {
         this.schedule(seconds, () => {
             if (m.dead) return;
             m.model.hurt(m.hp / m.type.maxHp);
-            m.openUntil = this.time + stun;
+            m.openUntil = m.softUntil = this.time + stun;
             if (m.model.group.visible) this.audio.play('dodge');
             this.addEffect(createSparks(this.cellToWorld(m.i, m.j).add(new THREE.Vector3(0, 0.3, 0))));
+            if (BOSSES[m.type.key].charge.slip.falls) m.stuckUntil = m.openUntil;
+            if (m.stuckUntil) return this.log('The floor it cracked gives way under it, and it is stuck up to the shoulders. Hit it now!', 'good');
             this.log(`${BOSSES[m.type.key].title}'s legs go four different ways on the ice. She is wide open. Hit her now!`, 'good');
         });
     },
@@ -300,12 +306,17 @@ export const bossMethods = {
             this.audio.play('windup');
         }
         if (what === 'blast') m.bursting = true;
+        if (what === 'stare') {
+            Object.assign(m, { gaze: undefined, staring: true });
+            this.log('The Eye opens wide. It is about to look everywhere at once. Get behind the scenery!', 'bad');
+        }
         this.schedule(attack.windup, () => {
             if (m.dead || !m.awake) return;
             if (!this.net) settleMarked(m, what, squares, this.time);
+            if (!this.net && what === 'stomp') crackFloor(m, squares, this.time);
             this.showMarked(m, what, spots);
             if (this.net || this.dead || !squares.some(({ i, j }) => i === this.cell.i && j === this.cell.j)) return;
-            if (what === 'hurl' || what === 'spores' || what === 'shards') this.bigHit(m, attack, { hurl: 'molten metal', shards: 'broken glass' }[what] ?? what);
+            if (PARRIED.includes(what)) this.bigHit(m, attack, { hurl: 'molten metal', shards: 'broken glass', squeal: 'megaphone' }[what] ?? what);
             else this.scald(m, attack.share, what);
         });
     },
@@ -315,6 +326,7 @@ export const bossMethods = {
         const seen = m.model.group.visible;
         if (what === 'steam') return this.addEffect(createSteamBlast(spots));
         if (seen) this.audio.play('explosion');
+        if (what === 'stare' || what === 'stomp' || what === 'squeal') return this.showBackstageMark(m, what, spots);
         if (what === 'spores') {
             if (!this.net) this.showMold(m); // online the server says where it took ('mold')
             return this.addEffect(createSteamBlast(spots, 1.4, 0xd8c040));
@@ -805,12 +817,13 @@ export const bossMethods = {
         if (m.intent?.what === 'glare' && this.inArena(this.cell.i, this.cell.j)) m.model.group.visible = true; // by the light of her own horn
         if (BOSSES[m.type.key]?.dark) this.shroud(m);
         if (BOSSES[m.type.key]?.hard) {
-            if (this.net) m.hard = isHard(m, this.monsters, this.time); // the server doesn't say, but anyone can see it
+            if (this.net && !BOSSES[m.type.key].megaphone) m.hard = isHard(m, this.monsters, this.time); // the server doesn't say, but anyone can see it
             m.glow = (m.glow ?? 0) + ((m.awake && !m.hard && !m.burst ? 1 : 0) - (m.glow ?? 0)) * 0.12;
             m.model.setHeat?.(m.glow > 0.01 ? m.glow * (0.85 + 0.15 * Math.sin(this.time * 6)) : 0);
         }
         if (BOSSES[m.type.key]?.belts) this.runBeltModels(m);
         this.animateCountryBoss(m);
+        this.animateBackstageBoss(m);
         if (BOSSES[m.type.key]?.raise) {
             const { scale } = m.model.group;
             scale.y += ((m.down ? 0.18 : 1) - scale.y) * 0.15; // a heap of linen, or getting up from one
@@ -872,6 +885,7 @@ export const bossMethods = {
         m.mold = undefined;
         this.showMold(m);
         this.clearCountryBoss(m);
+        this.clearBackstageBoss(m);
         this.clearProps();
         this.clearWebs();
         this.crumble();

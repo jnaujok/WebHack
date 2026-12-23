@@ -3,11 +3,13 @@
 // the browser are in src/bosses.js and src/monster-ai.js.
 import { BOSSES, ambush, booksLeft, bossHealth, clearMold, cutRoot, drainSquares, healingRate, isBoss, isReady, landDrop, livingBoss, rankFor, runCharge, settleMarked, slamDamage, slamOf, turnBelts } from '../src/bosses.js';
 import { dropMeat, shove } from '../src/country-bosses.js';
+import { boardOver, crackFloor, footing } from '../src/backstage-bosses.js';
 import { canReach, monsterType, scaleMonsterType } from '../src/combat.js';
 import { isParrying, parried } from '../src/combat-rules.js';
 import { paralyse } from '../src/hero-state.js';
 import { FROZEN_FEET_SECONDS } from '../src/water.js';
 
+const PARRIED = ['hurl', 'spores', 'shards', 'stomp', 'squeal']; // marked attacks a player can parry
 const HEALING_NEWS_SECONDS = 0.5; // how often everyone hears of a boss gaining health
 
 export const roomBoss = {
@@ -75,8 +77,8 @@ export const roomBoss = {
             if (boss.dead) return;
             const heroes = [...this.players.values()].filter((p) => !p.state.dead).map((player) => ({ ...player.state.cell, player }));
             const solid = (i, j) => this.isMerchant(i, j) || this.isSafe(i, j) || this.monsters.some((m) => !m.dead && m !== boss && m.i === i && m.j === j);
-            const onIce = (i, j) => this.waters.stateAt(i, j, this.time) === 'ice';
-            const { hit, crash, steps, bounces, slips } = runCharge(boss, { dir, bounced }, heroes, this.dungeon, solid, this.time, onIce);
+            const { hit, crash, steps, bounces, slips } = runCharge(boss, { dir, bounced }, heroes, this.dungeon, solid, this.time, footing(boss, this.waters, this.time));
+            if (slips) boardOver(boss, boss.i, boss.j);
             later.push(['all', { t: 'monster', ev: 'charged', id: boss.id, i: boss.i, j: boss.j, hp: boss.hp, charge: { crash, steps, bounces, slips } }]);
             if (hit) this.bigHit(boss, hit.player, charge, 'charge', later);
         });
@@ -219,12 +221,13 @@ export const roomBoss = {
         this.schedule(attack.windup, (later) => {
             if (boss.dead || !boss.awake) return;
             settleMarked(boss, what, squares, this.time);
+            if (what === 'stomp') crackFloor(boss, squares, this.time);
             if (what === 'spores') this.moldGrows(boss, squares, later);
             if (what === 'blast') later.push(['all', { t: 'monster', ev: 'health', id: boss.id, hp: boss.hp, maxHp: boss.type.maxHp }]);
             for (const player of this.players.values()) {
                 const { cell, dead } = player.state;
                 if (dead || !squares.some(({ i, j }) => i === cell.i && j === cell.j)) continue;
-                if (what === 'hurl' || what === 'spores' || what === 'shards') this.bigHit(boss, player, attack, what, later);
+                if (PARRIED.includes(what)) this.bigHit(boss, player, attack, what, later);
                 else this.scald(boss, player, attack.share, what, later);
             }
         });
@@ -288,6 +291,32 @@ export const roomBoss = {
         if (!boss) return [];
         const { i, j } = dropMeat(boss, player.state.cell, [di, dj], this.dungeon, (x, y) => this.inArena(x, y), this.time);
         return [['all', { t: 'monster', ev: 'meat', id: boss.id, i, j, target: id }]];
+    },
+
+    // ---- The Eye's gaze, the Demolition Crew's cracks and the union's shared health ----
+
+    caughtInGaze(boss, id, out) {
+        const { gaze } = BOSSES[boss.type.key];
+        const player = this.players.get(id);
+        this.scald(boss, player, gaze.share, 'gaze', out);
+        if (player && !player.state.dead && paralyse(player.state, gaze.holds, this.time)) out.push([id, { t: 'paralysed', seconds: gaze.holds, why: 'gaze', by: boss.id }]);
+    },
+
+    // The floor gave way under a player who stood too long on a crack.
+    fallThrough(boss, id, out) {
+        const { drop, holds } = BOSSES[boss.type.key].stomp;
+        const player = this.players.get(id);
+        out.push(['all', { t: 'monster', ev: 'gaveway', id: boss.id, target: id }]);
+        this.scald(boss, player, drop, 'hole', out);
+        if (player && !player.state.dead) player.state.stunnedUntil = Math.max(player.state.stunnedUntil, this.time + holds);
+    },
+
+    // A blow landed on an officer: it is the president's health that pays.
+    woundUnion(president, amount, by, out) {
+        president.hp -= amount;
+        if (by !== null) (president.fighters ??= new Set()).add(by);
+        if (president.hp <= 0) return this.killMonster(president, by, out);
+        out.push(['all', { t: 'monster', ev: 'health', id: president.id, hp: president.hp, maxHp: president.type.maxHp }]);
     },
 
     beginRound(boss, { round, squares }, out) {

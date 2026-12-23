@@ -14,6 +14,7 @@ import {
     monsterType, scaleMonsterType, canReach, rollLoot,
 } from './combat.js';
 import { canMove } from './dungeon.js';
+import { presidentOf, seesBlow } from './backstage-bosses.js';
 import { runMonsters, revealMonster, canBreatheAt, stepTime } from './monster-ai.js';
 import { paralyse, hold, recordHit } from './hero-state.js';
 import { isWet } from './water.js';
@@ -461,6 +462,22 @@ export const fightingMethods = {
             if (squares.some(({ i, j }) => i === this.cell.i && j === this.cell.j)) this.scald(m, BOSSES[m.type.key].wheel.share, 'wheel');
         } else if (type === 'maul') {
             this.bossMauled(m, rest.boss);
+        } else if (type === 'gazed') {
+            this.gazeCatches(m);
+        } else if (type === 'haul') {
+            this.sceneryHauled(m, rest.flat);
+        } else if (type === 'offstage') {
+            this.wentOffstage(m);
+        } else if (type === 'cracks') {
+            this.showCracks(m);
+        } else if (type === 'gaveway') {
+            this.floorGivesWay(m, true);
+        } else if (type === 'passed') {
+            this.megaphonePassed(m, rest.holder);
+        } else if (type === 'strike') {
+            this.unionStrikes(m);
+        } else if (type === 'backtowork') {
+            this.unionWorks();
         } else if (type === 'angered') {
             this.bossAngered(m);
         } else if (type === 'calmed') {
@@ -506,12 +523,21 @@ export const fightingMethods = {
         if (amount <= 0 && !target.hidden) return this.log(message);
         const hpBefore = target.hp;
         const full = amount;
-        amount = felt(target, amount);
+        const lidded = seesBlow(target, this.cell);
+        amount = felt(target, amount, lidded);
+        if (lidded) message += ` It sees you coming, and its lid takes the blow (${amount}). Strike from behind it!`;
         if (target.inDark) message += ` In the dark he barely feels it (${amount}). Light the candles!`;
-        if (target.hard) message += ` ${hardWords(type.key)[1].replace('#', amount)}`;
+        if (target.hard) message += ` ${hardWords(presidentOf(target, this.monsters)?.type.key ?? type.key)[1].replace('#', amount)}`;
         if (BOSSES[type.key]?.larder && amount !== full) message += amount < full ? ` She is so full that she barely feels it (${amount}). Take her food away!` : ` She has nothing left to live on. It hurts her badly (${amount})!`;
         if (target.hidden) amount += this.bossFound(target);
         if (type.disguise && !target.revealed) this.revealMimic(target);
+        const president = presidentOf(target, this.monsters);
+        if (president) {
+            this.showWound(target, amount, false, this.player.position);
+            president.hp -= amount; // an officer's wounds are the president's
+            president.model.hurt(Math.max(president.hp, 0) / president.type.maxHp);
+            return president.hp > 0 ? this.log(message) : this.killMonster(president, message, source, false);
+        }
         target.hp -= amount;
         if (target.wheel && target.hp > 0) this.shoveBoss(target);
         target.model.hurt(Math.max(target.hp, 0) / type.maxHp);

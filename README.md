@@ -101,7 +101,13 @@ On floor 19 the Understudy wears your face and copies every step you take the ot
 spikes. It stops copying now and then to come at you itself. On floor 20 the Croupier calls a color every few seconds:
 stand on it when the wheel stops, and knock him off it with a blow so that he pays instead of you. On floor 21 the
 Ringmaster opens his cages: grab the meat out of a cage (E), throw it at him (E again, facing him), and his own beasts
-turn on him. Until the deeper floors get bosses of their own, the Stairwell Troll fills in.
+turn on him.
+
+On floor 22 the Eye in the Rafters freezes whoever its gaze finds: keep scenery between you, hide behind it when the Eye
+opens wide, and strike from behind. From half health on stagehands carry the scenery off, unless you stop them. On floor
+23 the Demolition Crew stomps cracks into the floor: don't linger on them, and make it charge at you across one. On floor
+24 the Whole Union (Grubb, Hrungk and their president) passes a megaphone around, and only the one who has it can be hurt.
+Until the deeper floors get bosses of their own, the Stairwell Troll fills in.
 
 ## The shared dungeon (early test)
 

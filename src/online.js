@@ -26,6 +26,7 @@ const ATTACK_WORDS = {
     slam: 'slam', drop: 'drop', frost: 'frost', bolt: 'frost bolt', flood: 'flood', charge: 'charge', blast: 'blast', acid: 'acid',
     hurl: 'molten metal', steam: 'steam', embers: 'burning metal', furnace: 'furnace',
     spores: 'spores', mold: 'mold', gallop: 'horn', shards: 'broken glass', spikes: 'bed of spikes', wheel: 'wheel',
+    gaze: 'gaze', stare: 'stare', stomp: 'stomp', hole: 'hole in the floor', squeal: 'megaphone',
 };
 
 export const OOF_SECONDS = 1; // walking into another crawler stops you this long
@@ -165,7 +166,7 @@ export const onlineMethods = {
                 }
                 continue;
             }
-            Object.assign(m, { i: state.i, j: state.j, hp: state.hp, awake: state.awake, entered: !!state.entered, shut: !!state.shut, down: !!state.down, aloft: !!state.aloft, furious: !!state.furious, called: !!state.called, round: state.round, angered: !!state.angered, bulk: state.bulk, mold: state.mold, meat: state.meat && { i: state.meat[0], j: state.meat[1] }, move: null });
+            Object.assign(m, { i: state.i, j: state.j, hp: state.hp, awake: state.awake, entered: !!state.entered, shut: !!state.shut, down: !!state.down, aloft: !!state.aloft, furious: !!state.furious, called: !!state.called, round: state.round, angered: !!state.angered, bulk: state.bulk, mold: state.mold, meat: state.meat && { i: state.meat[0], j: state.meat[1] }, gaze: state.gaze && { angle: state.gaze[0], speed: state.gaze[1], at: this.time }, cracks: state.cracks, holder: state.holder, move: null });
             if (m.type.carries) this.setLaden(m, !!state.laden);
             if (state.burst) this.showBurst(m);
             if (m.type.lid) this.setLid(m, m.shut);
@@ -506,7 +507,7 @@ const SERVER_MESSAGES = {
         }
     },
 
-    monster({ ev, id, target, squares = [], facing, hp, maxHp, gone, bounced, charge, round, again = false, i, j, moves = [], what, burnt, by, bulk, warn, holds, color, seconds }) {
+    monster({ ev, id, target, squares = [], facing, hp, maxHp, gone, bounced, charge, round, again = false, i, j, moves = [], what, burnt, by, bulk, warn, holds, color, seconds, gaze }) {
         const m = this.monsterById(id);
         if (!m || m.dead) return;
         const { type } = m;
@@ -649,6 +650,23 @@ const SERVER_MESSAGES = {
             this.meatLands();
         } else if (ev === 'eaten') {
             m.meat = undefined;
+        } else if (ev === 'gaze') {
+            m.gaze = { angle: gaze[0], speed: gaze[1], at: this.time };
+        } else if (ev === 'haul') {
+            this.sceneryHauled(m, this.monsterById(target));
+        } else if (ev === 'offstage') {
+            this.wentOffstage(m);
+        } else if (ev === 'cracks') {
+            m.cracks = squares.map(String);
+            this.showCracks(m);
+        } else if (ev === 'gaveway') {
+            this.floorGivesWay(m, target === this.netId);
+        } else if (ev === 'passed') {
+            this.megaphonePassed(m, target);
+        } else if (ev === 'strike') {
+            this.unionStrikes(m);
+        } else if (ev === 'backtowork') {
+            this.unionWorks();
         } else if (ev === 'angered') {
             this.bossAngered(m);
         } else if (ev === 'health') {

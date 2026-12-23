@@ -27,9 +27,13 @@ const INTENTS = {
     red: 'RED wins! Get onto red, and knock him off it',
     black: 'BLACK wins! Get onto black, and knock him off it',
     gold: 'GOLD wins! Get onto gold, and knock him off it',
+    stare: 'About to look everywhere at once! Hide behind the scenery',
+    stomp: 'Stomping! Get off the red squares',
+    squeal: 'Drawing a breath to shout! Get away from the megaphone',
+    strike: 'On strike: hit anyone you like',
     pry: 'Prying a coffin open: strike now',
 };
-const URGENT = new Set([...Object.values(INTENTS).filter((words) => words !== INTENTS.pry && words !== INTENTS.snuff && words !== INTENTS.wheel), ...Object.values(BREATHS).map((b) => b.doing)]); // about to hit you: get out of the way
+const URGENT = new Set([...Object.values(INTENTS).filter((words) => words !== INTENTS.pry && words !== INTENTS.strike && words !== INTENTS.snuff && words !== INTENTS.wheel), ...Object.values(BREATHS).map((b) => b.doing)]); // about to hit you: get out of the way
 
 /**
  * What `m` is doing at `now`, in words, for the banner: [doing, ...conditions]. The doing is the
@@ -51,8 +55,9 @@ export function monsterStatus(m, now) {
     const conditions = [];
     if (m.furious) conditions.push('Furious');
     if (m.inDark) conditions.push('Wrapped in the dark');
-    if (m.hard && m.awake) conditions.push(hardWords(m.type.key)[0]);
+    if (m.hard && m.awake) conditions.push(hardWords(m.type.officer ? 'unionPresident' : m.type.key)[0]);
     if (BOSSES[m.type.key]?.larder && m.awake) conditions.push(['Starving: she feels everything', 'Hungry', 'Hungry', 'Well fed', 'Well fed', 'Stuffed: blows sink in', 'Stuffed: blows sink in'][bulkOf(m)]);
+    if (m.gaze && m.awake) conditions.push('Sees every blow but those from behind');
     if (m.riding) conditions.push('Riding the belt');
     if (isWet(m, now)) conditions.push('Wet');
     return [doing, ...conditions];

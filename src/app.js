@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { HERO_MODEL_PATHS } from './player.js';
-import { MONSTER_MODEL_PATHS, floorMonsterModelPaths } from './monsters.js';
+import { MONSTER_MODEL_PATHS, floorMonsterModelPaths, setHeadFit, HEAD_FIT_PATH } from './monsters.js';
 import { preloadModels } from './models.js';
 import { generatedModelPaths } from './generated-characters.js';
 import { POTION_MODEL_PATHS } from './potions.js';
@@ -517,6 +517,8 @@ window.addEventListener('keydown', pressEnterKey);
 
 // What each model downloads, so the loading percentage follows bytes; without it, it counts files.
 const modelDownloads = await fetch('/model-downloads.json').then((r) => (r.ok ? r.json() : {})).catch(() => ({}));
+// Where each generated humanoid's head is, for the hats some bosses wear over a borrowed body.
+setHeadFit(await fetch(HEAD_FIT_PATH).then((r) => (r.ok ? r.json() : null)).catch(() => null));
 // The Quaternius models are fetched before the first level is built (they're built synchronously
 // after that). If any fail to load, those things fall back to their primitive models. So are the
 // blender-harness characters in assets/models/generated/, whichever of them are there.

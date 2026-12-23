@@ -509,7 +509,7 @@ export const MONSTER_TYPES = {
     },
     foreman: { // the boss of floor 13: an ogre in a hard hat who runs the belts
         name: 'foreman', maxHp: 400, dodge: 3, attack: 13, damage: { count: 2, sides: 6, bonus: 2 }, pierce: 1, armor: 6,
-        money: [1200, 3400], potionChance: 1, stepSeconds: 0.5, windup: 0.55, attackCooldown: 3, weight: 0, minDepth: 13, look: 'ogre', size: 1.1, hat: 'hard',
+        money: [1200, 3400], potionChance: 1, stepSeconds: 0.5, windup: 0.55, attackCooldown: 3, weight: 0, minDepth: 13, look: 'ogre', size: 1.1, // his own model wears his hard hat
     },
     beltLever: { // the levers that turn his belts around: a `lid` too, that springs back up
         name: 'belt lever', maxHp: 1, dodge: 0, attack: 0, damage: { sides: 1, bonus: 0 }, armor: 0, inert: true, prop: true, lid: true, turnsBelts: true,
@@ -597,7 +597,7 @@ export const MONSTER_TYPES = {
     },
     unionPresident: { // the boss of floor 24, whose health is the whole union's
         name: 'union president', maxHp: 400, dodge: 3, attack: 14, damage: { sides: 6, bonus: 3 }, pierce: 1, armor: 6,
-        money: [2600, 6800], potionChance: 1, stepSeconds: 0.42, windup: 0.5, attackCooldown: 3, weight: 0, minDepth: 24, look: 'ogre', size: 1, hat: 'top',
+        money: [2600, 6800], potionChance: 1, stepSeconds: 0.42, windup: 0.5, attackCooldown: 3, weight: 0, minDepth: 24, look: 'ogre', size: 1, // his own model wears his top hat
     },
     strikerGrubb: { // his officers: a blow at the one with the megaphone hurts the president
         name: 'striking steward', maxHp: 400, dodge: 3, attack: 14, damage: { sides: 6, bonus: 2 }, pierce: 1, armor: 6, officer: true, fleeting: true,

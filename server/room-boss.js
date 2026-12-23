@@ -2,6 +2,7 @@
 // for help, more health for more heroes, the sealed stairs and the prizes. The rules it shares with
 // the browser are in src/bosses.js and src/monster-ai.js.
 import { BOSSES, ambush, booksLeft, bossHealth, clearMold, cutRoot, drainSquares, healingRate, isBoss, isReady, landDrop, livingBoss, rankFor, runCharge, settleMarked, slamDamage, slamOf, turnBelts } from '../src/bosses.js';
+import { dropMeat, shove } from '../src/country-bosses.js';
 import { canReach, monsterType, scaleMonsterType } from '../src/combat.js';
 import { isParrying, parried } from '../src/combat-rules.js';
 import { paralyse } from '../src/hero-state.js';
@@ -120,8 +121,11 @@ export const roomBoss = {
 
     shutLid(coffin, out, by) {
         if (!isReady(coffin, this.time)) return;
+        const player = coffin.type.cage ? this.players.get(by) : null;
+        if (coffin.type.cage && (!player || player.state.meat)) return; // only a hero with a hand free takes the meat
+        if (player) player.state.meat = true;
         coffin.shut = true;
-        out.push(['all', { t: 'monster', ev: 'shut', id: coffin.id }]);
+        out.push(['all', { t: 'monster', ev: 'shut', id: coffin.id, by: player ? by : undefined }]);
         if (coffin.book && !booksLeft(this.monsters).length) {
             const fallen = this.monsters.find((m) => m.down && !m.dead && BOSSES[m.type.key].soul);
             if (fallen) this.killMonster(fallen, by, out); // nothing left to get up with
@@ -220,7 +224,7 @@ export const roomBoss = {
             for (const player of this.players.values()) {
                 const { cell, dead } = player.state;
                 if (dead || !squares.some(({ i, j }) => i === cell.i && j === cell.j)) continue;
-                if (what === 'hurl' || what === 'spores') this.bigHit(boss, player, attack, what, later);
+                if (what === 'hurl' || what === 'spores' || what === 'shards') this.bigHit(boss, player, attack, what, later);
                 else this.scald(boss, player, attack.share, what, later);
             }
         });
@@ -251,6 +255,39 @@ export const roomBoss = {
             const player = this.players.get(id);
             if (!boss.dead && player && !player.state.dead) this.bigHit(boss, player, glare, 'gallop', later);
         });
+    },
+
+    // ---- The Understudy's spikes, the Croupier's wheel and the Ringmaster's meat ----
+
+    prick(boss, { hero, square }, out) {
+        out.push(['all', { t: 'monster', ev: 'pricked', id: boss.id, target: hero?.id, squares: [square.split(',').map(Number)], hp: boss.hp }]);
+        if (hero) this.scald(boss, this.players.get(hero.id), BOSSES[boss.type.key].spikes.share, 'spikes', out);
+    },
+
+    // A blow landed while his wheel was turning.
+    shoveBoss(boss, by, out) {
+        const from = this.players.get(by)?.state.cell;
+        const blocked = (i, j) => !this.inArena(i, j) || !!this.playerAt(i, j) || this.isMerchant(i, j) || this.monsters.some((m) => !m.dead && m.i === i && m.j === j);
+        if (shove(boss, from, this.dungeon, blocked)) out.push(['all', { t: 'monster', ev: 'shoved', id: boss.id, i: boss.i, j: boss.j }]);
+    },
+
+    payOut(boss, { squares, burnt }, out) {
+        out.push(['all', { t: 'monster', ev: 'payout', id: boss.id, squares: squares.map(({ i, j }) => [i, j]), burnt: burnt || undefined, hp: boss.hp }]);
+        for (const player of this.players.values()) {
+            const { i, j } = player.state.cell;
+            if (squares.some((q) => q.i === i && q.j === j)) this.scald(boss, player, BOSSES[boss.type.key].wheel.share, 'wheel', out);
+        }
+    },
+
+    /** A player throws the meat they carry onto the square they face ('meat'). */
+    throwMeat(id, di, dj) {
+        const player = this.players.get(id);
+        if (!player?.state.meat || player.state.dead || Math.abs(di) + Math.abs(dj) !== 1) return [];
+        player.state.meat = false;
+        const boss = this.monsters.find((m) => !m.dead && BOSSES[m.type.key]?.cages);
+        if (!boss) return [];
+        const { i, j } = dropMeat(boss, player.state.cell, [di, dj], this.dungeon, (x, y) => this.inArena(x, y), this.time);
+        return [['all', { t: 'monster', ev: 'meat', id: boss.id, i, j, target: id }]];
     },
 
     beginRound(boss, { round, squares }, out) {
@@ -315,6 +352,7 @@ export const roomBoss = {
     bossBeaten(out) {
         for (const m of this.monsters) if (m.type.prop || m.type.fleeting) m.dead = true;
         this.plan.webs = [];
+        for (const player of this.players.values()) player.state.meat = false;
         this.rewardFighters(out);
     },
 

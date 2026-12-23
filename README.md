@@ -97,7 +97,11 @@ On floor 16 Queen Quota is as big as her last meals: sweep up the crumb piles (E
 to her, and she shrinks until every blow tells. On floor 17 Mother Mildew never moves, but her mold does: swing at a
 square (or burn it) to clear it, don't stand still on it, and cut the four roots (E) that close her wounds. On floor
 18 Buttercup runs down anyone who moves while her horn is lit: stand still and she trots up and puts her head down.
-Until the deeper floors get bosses of their own, the Stairwell Troll fills in.
+On floor 19 the Understudy wears your face and copies every step you take the other way around: walk it onto its own
+spikes. It stops copying now and then to come at you itself. On floor 20 the Croupier calls a color every few seconds:
+stand on it when the wheel stops, and knock him off it with a blow so that he pays instead of you. On floor 21 the
+Ringmaster opens his cages: grab the meat out of a cage (E), throw it at him (E again, facing him), and his own beasts
+turn on him. Until the deeper floors get bosses of their own, the Stairwell Troll fills in.
 
 ## The shared dungeon (early test)
 

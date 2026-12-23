@@ -8,6 +8,7 @@ import { planMarket } from './market.js';
 import { planTerrain } from './terrain.js';
 import { planDecor } from './decor.js';
 import { planBelts } from './belts.js';
+import { planSpikes } from './country-bosses.js';
 import { randomPotionType } from './potions.js';
 import { floorRandom } from './random.js';
 import { bandFor, bandByKey } from './depth-bands.js';
@@ -92,6 +93,7 @@ export function planFloor(seed, depth) {
         .map((m, id) => ({ ...m, id }));
     const boss = livingBoss(monsters);
     if (boss) plan.bossPost = { i: boss.i, j: boss.j }; // where it goes back to if the heroes leave
+    if (boss && BOSSES[boss.type.key].spikes) plan.spikes = planSpikes(dungeon, plan, (i, j) => roomIndex[i]?.[j] === plan.bossRoom, streamFor('spikes'));
     const potionRandom = streamFor('potions');
     const potions = placePotions(dungeon, plan, cell, potionRandom).map(({ i, j }) => ({ i, j, potionType: randomPotionType(depth, potionRandom) }));
     return { dungeon, cell, plan, monsters, potions };

@@ -10,7 +10,7 @@ import { snag, cutFree } from './hero-state.js';
 import { createMoldPatches, createWeb } from './props.js';
 import { isParrying, parried } from './combat-rules.js';
 import { canReach, monsterType, scaleMonsterType } from './combat.js';
-import { createDangerSquares, createSparks, createFlood, createFlameJet, createFlight, createShroud, createGloom, createEmbers, createSteamBlast, createHornGlow } from './effects.js';
+import { createDangerSquares, createSparks, createFlood, createFlameJet, createFlight, createShroud, createGloom, createEmbers, createSteamBlast, createHornGlow, createHitSpray } from './effects.js';
 import { BAT, createMonsterModel } from './monsters.js';
 import { FROZEN_FEET_SECONDS } from './water.js';
 import { boxName } from './loot.js';
@@ -56,6 +56,7 @@ export const bossMethods = {
     bossCalmed(m) {
         Object.assign(m, { awake: false, entered: false, hp: m.type.maxHp, aloft: false, down: false, furious: false, round: 0, burst: false, bursting: false, embers: undefined, bulk: undefined, mold: undefined, intent: null, feedUntil: undefined, angered: false });
         m.model.setBare?.(false);
+        this.clearCountryBoss(m);
         this.showMold(m);
         m.model.hurt(1);
         if (!m.move) m.model.group.position.copy(this.cellToWorld(m.i, m.j)); // it may have been up on the ceiling
@@ -181,16 +182,17 @@ export const bossMethods = {
     },
 
     shutCoffin(coffin) {
-        if (this.time < this.stunnedUntil) return;
+        if (this.time < this.stunnedUntil || (coffin.type.cage && this.me.meat)) return;
         this.face(coffin.i - this.cell.i, coffin.j - this.cell.j);
         if (this.net) return this.net.sendNow({ t: 'lid', id: coffin.id });
         this.coffinShut(coffin);
     },
 
-    // A lid went down, or a lever, by E or by a blow.
-    coffinShut(coffin) {
-        if (!isReady(coffin, this.time)) return;
+    // A lid went down, or a lever, by E or by a blow. `mine`: it was us (always, in single player).
+    coffinShut(coffin, mine = !this.net) {
+        if (!isReady(coffin, this.time) || (mine && coffin.type.cage && this.me.meat)) return;
         this.setLid(coffin, true);
+        if (coffin.type.cage) return this.meatTaken(coffin, mine);
         if (coffin.type.lever) return this.leverPulled(coffin);
         if (coffin.type.lit) return this.candleLit(coffin);
         if (coffin.type.shelf) return this.shelfSearched(coffin);
@@ -303,7 +305,7 @@ export const bossMethods = {
             if (!this.net) settleMarked(m, what, squares, this.time);
             this.showMarked(m, what, spots);
             if (this.net || this.dead || !squares.some(({ i, j }) => i === this.cell.i && j === this.cell.j)) return;
-            if (what === 'hurl' || what === 'spores') this.bigHit(m, attack, what === 'hurl' ? 'molten metal' : 'spores');
+            if (what === 'hurl' || what === 'spores' || what === 'shards') this.bigHit(m, attack, { hurl: 'molten metal', shards: 'broken glass' }[what] ?? what);
             else this.scald(m, attack.share, what);
         });
     },
@@ -316,6 +318,10 @@ export const bossMethods = {
         if (what === 'spores') {
             if (!this.net) this.showMold(m); // online the server says where it took ('mold')
             return this.addEffect(createSteamBlast(spots, 1.4, 0xd8c040));
+        }
+        if (what === 'shards') {
+            for (const at of spots) this.addEffect(createHitSpray(at.clone().add(new THREE.Vector3(0, 1.2, 0)), at.y, { kind: 'chips', colors: [0xe8f4ff, 0xa8c8e8, 0x6888b0] }, new THREE.Vector3(0, 0, 0.01), 14));
+            return;
         }
         if (what === 'hurl') return this.addEffect(createEmbers(spots, SQUARE_SIZE, attack.burns));
         this.addEffect(createSteamBlast(spots));
@@ -454,6 +460,7 @@ export const bossMethods = {
             this.audio.play('swing');
             return this.log('A candle stand goes out. Light it again (E)!', 'bad');
         }
+        if (coffin.type.cage) return; // fresh meat on the hook speaks for itself
         if (coffin.type.turnsBelts) {
             coffin.coldUntil = this.time + BOSSES.foreman.belts.rest;
             const boss = this.monsters.find((m) => BOSSES[m.type.key]?.belts);
@@ -803,6 +810,7 @@ export const bossMethods = {
             m.model.setHeat?.(m.glow > 0.01 ? m.glow * (0.85 + 0.15 * Math.sin(this.time * 6)) : 0);
         }
         if (BOSSES[m.type.key]?.belts) this.runBeltModels(m);
+        this.animateCountryBoss(m);
         if (BOSSES[m.type.key]?.raise) {
             const { scale } = m.model.group;
             scale.y += ((m.down ? 0.18 : 1) - scale.y) * 0.15; // a heap of linen, or getting up from one
@@ -863,6 +871,7 @@ export const bossMethods = {
         this.drawGloom(null);
         m.mold = undefined;
         this.showMold(m);
+        this.clearCountryBoss(m);
         this.clearProps();
         this.clearWebs();
         this.crumble();

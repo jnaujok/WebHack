@@ -98,6 +98,19 @@ export function rankFor(depth) {
 //   glare: every `every` seconds (the first after `first`) its horn lights up for `warn` seconds, and then for `holds`
 //     more it runs down the first hero who moves, `runs` seconds later: a `share` of full health. If nobody does, it stops beside
 //     the nearest one and lets itself be hit for `calm` seconds. (`angryEvery`, `angryWarn`, `angryHolds` from half health on.)
+//   mirror: it copies every step of one hero, left for right, and is hard while it does. From half health on it
+//     stops every `every` seconds and comes for them itself for `holds` seconds, `stroll` times as slow a step, and isn't hard then.
+//   spikes: `count` spike plates in its floor. Whoever steps on one bends it flat for `resets` seconds: that takes
+//     a `share` of a hero's full health, or costs the boss `cost` of its own and leaves it open, and not hard, for `stun` seconds.
+//   shards: like hurl, but nothing stays behind.
+//   wheel: every `every` seconds (`angryEvery` from half health on, the first after `first`) he spins it, for `spins`
+//     seconds. `lead` seconds in he calls the color under his own feet (country-bosses.js feltColor), `later` more each time from half
+//     health on, `latest` at most. Every other square goes up when it stops: a `share` of a hero's full health, or
+//     `cost` of his own, `stun` seconds wide open and `soft` seconds without the luck that makes him hard. A blow while it turns knocks him back a square.
+//   cages: they let out one of `types` every `every` seconds (the first after `first`), up to `most` at a time (all at
+//     once, and `angryMost`, from half health on). A piece of meat hangs on each, and again `refills` seconds after a hero took it (E).
+//     Dropped (E), it lies there for `lasts` seconds, and the beasts go for whoever is nearest to it. The boss is hard, but a
+//     bite, every `bites` seconds, costs him `cost` of his health, holds him for `holds` and softens him for `soft`.
 //   hurl, steam, blast and spores are marked for `windup` seconds and take a `share` of full health.
 //   anger: what is said at half health, if nothing else shows it. shrinks: its size after it has called help.
 export const BOSSES = {
@@ -285,6 +298,36 @@ export const BOSSES = {
         glare: { first: 4, every: 9, angryEvery: 7, warn: 1.2, angryWarn: 0.8, holds: 2.2, angryHolds: 3.2, runs: 0.4, share: 0.45, calm: 2.8 },
         anger: 'Buttercup\'s eyes go the color of old wine. Her horn will light up sooner now, and stay lit longer!',
     },
+    understudy: {
+        title: 'The Understudy',
+        intro: 'It has watched every step you took to get here. It knows the part by heart. All it needs now is for the lead to be unable to go on.',
+        theme: 'mirrors',
+        slam: { windup: 0.8, share: 0.3, recover: 1.2, cooldown: 6, angryCooldown: 4 },
+        hard: { felt: 0.08 },
+        mirror: { every: 9, holds: 5, stroll: 2 },
+        spikes: { count: 6, cost: 0.11, stun: 2.4, share: 0.15, resets: 12 },
+        shards: { windup: 1.1, share: 0.25, cooldown: 4, angryCooldown: 3.5 },
+        anger: 'The Understudy looks at you, and doesn\'t copy it. It has started to improvise!',
+    },
+    croupier: {
+        title: 'The Croupier',
+        intro: 'Red, black or gold: place yourself, please. The house always wins, because the house always knows where it is standing.',
+        theme: 'midway',
+        slam: { windup: 0.9, share: 0.3, recover: 1.4, cooldown: 6, angryCooldown: 5 },
+        hard: { felt: 0.4 },
+        wheel: { first: 2.5, every: 4.5, angryEvery: 3.5, spins: 3.4, lead: 0.4, later: 0.35, latest: 1.6, share: 0.35, cost: 0.13, stun: 2.4, soft: 5 },
+        anger: 'The Croupier loosens his collar. He will call the color later every time now!',
+    },
+    ringmaster: {
+        title: 'The Ringmaster',
+        intro: 'Ladies and gentlemen! They have not been fed since Tuesday! Please keep your hands, and any meat you may be made of, inside the ring!',
+        theme: 'midway',
+        slam: { windup: 0.9, share: 0.3, recover: 1.4, cooldown: 6, angryCooldown: 5 },
+        hard: { felt: 0.2 },
+        cages: { types: ['circusTiger', 'circusDingo'], first: 2, every: 9, most: 2, angryMost: 4, refills: 6, lasts: 6, bites: 1.1, cost: 0.04, soft: 5, holds: 0.9 },
+        anger: 'The Ringmaster cracks his whip, and every cage flies open!',
+        crowd: { type: 'beastCage', count: 4, edge: true, spread: true },
+    },
     // Every floor whose own boss isn't built yet.
     troll: {
         title: 'The Stairwell Troll',
@@ -293,7 +336,7 @@ export const BOSSES = {
 };
 
 /** The monster type that is the boss of floor `depth`. */
-export const bossKeyFor = (depth) => ({ 1: 'grubb', 2: 'nibbles', 3: 'motherClutter', 4: 'sexton', 5: 'widow', 6: 'lordLinen', 7: 'blockage', 8: 'oldRime', 9: 'hrungk', 10: 'vicar', 11: 'professor', 12: 'showrunner', 13: 'foreman', 14: 'unfinished', 15: 'brassBertha', 16: 'queenQuota', 17: 'motherMildew', 18: 'buttercup' })[depth] ?? 'troll';
+export const bossKeyFor = (depth) => ({ 1: 'grubb', 2: 'nibbles', 3: 'motherClutter', 4: 'sexton', 5: 'widow', 6: 'lordLinen', 7: 'blockage', 8: 'oldRime', 9: 'hrungk', 10: 'vicar', 11: 'professor', 12: 'showrunner', 13: 'foreman', 14: 'unfinished', 15: 'brassBertha', 16: 'queenQuota', 17: 'motherMildew', 18: 'buttercup', 19: 'understudy', 20: 'croupier', 21: 'ringmaster' })[depth] ?? 'troll';
 
 export const isBoss = (type) => Object.hasOwn(BOSSES, type.key);
 
@@ -398,7 +441,8 @@ export function runCharge(boss, { dir, bounced }, heroes, dungeon, isSolid, now,
     return { hit: null, crash: true, steps, bounces: false };
 }
 
-function chargeCost(boss, share) {
+/** What running into something, or something of the room's, costs a boss: a share of its full health, but never the last of it. */
+export function chargeCost(boss, share) {
     boss.hp = Math.max(1, boss.hp - Math.round(boss.type.maxHp * share)); // the last blow is always a hero's
     boss.lastHp = boss.hp;
 }
@@ -464,6 +508,9 @@ export function isHard(boss, monsters, now) {
 export function hardWords(key) {
     if (BOSSES[key].forge) return ['Cold iron: blows bounce off', 'Cold iron barely feels it (#). Heat it at a forge!'];
     if (BOSSES[key].roots) return ['Rooted: blows sink in and do nothing', 'The mold closes over the cut (#). Cut her roots!'];
+    if (BOSSES[key].mirror) return ['Copying you: blows pass through', 'It is only a reflection (#). Walk it onto the spikes!'];
+    if (BOSSES[key].wheel) return ['Lucky: most blows only graze him', 'Pure luck: it only grazes him (#). Leave him on a losing color!'];
+    if (BOSSES[key].cages) return ['His whip keeps every blow off', 'His whip catches most of it (#). Set his beasts on him!'];
     return ['Armored in brass: blows bounce off', 'Her shell turns most of it aside (#). Plug the vents!'];
 }
 
@@ -485,7 +532,7 @@ export function burnBoss(boss, now) {
     Object.assign(boss, { riding: false, feedUntil: now, openUntil: now + stun, busyUntil: now + stun }); // one helping, and the belts turn back
 }
 
-/** What stays behind after a marked attack (`what`: hurl, steam, blast or spores) lands on `squares`. */
+/** What stays behind after a marked attack (`what`: hurl, steam, blast, spores or shards) lands on `squares`. */
 export function settleMarked(boss, what, squares, now) {
     const attack = BOSSES[boss.type.key][what];
     if (what === 'hurl') boss.embers = [...(boss.embers ?? []), ...squares.map(({ i, j }) => ({ i, j, until: now + attack.burns }))];

@@ -179,9 +179,9 @@ export class FloorRoom {
 
         const heroes = [...this.players.values()].map((p) => ({
             i: p.state.cell.i, j: p.state.cell.j, dead: p.state.dead, id: p.id,
-            sight: Math.max(1, MONSTER_SIGHT - itemBonus(p.hero, 'stealth')),
+            sight: Math.max(1, MONSTER_SIGHT - itemBonus(p.hero, 'stealth')), meat: p.state.meat,
         }));
-        const floor = { dungeon: this.dungeon, monsters: this.monsters, isSafe: (i, j) => this.isSafe(i, j), isMerchant: (i, j) => this.isMerchant(i, j), inArena: (i, j) => this.inArena(i, j), bossPost: this.plan.bossPost, stairs: this.plan.stairs, webs: this.plan.webs, waters: this.waters, platform: this.platform, belts: this.plan.belts, bossRoom: this.plan.bossRoom };
+        const floor = { dungeon: this.dungeon, monsters: this.monsters, isSafe: (i, j) => this.isSafe(i, j), isMerchant: (i, j) => this.isMerchant(i, j), inArena: (i, j) => this.inArena(i, j), bossPost: this.plan.bossPost, stairs: this.plan.stairs, webs: this.plan.webs, waters: this.waters, platform: this.platform, belts: this.plan.belts, spikes: this.plan.spikes, bossRoom: this.plan.bossRoom };
         this.burnFires(out);
         this.soakEveryone();
         const steps = [];
@@ -198,7 +198,7 @@ export class FloorRoom {
             else if (type === 'call') this.callHelp(m, event.squares, event.gone, out);
             else if (type === 'charge') this.windUpCharge(m, event, out);
             else if (type === 'hide') out.push(['all', { t: 'monster', ev: 'hide', id: m.id, moves: event.moves }]);
-            else if (type === 'raise') this.helpArrives((BOSSES[m.type.key].coffins ?? BOSSES[m.type.key].larder).type, event.squares, out);
+            else if (type === 'raise') this.helpArrives(event.kind ?? (BOSSES[m.type.key].coffins ?? BOSSES[m.type.key].larder).type, event.squares, out);
             else if (type === 'spin') this.spinWebs(event.squares, out);
             else if (type === 'drop') this.windUpDrop(m, event.squares, out);
             else if (type === 'frost') this.windUpFrost(m, event.squares, out);
@@ -216,6 +216,11 @@ export class FloorRoom {
             else if (type === 'glare') out.push(['all', { t: 'monster', ev: 'glare', id: m.id, warn: event.warn, holds: event.holds }]);
             else if (type === 'gallop') this.windUpGallop(m, event.hero, out);
             else if (type === 'nuzzle') out.push(['all', { t: 'monster', ev: 'nuzzle', id: m.id, i: m.i, j: m.j }]);
+            else if (type === 'copies') out.push(['all', { t: 'monster', ev: 'copies', id: m.id, target: event.hero.id }]);
+            else if (type === 'pricked') this.prick(m, event, out);
+            else if (type === 'called') out.push(['all', { t: 'monster', ev: 'called', id: m.id, color: event.color, seconds: event.seconds, squares: event.squares.map(({ i, j }) => [i, j]) }]);
+            else if (type === 'payout') this.payOut(m, event, out);
+            else if (type === 'maul') out.push(['all', { t: 'monster', ev: 'maul', id: m.id, target: event.boss.id, hp: event.boss.hp }]);
             else if (type === 'calmed') this.calmBoss(m, out);
             else out.push(['all', { t: 'monster', ev: type, id: m.id }]);
         });
@@ -381,6 +386,7 @@ export class FloorRoom {
         if (monster.type.disguise && revealMonster(monster, this.time)) out.push(['all', { t: 'monster', ev: 'reveal', id: monster.id }]);
         if (monster.hidden) amount += this.findBoss(monster, out);
         monster.hp -= amount;
+        if (monster.wheel && by !== null && monster.hp > 0) this.shoveBoss(monster, by, out);
         if (by !== null && isBoss(monster.type)) (monster.fighters ??= new Set()).add(by);
         if (announce) out.push(['all', { t: 'struck', by, monster: monster.id, hit: true, damage: amount, hp: Math.max(0, monster.hp), source }]);
         if (monster.hp > 0) return;
@@ -642,7 +648,7 @@ export class FloorRoom {
     }
 
     monsterList() {
-        return this.monsters.map((m) => ({ id: m.id, type: m.type.key, i: m.i, j: m.j, hp: m.hp, maxHp: m.type.maxHp, awake: m.awake, entered: m.entered || undefined, hidden: m.hidden || undefined, shut: m.shut || undefined, down: m.down || undefined, aloft: m.aloft || undefined, furious: m.furious || undefined, called: m.called || undefined, round: m.round || undefined, angered: m.angered || undefined, burst: m.burst || undefined, bulk: m.bulk, laden: m.laden || undefined, mold: m.mold, dead: m.dead }));
+        return this.monsters.map((m) => ({ id: m.id, type: m.type.key, i: m.i, j: m.j, hp: m.hp, maxHp: m.type.maxHp, awake: m.awake, entered: m.entered || undefined, hidden: m.hidden || undefined, shut: m.shut || undefined, down: m.down || undefined, aloft: m.aloft || undefined, furious: m.furious || undefined, called: m.called || undefined, round: m.round || undefined, angered: m.angered || undefined, burst: m.burst || undefined, bulk: m.bulk, laden: m.laden || undefined, mold: m.mold, meat: m.meat && [m.meat.i, m.meat.j], dead: m.dead }));
     }
 }
 

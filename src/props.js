@@ -583,3 +583,53 @@ export function createMoldPatches(size) {
     group.show([]);
     return group;
 }
+
+/** A plate of spikes in the floor. raise(up) puts them up or flat, and update(dt) moves them there. */
+export function createSpikePlate(size) {
+    const group = new THREE.Group();
+    const iron = lambert(0x2c2e34);
+    part(group, new THREE.BoxGeometry(size * 0.86, 0.04, size * 0.86), iron, 0, 0.03, 0);
+    const rim = new THREE.MeshLambertMaterial({ color: 0x8a2420, emissive: 0x3a0804 });
+    for (const [x, z, w, d] of [[0, 1, 1, 0], [0, -1, 1, 0], [1, 0, 0, 1], [-1, 0, 0, 1]]) {
+        part(group, new THREE.BoxGeometry(w ? size * 0.9 : 0.07, 0.06, d ? size * 0.9 : 0.07), rim, x * size * 0.43, 0.04, z * size * 0.43);
+    }
+    const spikes = new THREE.Group();
+    const steel = new THREE.MeshPhongMaterial({ color: 0xc8d0dc, shininess: 90, specular: 0xffffff });
+    for (let k = 0; k < 16; k++) part(spikes, new THREE.ConeGeometry(0.085, 0.55, 6).translate(0, 0.27, 0), steel, ((k % 4) - 1.5) * size * 0.2, 0.04, (Math.floor(k / 4) - 1.5) * size * 0.2);
+    group.add(spikes);
+    let up = false;
+    spikes.scale.y = 0.08;
+    return {
+        group,
+        raise: (value) => (up = value),
+        update: (dt) => (spikes.scale.y += ((up ? 1 : 0.08) - spikes.scale.y) * Math.min(1, dt * 12)),
+    };
+}
+
+const FELT_COLORS = { red: 0xb01c28, black: 0x16161c, gold: 0xc8b43c };
+
+/** One square of the Croupier's floor in `color` (country-bosses.js FELT), with a brass line around it. light('wins' | 'loses' | null) shows how it did. */
+export function createFelt(size, color) {
+    const group = new THREE.Group();
+    part(group, new THREE.PlaneGeometry(size, size).rotateX(-Math.PI / 2), lambert(0x8a6a28), 0, 0.012, 0);
+    const cloth = new THREE.MeshLambertMaterial({ color: FELT_COLORS[color] });
+    part(group, new THREE.PlaneGeometry(size * 0.93, size * 0.93).rotateX(-Math.PI / 2), cloth, 0, 0.022, 0);
+    // Once a color is called the winning squares shine and the others go dark.
+    group.light = (state) => {
+        cloth.color.setHex(FELT_COLORS[color]).multiplyScalar(state === 'loses' ? 0.18 : 1);
+        cloth.emissive.setHex(state === 'wins' ? { red: 0x90101c, black: 0x3c3c5c, gold: 0x906408 }[color] : 0);
+    };
+    return group;
+}
+
+/** A haunch of meat with the bone still in it, lying on its side. */
+export function createHaunch() {
+    const group = new THREE.Group();
+    const meat = part(group, new THREE.SphereGeometry(0.24, 14, 10), new THREE.MeshPhongMaterial({ color: 0xc0483a, shininess: 40, specular: 0x6a3028, emissive: 0x300806 }), 0.06, 0, 0);
+    meat.scale.set(1.35, 0.85, 0.95);
+    part(group, new THREE.SphereGeometry(0.15, 10, 8), lambert(0xf0d8c0), 0.32, 0, 0).scale.set(0.5, 0.9, 1);
+    const bone = lambert(0xf4ecd8);
+    part(group, new THREE.CylinderGeometry(0.04, 0.05, 0.4, 8).rotateZ(Math.PI / 2), bone, -0.38, 0, 0);
+    for (const z of [-0.05, 0.05]) part(group, new THREE.SphereGeometry(0.06, 8, 6), bone, -0.58, 0, z);
+    return group;
+}

@@ -12,6 +12,7 @@ import {
     WALK_SPEED_PER_LEG, RUN_SPEED_PER_LEG,
 } from './generated-characters.js';
 import { MONSTER_TYPES, livesOn } from './combat.js';
+import { createHaunch } from './props.js';
 import { themedBuilders } from './themed-monsters.js';
 import { deepBuilders } from './deep-models.js';
 
@@ -874,6 +875,115 @@ function createHardHat() {
     return hat;
 }
 
+// The Ringmaster's top hat, and the Croupier's green eyeshade.
+function createTopHat() {
+    const silk = new THREE.MeshPhongMaterial({ color: 0x1a1418, shininess: 70, specular: 0x6a6470 });
+    const hat = new THREE.Group();
+    part(hat, new THREE.CylinderGeometry(0.3, 0.3, 0.02, 20), silk);
+    part(hat, new THREE.CylinderGeometry(0.2, 0.17, 0.34, 18), silk, 0, 0.17, 0);
+    part(hat, new THREE.CylinderGeometry(0.178, 0.174, 0.06, 18), lambert(0xc02030), 0, 0.05, 0);
+    return hat;
+}
+function createVisor() {
+    const hat = new THREE.Group();
+    part(hat, new THREE.TorusGeometry(0.15, 0.022, 6, 20).rotateX(Math.PI / 2), lambert(0x203028));
+    part(hat, new THREE.CylinderGeometry(0.25, 0.25, 0.012, 18, 1, false, -Math.PI / 2, Math.PI), new THREE.MeshPhongMaterial({ color: 0x28b060, transparent: true, opacity: 0.75, side: THREE.DoubleSide }), 0, 0, 0.03);
+    return hat;
+}
+const HATS = { hard: createHardHat, top: createTopHat, visor: createVisor };
+
+// The Understudy where there is no hero to copy (the monster gallery): a faceless figure of silvered glass.
+BUILDERS.understudy = (body) => {
+    const glass = new THREE.MeshPhongMaterial({ color: 0x9ab8d8, shininess: 160, specular: 0xffffff });
+    const legs = [-1, 1].map((side) => {
+        const hip = joint(body, side * 0.12, 0.88, 0);
+        part(hip, new THREE.CapsuleGeometry(0.09, 0.66, 4, 10), glass, 0, -0.42, 0);
+        return hip;
+    });
+    part(body, new THREE.CapsuleGeometry(0.2, 0.42, 6, 14), glass, 0, 1.18, 0);
+    part(body, new THREE.SphereGeometry(0.15, 16, 12), glass, 0, 1.68, 0);
+    const arms = [-1, 1].map((side) => {
+        const shoulder = joint(body, side * 0.28, 1.4, 0);
+        part(shoulder, new THREE.CapsuleGeometry(0.065, 0.56, 4, 8), glass, 0, -0.32, 0);
+        return shoulder;
+    });
+    part(arms[1], new THREE.BoxGeometry(0.06, 0.02, 0.9), glass, 0, -0.66, 0.4);
+    return {
+        height: 1.85,
+        weapon: arms[1],
+        idle: (t, b, walk = 0) => {
+            legs.forEach((leg, n) => (leg.rotation.x = Math.sin(t * 9 + n * Math.PI) * 0.6 * walk));
+            arms[0].rotation.x = Math.sin(t * 9) * 0.5 * walk;
+        },
+    };
+};
+
+/** A hero (createWarrior's) dressed as a monster: the same moves, in the colors of a mirror. */
+export function createDouble(warrior) {
+    const { group } = warrior;
+    const lights = [];
+    const materials = [];
+    group.traverse((o) => {
+        if (o.isLight) lights.push(o);
+        if (!o.isMesh || !o.material.color || o.material.isMeshBasicMaterial || o.material.isShaderMaterial) return;
+        o.material = o.material.clone();
+        o.material.color.lerp(new THREE.Color(0x86a8d8), 0.65);
+        if (o.material.emissive) materials.push(o.material);
+    });
+    for (const light of lights) light.removeFromParent(); // more lights would recompile every shader in the scene
+    const { bar, set: setBar } = healthBar(group, 2.1);
+    const glowing = (r, g, b) => { for (const m of materials) m.emissive.setRGB(r, g, b); };
+    let heat = 0;
+    let gone = -1;
+    return {
+        group,
+        update: (dt, camera, moving) => {
+            warrior.update(dt, moving);
+            if (heat > 0) glowing(0.35 * heat, 0.08 * heat, 0.05 * heat);
+            else if (gone < 0) glowing(0.03, 0.06, 0.12);
+            if (gone >= 0) {
+                gone += dt;
+                bar.visible = false;
+                group.scale.setScalar(Math.max(0.01, 1 - Math.max(0, gone - 1.2) * 2));
+            }
+            bar.quaternion.setFromAxisAngle(UP, -group.rotation.y).multiply(camera.quaternion);
+        },
+        attack: () => warrior.attack(),
+        hurt: (hpFraction) => {
+            setBar(hpFraction);
+            if (hpFraction < 1) warrior.hurt();
+        },
+        die: () => {
+            gone = 0;
+            heat = 0;
+            warrior.die();
+        },
+        isGone: () => gone >= 1.7,
+        setHeat: (value) => (heat = value),
+    };
+}
+
+// One of the Ringmaster's cages: iron bars on a painted cart, with a haunch of meat on the door.
+BUILDERS.beastCage = (body) => {
+    const iron = lambert(0x4a4c52);
+    const red = lambert(0xa82028);
+    const gold = lambert(0xd8a830);
+    part(body, new THREE.BoxGeometry(1.5, 0.22, 1.5), red, 0, 0.22, 0);
+    part(body, new THREE.BoxGeometry(1.6, 0.2, 1.6), red, 0, 1.75, 0);
+    for (const y of [0.36, 1.62]) part(body, new THREE.BoxGeometry(1.56, 0.05, 1.56), gold, 0, y, 0);
+    for (let k = 0; k < 24; k++) {
+        const along = -0.68 + (k % 6) * 0.272;
+        const [x, z] = [[along, 0.68], [along, -0.68], [0.68, along], [-0.68, along]][Math.floor(k / 6)];
+        part(body, new THREE.CylinderGeometry(0.028, 0.028, 1.3, 6), iron, x, 1, z);
+    }
+    [-0.6, 0.6].forEach((x) => [-0.6, 0.6].forEach((z) => part(body, new THREE.CylinderGeometry(0.16, 0.16, 0.1, 12).rotateZ(Math.PI / 2), gold, x, 0.14, z)));
+    const meat = createHaunch();
+    meat.position.set(0, 1.05, 0.85);
+    meat.rotation.x = Math.PI / 2;
+    body.add(meat);
+    return { height: 2, weapon: null, setLid: (taken) => (meat.visible = !taken), idle: (t) => (meat.rotation.z = Math.sin(t * 2) * 0.12) };
+};
+
 // ---- Creatures from the Dungeon Crawler Carl books ----
 
 Object.assign(BUILDERS, {
@@ -1602,8 +1712,8 @@ export const BAT = 'vampireBat'; // what the Vicar crosses his room as
 export function floorMonsterModelPaths(depth, available) {
     const have = new Set(available);
     // The floor's boss and everyone in its fight, whatever floor their models are from.
-    const { crowd, calls, coffins, larder, partner, rounds, flit } = BOSSES[bossKeyFor(depth)];
-    const cast = new Set([bossKeyFor(depth), partner, crowd?.type, calls?.type, coffins?.type, larder?.type, ...(rounds ?? []).map((round) => round.guest), flit?.to === 'dark' && BAT].filter(Boolean)
+    const { crowd, calls, coffins, larder, cages, partner, rounds, flit } = BOSSES[bossKeyFor(depth)];
+    const cast = new Set([bossKeyFor(depth), partner, crowd?.type, calls?.type, coffins?.type, larder?.type, ...(cages?.types ?? []), ...(rounds ?? []).map((round) => round.guest), flit?.to === 'dark' && BAT].filter(Boolean)
         .flatMap((key) => [key, MONSTER_TYPES[key].look, MONSTER_TYPES[key].kin].filter(Boolean)));
     return Object.values(MONSTER_TYPES)
         .filter((type) => type.key === 'troll' || cast.has(type.key) || livesOn(type, depth))
@@ -1628,7 +1738,7 @@ export function createTypeModel(type, body = 'male') {
     const own = type.kin ?? type.key;
     const made = ownModelPaths(type, body).some(hasGeneratedModel);
     const model = createMonsterModel(made ? own : type.look ?? type.key, type.stepSeconds, body);
-    if (type.hat && !made) wearHat(model.group);
+    if (type.hat && !made) wearHat(model.group, type.hat);
     const load = type.carries && createLoad();
     const size = made ? (type.kin ? type.size / MONSTER_TYPES[type.kin].size : 1) : type.size ?? 1;
     if (size !== 1) for (const part of model.group.children) part.scale.multiplyScalar(size), part.position.multiplyScalar(size);
@@ -1650,7 +1760,7 @@ function createLoad() {
 /** The files a model made for `type` itself (or its `kin`) may be in, best first. */
 export const ownModelPaths = (type, body) => generatedMonsterPaths(type.kin ?? type.key, body);
 
-function wearHat(group) {
+function wearHat(group, kind) {
     const [character] = group.children;
     const head = character.getObjectByName('Head');
     if (!head) return;
@@ -1658,7 +1768,7 @@ function wearHat(group) {
     const top = character.worldToLocal(head.getWorldPosition(new THREE.Vector3()));
     const crown = character.getObjectByName('HeadTop_End');
     const lift = crown ? character.worldToLocal(crown.getWorldPosition(new THREE.Vector3())).y - top.y : 0.2;
-    attachAtRest(character, 'Head', createHardHat(), top.add(new THREE.Vector3(0, lift, 0.02)));
+    attachAtRest(character, 'Head', HATS[kind](), top.add(new THREE.Vector3(0, lift, 0.02)));
 }
 
 /**

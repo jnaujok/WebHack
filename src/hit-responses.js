@@ -125,6 +125,12 @@ export const HIT_RESPONSES = {
     motherMildew: { kind: 'dust', colors: [0xe0c848, 0xb89a28, 0x8a7a30] },
     rootKnot: { kind: 'slime', colors: [0x6a5a28, 0xb89a28, 0x4a3a20] },
     buttercup: { kind: 'blood', colors: DARK_RED },
+    understudy: { kind: 'chips', colors: [0xe8f4ff, 0xa8c8e8, 0x6888b0] }, // it breaks like a mirror
+    croupier: { kind: 'blood', colors: RED },
+    ringmaster: { kind: 'blood', colors: TROLL },
+    circusTiger: { kind: 'blood', colors: RED },
+    circusDingo: { kind: 'blood', colors: RED },
+    beastCage: { kind: 'chips', colors: [0x4a4c52, 0x8a5a2a, 0xc04a3a] },
     troll: { kind: 'blood', colors: TROLL },
     // The deep floors (deep-monsters.js)
     slagling: { kind: 'chips', colors: [0x5a1a08, 0xd04a10, 0xffc050] }, // slag

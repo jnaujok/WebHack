@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>WebHack: Rogues' Gallery</title>
+    <style>
+        body { margin: 0; background: #14110f; color: #e8e0d0; font: 14px/1.4 system-ui, sans-serif; }
+        #bar { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; padding: 10px 20px; background: #1f1a17; border-bottom: 1px solid #3a302a; }
+        h1 { margin: 0; font: 600 22px Georgia, serif; color: #f0e6d2; }
+        #bar p { margin: 0; color: #a89a84; }
+        #bar label { margin-left: auto; }
+        a { color: #f0c060; }
+        button, select { font: inherit; padding: 6px 14px; border: 1px solid #4a3e35; border-radius: 4px; background: #2a231f; color: #e8e0d0; cursor: pointer; }
+        button:hover, select:hover { background: #3a302a; }
+        button:focus-visible, select:focus-visible, .cell:focus-visible { outline: 2px solid #f0c060; outline-offset: 1px; }
+        main { position: relative; padding: 0 20px 40px; }
+        #view { position: absolute; left: 0; top: 0; z-index: 1; pointer-events: none; }
+        h2 { margin: 28px 0 10px; font: 600 20px Georgia, serif; color: #f0e6d2; }
+        h2 span { margin-left: 10px; font: 14px system-ui, sans-serif; color: #a89a84; }
+        .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
+        .cell { border: 1px solid #332a25; border-radius: 6px; background: #1f1a17; cursor: pointer; overflow: hidden; }
+        .cell.boss { border-color: #b8863a; }
+        .stage { height: 190px; background: radial-gradient(ellipse at 50% 60%, #4a4038, #26201c 75%); touch-action: pan-y; }
+        .about { padding: 8px 10px 10px; }
+        .name { font-weight: 600; color: #f0e6d2; }
+        .cell.boss .name { color: #f0c060; }
+        /* The close-up: a backdrop that takes the drags, the shared canvas over it, then the panels. */
+        #backdrop { position: fixed; inset: 0; z-index: 10; background: radial-gradient(ellipse at 50% 55%, #4a4038, #14110f 80%); cursor: grab; touch-action: none; }
+        #backdrop:active { cursor: grabbing; }
+        body.close-up { overflow: hidden; }
+        body.close-up #view { z-index: 11; }
+        #card, #tools { position: fixed; z-index: 12; padding: 12px 16px; border: 1px solid #3a302a; border-radius: 6px; background: rgba(31, 26, 23, 0.92); }
+        #card { left: 20px; top: 20px; width: min(300px, calc(100vw - 74px)); }
+        #card h2 { margin: 0 0 4px; }
+        #card p { margin: 6px 0 0; color: #c8bca8; }
+        #tools { left: 50%; bottom: 20px; transform: translateX(-50%); display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 16px; width: max-content; max-width: calc(100vw - 74px); }
+        #tools > div { display: flex; gap: 6px; }
+        [hidden] { display: none !important; }
+        .facts { font-size: 12px; color: #b8aa94; }
+    </style>
+    <script type="importmap">
+        { "imports": { "three": "/node_modules/three/build/three.module.js", "three/addons/": "/node_modules/three/examples/jsm/" } }
+    </script>
+</head>
+<body>
+    <header id="bar">
+        <h1>Rogues' Gallery</h1>
+        <p>Each monster is under the first floor it appears on. Drag one to turn it, click it for a closer look.</p>
+        <label>Animation
+            <select class="moves">
+                <option value="idle">Idle</option>
+                <option value="move">Walk, run or fly</option>
+                <option value="attack">Attack</option>
+                <option value="hurt">Flinch</option>
+                <option value="die">Die</option>
+            </select>
+        </label>
+        <a href="/">Play WebHack</a>
+    </header>
+    <main><canvas id="view"></canvas><div id="floors"></div></main>
+    <div id="backdrop" hidden></div>
+    <section id="card" aria-live="polite" hidden><h2></h2><div class="facts"></div><p class="stats"></p><p class="intro"></p><p class="facts">Drag to turn, scroll or pinch to zoom, right-drag to move. Each floor square is 1 m.</p></section>
+    <div id="tools" hidden>
+        <label>Animation
+            <select class="moves">
+                <option value="idle">Idle</option>
+                <option value="move">Walk, run or fly</option>
+                <option value="attack">Attack</option>
+                <option value="hurt">Flinch</option>
+                <option value="die">Die</option>
+            </select>
+        </label>
+        <div>
+            <button id="previous">Previous (←)</button>
+            <button id="next">Next (→)</button>
+            <button id="close">Close (Esc)</button>
+        </div>
+    </div>
+    <script type="module" src="/src/gallery-page.js"></script>
+</body>
+</html>

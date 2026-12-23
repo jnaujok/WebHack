@@ -115,6 +115,11 @@ Each dungeon has a leaderboard (deepest floor, then monsters killed) on the char
 The server saves it in `data/leaderboard.json` (beside the program in a release, or set
 `WEBHACK_DATA` to use another folder), so it survives restarts. Delete that file to start over.
 
+## The Rogues' Gallery
+
+**Rogues' Gallery** on the title screen (`/gallery.html`) shows every monster, alive and moving, in a
+grid by the first floor it appears on. Click one for a closer look: drag to turn it, scroll to zoom.
+
 ## Playing on a phone
 
 On a touch screen the game shows an on-screen movement pad and action buttons.
@@ -187,6 +192,7 @@ src/                Game code (ES modules loaded directly by the browser)
   dungeon.js        Level generation
   combat.js         Combat rules
   monsters.js       Monster definitions
+  gallery-page.js   The Rogues' Gallery (/gallery.html); gallery.js works out its grid
   inventory.js      Inventory and hotbar
   touch-controls.js On-screen controls for phones and tablets
   models.js         Model loading and animation helpers

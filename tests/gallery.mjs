@@ -14,18 +14,18 @@ const check = (ok, message) => {
 const floors = monstersByFloor();
 const shown = floors.flatMap(({ depth, monsters }) => monsters.map((m) => ({ ...m, depth })));
 const keys = shown.map((m) => m.type.key);
-const expected = Object.values(MONSTER_TYPES).filter((t) => !t.prop).map((t) => t.key);
+const expected = Object.values(MONSTER_TYPES).filter((t) => !t.prop && t.key !== 'troll').map((t) => t.key);
 check(new Set(keys).size === keys.length, 'no monster is listed twice');
 check(expected.every((k) => keys.includes(k)) && keys.length === expected.length, 'every monster is listed, and no furniture');
 check(floors.every((f, n) => f.monsters.length && (!n || f.depth > floors[n - 1].depth)), 'floors go down in order, none empty');
 for (const m of shown) {
     if (m.role === 'wild') check(m.depth === spawnDepths(m.type).min && m.max === spawnDepths(m.type).max, `${m.type.key} is under its first floor`);
     if (m.role === 'boss') check([bossKeyFor(m.depth), BOSSES[bossKeyFor(m.depth)].partner].includes(m.type.key), `${m.type.key} is under the floor it guards`);
-    if (m.role === 'helper') check(!!BOSSES[m.boss], `${m.type.key} has the boss it helps`);
+    if (m.role === 'helper' && !m.type.key.startsWith('guest')) check(!!BOSSES[m.boss], `${m.type.key} has the boss it helps`);
 }
 const under = (key) => shown.find((m) => m.type.key === key);
 check(under('graveSkeleton').depth === 4 && under('graveSkeleton').boss === 'sexton', 'grave skeletons are the Sexton\'s');
-check(under('troll').max === Infinity, 'the troll guards every floor below the last boss with a fight of its own');
+check(!under('troll') && under('guestGerbil').depth === 26 && under('guestGerbil').max === Infinity, 'no more stand-in troll, and the guest stars come in with the reruns');
 check(floorsText({ min: 1, max: Infinity }) === 'Every floor', 'every floor');
 check(floorsText({ min: 10, max: Infinity }) === 'Floors 10 and below', 'from a floor down');
 check(floorsText({ min: 4, max: 4 }) === 'Floor 4' && floorsText({ min: 2, max: 17 }) === 'Floors 2 to 17', 'one floor, and a range');

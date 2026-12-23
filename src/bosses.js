@@ -385,7 +385,7 @@ export const BOSSES = {
         rules: { first: 2.5, every: 6.5, angryEvery: 6, reads: 1.9, angryReads: 1.8, holds: 3, share: 0.3, reels: 1.2, soft: 5.5, lies: 0.6 },
         anger: 'The Warden straightens his collar and smiles. From now on, when he asks nicely, he is lying!',
     },
-    // Every floor whose own boss isn't built yet.
+    // The stand-in below the Warden before the reruns (reruns.js). Saves made there still have him.
     troll: {
         title: 'The Stairwell Troll',
         intro: 'It guards the stairs. It has not been told why. Nobody has dared to ask.',

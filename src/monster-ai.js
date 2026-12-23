@@ -67,10 +67,11 @@
 //   { type: 'angered', monster }                  passed half health, and will act differently (`anger`)
 //   { type: 'calmed', monster }                   every hero left: it is home, healed and asleep
 // Several heroes can share a floor: each monster goes after the nearest one it may reach.
+import { callsOf, twistOf, twistedSlam } from './reruns.js';
 import { canMove } from './dungeon.js';
 import { canSee, canReach, stepTowards, monsterDecision } from './combat.js';
 import {
-    ALOFT, BOSSES, CALM_SECONDS, slamSquares, slamOf, helpSquares, chargePath, shuffleSquares, dropSquares, partnerOf, isFurious, healingRate, floodSquares, movesOf, inTheDark, booksLeft, boltSquares, isHard, turnBelts, burnBoss, pilesLeft, feed,
+    ALOFT, BOSSES, CALM_SECONDS, slamSquares, helpSquares, chargePath, shuffleSquares, dropSquares, partnerOf, isFurious, healingRate, floodSquares, movesOf, inTheDark, booksLeft, boltSquares, isHard, turnBelts, burnBoss, pilesLeft, feed,
 } from './bosses.js';
 import { shiftBelts } from './belts.js';
 import { isImprovising, maulBoss, preyOf, runCages, runMirror, runWheel } from './country-bosses.js';
@@ -126,17 +127,20 @@ function fleeStep(floor, monster, hero, now, isBlocked, act, isWater) {
     step(monster, best.di, best.dj, now, act, true, isWater(monster.i + best.di, monster.j + best.dj));
 }
 
-// A boss that has lost its shell does everything quicker.
-const pace = (monster) => (monster.burst ? BOSSES[monster.type.key].blast.quick : 1);
+// A boss that has lost its shell does everything quicker, and so does one in a rerun at double speed.
+const pace = (monster) => (monster.burst ? BOSSES[monster.type.key].blast.quick : 1) * (twistOf(monster)?.pace ?? 1);
 
 /** Seconds a step takes `type` on a square of open water, or of anything else. */
 export const stepTime = (type, inWater) => (inWater && type.swim) || type.stepSeconds;
+
+/** Seconds a step takes `monster` itself, as fast as it is just now. */
+export const strideTime = (monster, inWater) => stepTime(monster.type, inWater) * pace(monster);
 
 function step(monster, di, dj, now, act, fleeing = false, inWater = false) {
     monster.i += di;
     monster.j += dj;
     monster.facing = Math.atan2(di, dj);
-    monster.busyUntil = now + stepTime(monster.type, inWater) * pace(monster) * (BOSSES[monster.type.key]?.mirror?.stroll ?? 1);
+    monster.busyUntil = now + strideTime(monster, inWater) * (BOSSES[monster.type.key]?.mirror?.stroll ?? 1);
     act({ type: 'step', monster, di, dj, fleeing });
 }
 
@@ -591,7 +595,7 @@ function hurlAt(floor, m, what, exposed, now, act) {
     const hurl = BOSSES[m.type.key][what];
     const mark = now >= (m.hurlAt ?? 0) && nearest(m, exposed.filter((h) => floor.inArena(h.i, h.j)));
     if (!mark) return false;
-    m.hurlAt = now + hurl.windup + (m.angered && hurl.angryCooldown ? hurl.angryCooldown : hurl.cooldown);
+    m.hurlAt = now + hurl.windup + (m.angered && hurl.angryCooldown ? hurl.angryCooldown : hurl.cooldown) * pace(m);
     m.busyUntil = now + hurl.windup + 0.6;
     m.facing = Math.atan2(mark.i - m.i, mark.j - m.j);
     act({ type: 'marked', monster: m, what, squares: dropSquares(floor.dungeon, mark) });
@@ -649,7 +653,7 @@ function aimBolt(floor, m, bolt, angry, exposed, now, act) {
         const dir = [Math.sign(h.i - m.i), Math.sign(h.j - m.j)];
         const squares = boltSquares(floor.dungeon, m, dir, bolt.range, floor.monsters);
         if (!squares.some((q) => q.i === h.i && q.j === h.j)) continue;
-        m.boltReadyAt = now + (angry ? bolt.angryCooldown : bolt.cooldown);
+        m.boltReadyAt = now + (angry ? bolt.angryCooldown : bolt.cooldown) * pace(m);
         m.busyUntil = now + bolt.windup + 0.5;
         m.facing = Math.atan2(...dir);
         act({ type: 'bolt', monster: m, squares });
@@ -714,8 +718,9 @@ function bossTurn(floor, m, exposed, now, isBlocked, act) {
     const { dungeon } = floor;
     const { rounds } = BOSSES[m.type.key];
     if (rounds && !m.returning && nextRound(floor, m, rounds, now, isBlocked, act)) return true;
-    const { slam: hasSlam, calls, charge, hide, coffins, webs, climb, bath, frost, flood, anger, snuff, flit, bolt, hurl, spores, shards, stomp, larder } = movesOf(m);
-    const slam = hasSlam && slamOf(m);
+    const calls = callsOf(m);
+    const { slam: hasSlam, charge, hide, coffins, webs, climb, bath, frost, flood, anger, snuff, flit, bolt, hurl, spores, shards, stomp, larder } = movesOf(m);
+    const slam = hasSlam && twistedSlam(m);
     if (m.returning) {
         const home = (!hide && floor.bossPost) || m; // one that hides lies down wherever it is
         if (m.aloft) Object.assign(m, { i: home.i, j: home.j, aloft: false });
@@ -748,7 +753,7 @@ function bossTurn(floor, m, exposed, now, isBlocked, act) {
     if (calls && angry && !m.called) {
         m.called = true; // once per floor, even if it calms down and heals
         m.busyUntil = now + 1.2;
-        const hatching = floor.monsters.filter((o) => o.type.prop && !o.dead).slice(0, calls.count);
+        const hatching = hide ? floor.monsters.filter((o) => o.type.prop && !o.dead).slice(0, calls.count) : []; // her chests
         for (const chest of hatching) chest.dead = true;
         const squares = [...hatching.map(({ i, j }) => ({ i, j })), ...helpSquares(dungeon, m, calls.count - hatching.length, isBlocked)];
         act({ type: 'call', monster: m, squares, gone: hatching.map((o) => o.id) });

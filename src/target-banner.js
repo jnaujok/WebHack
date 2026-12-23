@@ -3,6 +3,7 @@
 // or that last went for you, else the nearest awake one you can see. These are FloorMap methods
 // (app.js adds them to the class), so `this` is the game.
 import { isWet } from './water.js';
+import { twistOf } from './reruns.js';
 import { BOSSES, booksLeft, bulkOf, hardWords, healingRate, isBoss, isOpen, partnerOf } from './bosses.js';
 import { BREATHS, breathWords } from './combat-rules.js';
 
@@ -116,7 +117,7 @@ export const targetBannerMethods = {
         const books = boss && BOSSES[m.type.key].soul ? booksLeft(this.monsters).length : 0;
         if (books) conditions.push(`${books} soul book${books > 1 ? 's' : ''} left`);
         if (boss && m.hp < m.type.maxHp && healingRate(m, this.waters, this.time)) conditions.push(BOSSES[m.type.key].bath ? 'Healing in the water' : 'Healing');
-        const state = [...(boss ? [`${this.bossRank()} boss`] : []), doing, ...conditions].join(' · ');
+        const state = [...(boss ? [`${this.bossRank()} boss${m.twist ? ` · ${twistOf(m).name}` : ''}`] : []), doing, ...conditions].join(' · ');
         banner.hidden = false;
         banner.classList.toggle('boss', boss);
         const shown = banner.dataset; // only touch the page when something changed

@@ -369,7 +369,10 @@ class FloorMap {
             if (this.move) {
                 this.move.t = Math.min(this.move.t + dt / (this.move.seconds ?? STEP_SECONDS), 1);
                 this.player.position.lerpVectors(this.move.from, this.move.to, this.move.t);
-                if (this.move.t === 1) this.move = null;
+                if (this.move.t === 1) {
+                    this.move = null;
+                    this.slideOn();
+                }
             }
             if (!this.move && this.heldKeys.length) {
                 this.tryMove(...DIRECTIONS[this.heldKeys[this.heldKeys.length - 1]]);
@@ -523,8 +526,10 @@ const modelDownloads = await fetch('/model-downloads.json').then((r) => (r.ok ? 
 const generated = generatedModelPaths(modelDownloads);
 const generatedHeroes = generated.filter((path) => path.includes('/heroes/'));
 const generatedMonsters = generated.filter((path) => path.includes('/monsters/'));
-const floorModels = (depth) => floorMonsterModelPaths(depth, generatedMonsters);
-FloorMap.prototype.loadFloorModels = (depth) => preloadModels(floorModels(depth), undefined, modelDownloads);
+const floorModels = (depth, seed) => floorMonsterModelPaths(depth, generatedMonsters, seed);
+FloorMap.prototype.loadFloorModels = function loadFloorModels(depth) {
+    return preloadModels(floorModels(depth, this.runSeed), undefined, modelDownloads);
+};
 async function loadDeeperModels() {
     for (let depth = 2; depth <= 40; depth++) await preloadModels(floorModels(depth), undefined, modelDownloads); // already-loaded paths cost nothing
 }

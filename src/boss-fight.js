@@ -3,8 +3,9 @@
 // runs them and these only draw.
 // These are FloorMap methods (app.js adds them to the class), so `this` is the game.
 import * as THREE from 'three';
+import { callsOf, twistOf, twistedSlam } from './reruns.js';
 import {
-    ALOFT, BOSSES, RANKS, rankFor, isBoss, livingBoss, bossName, isOpen, slamDamage, slamOf, runCharge, landDrop, partnerOf, ambush, drainSquares, inTheDark, inCandlelight, booksLeft, floodSquares, movesOf, isReady, isHard, turnBelts, settleMarked, bulkOf, clearMold, cutRoot,
+    ALOFT, BOSSES, RANKS, rankFor, isBoss, livingBoss, bossName, isOpen, slamDamage, runCharge, landDrop, partnerOf, ambush, drainSquares, inTheDark, inCandlelight, booksLeft, floodSquares, movesOf, isReady, isHard, turnBelts, settleMarked, bulkOf, clearMold, cutRoot,
 } from './bosses.js';
 import { snag, cutFree } from './hero-state.js';
 import { boardOver, crackFloor, footing } from './backstage-bosses.js';
@@ -52,8 +53,10 @@ export const bossMethods = {
         const partner = partnerOf(m, this.monsters);
         if (partner) partner.entered = partner.awake = true;
         this.audio.play('trollRoar');
-        this.showToast(`${title} · ${this.bossRank()} Boss`, intro);
+        const twist = twistOf(m);
+        this.showToast(twist ? `Rerun: ${title} · ${twist.name}` : `${title} · ${this.bossRank()} Boss`, twist ? twist.words : intro);
         this.log(`A ${this.bossRank().toLowerCase()} boss! ${title} ${verb} awake.`, 'announce');
+        if (twist) this.log(`You have seen this one before. ${twist.words}`, 'announce');
     },
 
     // Every hero left it alone: it is back at its post, healed and asleep.
@@ -74,7 +77,7 @@ export const bossMethods = {
 
     // The boss raises its weapon over `squares`: they glow until the blow lands.
     bossSlam(m, squares) {
-        const slam = slamOf(m);
+        const slam = twistedSlam(m);
         m.model.attack(slam.windup);
         m.intent = { what: 'slam', until: this.time + slam.windup };
         this.focusOn(m);
@@ -102,7 +105,7 @@ export const bossMethods = {
     bossCalls(m, squares, gone) {
         m.called = true;
         this.showBossCall(m, gone);
-        this.helpArrives(BOSSES[m.type.key].calls.type, squares);
+        this.helpArrives(callsOf(m).type, squares);
     },
 
     helpArrives(type, squares) {
@@ -115,7 +118,7 @@ export const bossMethods = {
     showBossCall(m, gone = []) {
         this.clearProps((o) => gone.includes(o.id));
         this.audio.play('trollRoar');
-        this.log(BOSSES[m.type.key].calls.words, 'bad');
+        this.log(callsOf(m).words, 'bad');
     },
 
     clearProps(isWanted = () => true) {
@@ -890,6 +893,8 @@ export const bossMethods = {
         this.clearProps();
         this.clearWebs();
         this.crumble();
+        if (m.twist) this.achieve('rerun');
+        this.thaw();
         const [name, verb] = bossName(m.type);
         this.audio.play('unlock');
         this.log(`${name} ${verb} dead. The stairs are open, and the map ${verb === 'are' ? 'they' : 'it'} carried shows you the whole floor.`, 'good');

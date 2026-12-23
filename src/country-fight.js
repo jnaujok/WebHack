@@ -3,10 +3,10 @@
 // shared dungeon the server runs them and these only draw.
 // These are FloorMap methods (app.js adds them to the class), so `this` is the game.
 import * as THREE from 'three';
-import { BOSSES } from './bosses.js';
+import { BOSSES, floodSquares } from './bosses.js';
 import { FELT, dropMeat, feltColor, shove, spikesUp } from './country-bosses.js';
-import { createDangerSquares, createExplosion, createSparks } from './effects.js';
-import { createFelt, createHaunch, createSpikePlate } from './props.js';
+import { createDangerSquares, createExplosion, createGloom, createSparks } from './effects.js';
+import { createFelt, createHaunch, createIce, createSpikePlate } from './props.js';
 import { SQUARE_SIZE } from './shared.js';
 
 const MEAT_REACH = 1.9; // metres: how high a hero holds the haunch up
@@ -21,10 +21,34 @@ export const countryMethods = {
             this.addCellObject(plate.group, [[i, j]], plate.update);
             return [square, plate];
         }));
+        this.setStage();
         this.felt = null;
         this.meatModel = null;
         this.haunches = new Map(); // a hero's model group -> the haunch over their head
         this.me.meat = false;
+    },
+
+    // What a rerun's twist (reruns.js) does to the room: ice underfoot, or no light to see by.
+    setStage() {
+        this.stage = null;
+        const { slick, rerun, bossRoom } = this.plan;
+        const dark = rerun?.twist === 'dark' && !this.plan.showOver;
+        if (!slick && !dark) return;
+        const spots = slick ? slick.map((k) => k.split(',').map(Number)) : floodSquares(this.dungeon, this.dungeon.rooms[bossRoom], (i, j) => this.inArena(i, j), null).map(({ i, j }) => [i, j]);
+        this.stage = spots.map(([i, j]) => {
+            const tile = slick ? createIce(SQUARE_SIZE) : createGloom([new THREE.Vector3()], SQUARE_SIZE);
+            tile.position.copy(this.cellToWorld(i, j));
+            this.addCellObject(tile, [[i, j]]);
+            return tile;
+        });
+    },
+
+    // The show is over: the ice melts, and what light there is comes back.
+    thaw() {
+        this.plan.slick = undefined;
+        this.plan.showOver = true;
+        for (const tile of this.stage ?? []) tile.parent?.remove(tile);
+        this.stage = null;
     },
 
     // The colored squares, laid once we know whose room it is.

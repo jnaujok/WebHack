@@ -15,6 +15,7 @@ import { bandFor, bandByKey } from './depth-bands.js';
 import { planLocks, lockedDoorSet } from './locks.js';
 import { SEARCHABLE } from './inventory.js';
 import { BOSSES, bossKeyFor, livingBoss } from './bosses.js';
+import { rerunFor } from './reruns.js';
 
 export const SECOND_SAFE_ROOM_CHANCE = 0.5; // besides the merchant's room, which is always safe
 
@@ -62,9 +63,21 @@ export function completePlan(dungeon, plan, cell, streamFor, keep = [], depth = 
     dungeon.locked = lockedDoorSet(plan);
     if (!plan.litRooms) {
         const random = streamFor('lit-rooms');
-        plan.litRooms = dungeon.rooms.map((_, n) => n).filter((n) => n === plan.bossRoom || n === plan.shopRoom || random() < bandByKey(plan.band).torchChance);
+        plan.litRooms = dungeon.rooms.map((_, n) => n).filter((n) => n === plan.bossRoom ? plan.rerun?.twist !== 'dark' : n === plan.shopRoom || random() < bandByKey(plan.band).torchChance);
     }
     return plan;
+}
+
+// The squares of the boss's room, as 'i,j', but for the stairs and furniture: what an ice show covers.
+function arenaSquares(dungeon, plan, roomIndex) {
+    const { x, y, width, height } = dungeon.rooms[plan.bossRoom];
+    const squares = [];
+    for (let i = x; i < x + width; i++) {
+        for (let j = y; j < y + height; j++) {
+            if (roomIndex[i][j] === plan.bossRoom && !dungeon.blocked.has(`${i},${j}`) && (i !== plan.stairs.i || j !== plan.stairs.j)) squares.push(`${i},${j}`);
+        }
+    }
+    return squares;
 }
 
 /**
@@ -79,7 +92,9 @@ export function planFloor(seed, depth) {
     const cell = { i: startRoom.x + (startRoom.width >> 1), j: startRoom.y + (startRoom.height >> 1) };
     const plan = planLevel(dungeon, 0, cell, streamFor('places'));
     plan.band = bandFor(depth).key; // the depth band: room themes, torches and the colour of the dark
-    const { theme, pool, platform, belts } = BOSSES[bossKeyFor(depth)];
+    const rerun = rerunFor(seed, depth);
+    if (rerun) plan.rerun = rerun; // which old boss is back, and its twist
+    const { theme, pool, platform, belts } = BOSSES[rerun?.key ?? bossKeyFor(depth)];
     plan.arenaTheme = theme; // undefined: any theme the band favours
     plan.arenaPool = pool;
     plan.arenaPlatform = platform;
@@ -92,6 +107,7 @@ export function planFloor(seed, depth) {
         .filter((m) => !safe(m.i, m.j))
         .map((m, id) => ({ ...m, id }));
     const boss = livingBoss(monsters);
+    if (rerun?.twist === 'ice') plan.slick = arenaSquares(dungeon, plan, roomIndex);
     if (boss) plan.bossPost = { i: boss.i, j: boss.j }; // where it goes back to if the heroes leave
     if (boss && BOSSES[boss.type.key].spikes) plan.spikes = planSpikes(dungeon, plan, (i, j) => roomIndex[i]?.[j] === plan.bossRoom, streamFor('spikes'));
     const potionRandom = streamFor('potions');

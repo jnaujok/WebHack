@@ -4,7 +4,8 @@
 // rigged Quaternius characters at their authored (real-world) size, animated with the Universal
 // Animation Library; skeletons and slimes, which the kits don't have, are built from primitives.
 // Rigged models fall back to primitives if not loaded.
-import { BOSSES, bossKeyFor } from './bosses.js';
+import { BOSSES } from './bosses.js';
+import { bossOf, rerunFor } from './reruns.js';
 import * as THREE from 'three';
 import { getModel, isLoaded, characterClips, attachSkinned, attachAtRest, trimToBones, ANIMATION_LIBRARY } from './models.js';
 import {
@@ -1792,13 +1793,13 @@ export const BAT = 'vampireBat'; // what the Vicar crosses his room as
 /**
  * The generated model files (of those in `available`) for the monsters that can be met on a floor:
  * every type whose spawn depths reach it, and the troll boss on every floor. The game loads these
- * before building the floor, so it never has to download every monster before it starts.
+ * before building the floor of the run with `seed`, so it never has to download every monster before it starts.
  */
-export function floorMonsterModelPaths(depth, available) {
+export function floorMonsterModelPaths(depth, available, seed = '') {
     const have = new Set(available);
     // The floor's boss and everyone in its fight, whatever floor their models are from.
-    const { crowd, calls, coffins, larder, cages, crew, megaphone, partner, rounds, flit } = BOSSES[bossKeyFor(depth)];
-    const cast = new Set([bossKeyFor(depth), partner, crowd?.type, calls?.type, coffins?.type, larder?.type, ...(cages?.types ?? []), crew?.type, ...(megaphone?.officers ?? []), ...(rounds ?? []).map((round) => round.guest), flit?.to === 'dark' && BAT].filter(Boolean)
+    const { crowd, calls, coffins, larder, cages, crew, megaphone, partner, rounds, flit } = BOSSES[bossOf(seed, depth)];
+    const cast = new Set([bossOf(seed, depth), rerunFor(seed, depth)?.guest, partner, crowd?.type, calls?.type, coffins?.type, larder?.type, ...(cages?.types ?? []), crew?.type, ...(megaphone?.officers ?? []), ...(rounds ?? []).map((round) => round.guest), flit?.to === 'dark' && BAT].filter(Boolean)
         .flatMap((key) => [key, MONSTER_TYPES[key].look, MONSTER_TYPES[key].kin].filter(Boolean)));
     return Object.values(MONSTER_TYPES)
         .filter((type) => type.key === 'troll' || cast.has(type.key) || livesOn(type, depth))

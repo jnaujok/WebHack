@@ -631,6 +631,19 @@ export function createSpikePlate(size) {
 
 const FELT_COLORS = { red: 0xb01c28, black: 0x16161c, gold: 0xc8b43c };
 
+/** One square of a rerun's ice: a thin pale sheet with a few scratches across it. */
+export function createIce(size) {
+    const group = new THREE.Group();
+    const sheet = new THREE.MeshStandardMaterial({ color: 0x4a90c0, emissive: 0x2a6a90, roughness: 0.15, metalness: 0, transparent: true, opacity: 0.8 });
+    part(group, new THREE.PlaneGeometry(size, size).rotateX(-Math.PI / 2), sheet, 0, 0.02, 0);
+    const scratch = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.35 });
+    for (let n = 0; n < 3; n++) {
+        const line = part(group, new THREE.PlaneGeometry(size * (0.3 + 0.12 * n), 0.02).rotateX(-Math.PI / 2), scratch, (n - 1) * size * 0.25, 0.026, (n % 2 ? 1 : -1) * size * 0.2);
+        line.rotation.y = 0.5 + n * 0.9;
+    }
+    return group;
+}
+
 /** One square of the Croupier's floor in `color` (country-bosses.js FELT), with a brass line around it. light('wins' | 'loses' | null) shows how it did. */
 export function createFelt(size, color) {
     const group = new THREE.Group();

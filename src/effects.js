@@ -563,6 +563,51 @@ export function createShroud() {
 }
 
 /** Darkness lying on squares (their centres in the world). */
+/** Molten metal lying on `spots` for `seconds`, cooling as it goes. */
+export function createEmbers(spots, size, seconds) {
+    const material = new THREE.MeshBasicMaterial({ color: 0xff6a18, transparent: true, opacity: 0.8, depthWrite: false });
+    const pools = new THREE.InstancedMesh(new THREE.CircleGeometry(size * 0.42, 9).rotateX(-Math.PI / 2), material, spots.length);
+    spots.forEach((at, n) => pools.setMatrixAt(n, new THREE.Matrix4().makeTranslation(at.x, at.y + 0.06, at.z)));
+    pools.frustumCulled = false; // its bounds are those of a single square
+    let age = 0;
+    return {
+        group: pools,
+        update(dt) {
+            age += dt;
+            const left = Math.max(0, 1 - age / seconds);
+            material.color.setHSL(0.02 + 0.07 * left, 1, 0.3 + 0.25 * left + 0.05 * Math.sin(age * 9));
+            material.opacity = Math.min(0.8, left * 4);
+            return age < seconds;
+        },
+    };
+}
+
+/** Steam bursting up from `spots`. */
+export function createSteamBlast(spots, seconds = 0.9) {
+    const material = new THREE.MeshBasicMaterial({ color: 0xe8f0f4, transparent: true, opacity: 0.6, depthWrite: false });
+    const group = new THREE.Group();
+    const puffs = spots.flatMap((at) => [0, 1, 2].map((k) => {
+        const puff = new THREE.Mesh(new THREE.SphereGeometry(0.42, 8, 6), material);
+        puff.position.copy(at).add(new THREE.Vector3(Math.cos(k * 2.1) * 0.45, 0.3, Math.sin(k * 2.1) * 0.45));
+        group.add(puff);
+        return puff;
+    }));
+    let age = 0;
+    return {
+        group,
+        update(dt) {
+            age += dt;
+            const p = Math.min(1, age / seconds);
+            for (const puff of puffs) {
+                puff.position.y += dt * 1.8;
+                puff.scale.setScalar(0.6 + p);
+            }
+            material.opacity = 0.6 * (1 - p);
+            return p < 1;
+        },
+    };
+}
+
 export function createGloom(spots, size) {
     const material = new THREE.MeshBasicMaterial({ color: 0x080314, transparent: true, opacity: 0.62, depthWrite: false });
     const gloom = new THREE.InstancedMesh(new THREE.PlaneGeometry(size, size).rotateX(-Math.PI / 2), material, spots.length);

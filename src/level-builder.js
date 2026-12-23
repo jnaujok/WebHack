@@ -8,7 +8,7 @@ import { createParchmentMap } from './parchment.js';
 import { itemBonus } from './loot.js';
 import { canSee } from './combat.js';
 import { lightRadius } from './character.js';
-import { createDecorProp, createPoolWater, createDrips } from './props.js';
+import { createDecorProp, createPoolWater, createDrips, createBelt } from './props.js';
 import { writeSave } from './save.js';
 import { SEARCHABLE } from './inventory.js';
 import { lockedDoorSet } from './locks.js';
@@ -92,6 +92,7 @@ export const levelMethods = {
         this.platform = new Set(this.plan.platform); // the squares of the boss's room no flood reaches
         this.setupWater(); // before the decor, which shows the water
         this.createDecor();
+        this.createBelts();
         this.createProps();
         this.createLocks();
         this.createSafeWards();
@@ -640,6 +641,18 @@ export const levelMethods = {
             const ceiling = (this.plan.terrain?.levels[n] ?? 0) + WALL_HEIGHT - 0.1;
             const drips = createDrips(spots, ceiling, () => this.dripSound(n));
             this.addCellObject(drips.group, floor, drips.update);
+        });
+    },
+
+    // The Foreman's conveyor belts, each into its own furnace (belts.js).
+    createBelts() {
+        this.beltModels = (this.plan.belts ?? []).map((lane) => {
+            const belt = createBelt(lane.length);
+            const [[i, j], [a, b]] = lane;
+            belt.group.position.copy(this.cellToWorld(i, j));
+            belt.group.rotation.y = Math.atan2(a - i, b - j);
+            this.addCellObject(belt.group, lane, belt.update);
+            return belt;
         });
     },
 

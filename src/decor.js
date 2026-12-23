@@ -1,5 +1,5 @@
 // Dressing the dungeon: each room gets a theme (rough-stone cave, crypt, storeroom, library,
-// dining hall, barracks, fountain chamber, flooded room or plain hall) with its own colours and
+// dining hall, barracks, fountain chamber, flooded room, foundry or plain hall) with its own colours and
 // furniture. Pure planning (no three.js), so it can be tested in Node; props.js builds the models.
 //
 // Props are the Fantasy Props kit at its real size (w x d footprint in metres, measured), or small
@@ -19,6 +19,7 @@ export const THEMES = {
     barracks: { name: 'barracks', wall: 0xc8c0b8, floor: 0xc8c0b0 },
     fountain: { name: 'fountain chamber', wall: 0xb8c8d0, floor: 0xc0ccd8 },
     flooded: { name: 'flooded room', wall: 0x98a0a0, floor: 0x8a9494, drips: true },
+    foundry: { name: 'foundry', wall: 0xc0a090, floor: 0xb0a298 }, // sooty brick
 };
 
 const FP = (name) => `fantasy-props/${name}.gltf`;
@@ -58,7 +59,16 @@ const PIECES = {
     rubble: { model: FP('Vase_Rubble_Medium'), w: 0.8, d: 0.6 },
     pot: { model: FP('Pot_1'), w: 0.54, d: 0.49 },
     cobweb: { model: 'modular-dungeon/Cobweb.obj', w: 1.2, d: 0.8, wall: 2.6, corner: true },
+    anvil: { model: FP('Anvil_Log'), w: 0.93, d: 0.82, blocks: true },
+    workbench: { model: FP('Workbench'), w: 2.02, d: 1.02, blocks: true },
+    whetstone: { model: FP('Whetstone'), w: 1.14, d: 0.9, blocks: true },
+    cauldron: { model: FP('Cauldron'), w: 0.99, d: 0.94, blocks: true },
+    chain: { model: FP('Chain_Coil'), w: 1.07, d: 0.91 },
+    metalBucket: { model: FP('Bucket_Metal'), w: 0.49, d: 0.45 },
+    pegRack: { model: FP('Peg_Rack'), w: 1.18, d: 0.1, wall: 1.7 },
     // Built from primitives in props.js
+    kiln: { proc: 'kiln', w: 1.3, d: 1.0, blocks: true },
+    ingots: { proc: 'ingots', w: 0.65, d: 0.5 },
     coffin: { proc: 'coffin', w: 0.8, d: 2.0, blocks: true },
     skull: { proc: 'skull', w: 0.2, d: 0.2 },
     bones: { proc: 'bones', w: 0.5, d: 0.3 },
@@ -79,6 +89,7 @@ const DRESSING = {
     barracks: { wall: ['bed', 'chest', 'weaponRack', 'shield', 'stool'], corner: ['bed', 'chest'], floor: ['stool'], walls: 0.5 },
     fountain: { wall: ['urn', 'vase', 'banner'], corner: ['urn', 'candleStand'], floor: [], walls: 0.25, centre: 'fountain' },
     flooded: { wall: ['rocks', 'bucket'], corner: ['cobweb', 'rubble'], floor: ['puddle'], walls: 0.2, pools: true },
+    foundry: { wall: ['anvil', 'workbench', 'kiln', 'pegRack', 'metalCrate', 'whetstone', 'ingots'], corner: ['kiln', 'cauldron', 'metalCrate'], floor: ['chain', 'metalBucket', 'ingots'], walls: 0.45 },
 };
 
 const key = (i, j) => `${i},${j}`;

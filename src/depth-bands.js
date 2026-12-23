@@ -50,6 +50,17 @@ export const BANDS = [
         lit: { sky: 0xffd890, ground: 0x6a4a20, intensity: 2.9 },
         motes: { color: 0xffd070, count: 80, size: 0.07, rise: 0.22, sway: 0.2, opacity: 0.6 }, // candle sparks drifting up
     },
+    {
+        key: 'foundry',
+        name: 'The Foundry',
+        from: 13,
+        intro: 'Somebody down here is still making things. Mind the belts, the forges and the vents. Mind everything, really.',
+        weights: { hall: 0.5, cave: 1, crypt: 0.3, storeroom: 3, library: 0.2, dining: 0.5, barracks: 2, fountain: 0.2, flooded: 0.5, foundry: 6 },
+        torchChance: 0.5,
+        dark: { sky: 0xa89080, ground: 0x2c221c, intensity: 0.9 },
+        lit: { sky: 0xffcca0, ground: 0x5a3624, intensity: 3.1 },
+        motes: { color: 0xff8a30, count: 110, size: 0.06, rise: 0.5, sway: 0.3, opacity: 0.7 }, // sparks off the forges
+    },
 ];
 
 const BY_KEY = Object.fromEntries(BANDS.map((band) => [band.key, band]));

@@ -356,7 +356,19 @@ const stone = (color = 0x8a8680) => new THREE.MeshLambertMaterial({ color });
 function createProcPiece(kind) {
     const group = new THREE.Group();
     let update = null;
-    if (kind === 'coffin') {
+    if (kind === 'kiln') {
+        // A squat brick kiln with a glowing mouth.
+        const brick = lambert(0x6a3a2c);
+        part(group, new THREE.BoxGeometry(1.3, 1.1, 1.0), brick, 0, 0.55, 0);
+        part(group, new THREE.CylinderGeometry(0.28, 0.42, 1.3, 8), brick, 0, 1.7, -0.15);
+        const coals = new THREE.MeshBasicMaterial({ color: 0xff6a18 });
+        part(group, new THREE.BoxGeometry(0.62, 0.5, 0.04), coals, 0, 0.45, 0.5);
+        [-0.18, 0, 0.18].forEach((x) => part(group, new THREE.BoxGeometry(0.05, 0.54, 0.05), lambert(0x2c2c30), x, 0.45, 0.54));
+        update = (dt, time) => coals.color.setHSL(0.05, 1, 0.42 + 0.07 * Math.sin(time * 4));
+    } else if (kind === 'ingots') {
+        const metal = new THREE.MeshPhongMaterial({ color: 0x9a6a3a, shininess: 70, specular: 0xffd0a0 });
+        [[-0.22, 0.07, 0], [0, 0.07, 0], [0.22, 0.07, 0], [-0.11, 0.2, 0], [0.11, 0.2, 0], [0, 0.33, 0]].forEach(([x, y, z]) => part(group, new THREE.BoxGeometry(0.19, 0.12, 0.5), metal, x, y, z));
+    } else if (kind === 'coffin') {
         const wood = lambert(0x3a2418);
         part(group, new THREE.BoxGeometry(0.7, 0.45, 1.95), wood, 0, 0.225, 0);
         part(group, new THREE.BoxGeometry(0.8, 0.08, 2.05), lambert(0x2a1810), 0, 0.49, 0);
@@ -428,6 +440,53 @@ export function createDecorProp(piece) {
     if (piece.proc) return createProcPiece(piece.proc);
     if (!isLoaded(piece.model)) return { group: new THREE.Group() };
     return { group: getModel(piece.model) };
+}
+
+/**
+ * A conveyor belt `squares` long (2 m each), running along +z to a furnace in the wall at its end.
+ * Returns { group, update(dt), run(speed) }: metres a second, + toward the furnace.
+ */
+export function createBelt(squares) {
+    const group = new THREE.Group();
+    const length = squares * 2;
+    const iron = lambert(0x3a3c42);
+    part(group, new THREE.BoxGeometry(1.7, 0.05, length), lambert(0x1c1c20), 0, 0.03, length / 2 - 1);
+    [-1, 1].forEach((side) => part(group, new THREE.BoxGeometry(0.12, 0.14, length), lambert(0xc89020), side * 0.9, 0.07, length / 2 - 1));
+    const count = squares * 4;
+    const slats = new THREE.InstancedMesh(new THREE.BoxGeometry(1.6, 0.025, 0.12), lambert(0x6a6e78), count);
+    slats.frustumCulled = false; // its bounds are those of a single slat
+    group.add(slats);
+    const place = new THREE.Matrix4();
+    let offset = 0;
+    let speed = 0;
+    const draw = () => {
+        for (let k = 0; k < count; k++) slats.setMatrixAt(k, place.makeTranslation(0, 0.065, ((k * 0.5 + offset) % length) - 1));
+        slats.instanceMatrix.needsUpdate = true;
+    };
+    draw();
+
+    // The furnace: an iron mouth in the wall with the fire showing.
+    const mouth = new THREE.Group();
+    mouth.position.z = length - 1.22;
+    group.add(mouth);
+    [-1, 1].forEach((side) => part(mouth, new THREE.BoxGeometry(0.22, 1.7, 0.42), iron, side * 0.86, 0.85, 0));
+    part(mouth, new THREE.BoxGeometry(1.94, 0.3, 0.46), iron, 0, 1.75, 0);
+    const fire = new THREE.MeshBasicMaterial({ color: 0xff7a20 });
+    part(mouth, new THREE.BoxGeometry(1.5, 1.6, 0.06), fire, 0, 0.82, 0.12);
+    const flames = [-0.5, -0.17, 0.17, 0.5].map((x) => part(mouth, new THREE.ConeGeometry(0.2, 0.9, 7).translate(0, 0.45, 0), new THREE.MeshBasicMaterial({ color: 0xffd060 }), x, 0.05, 0.04));
+    let time = 0;
+    return {
+        group,
+        run: (value) => (speed = value),
+        update(dt) {
+            time += dt;
+            fire.color.setHSL(0.05 + 0.015 * Math.sin(time * 5), 1, 0.45 + 0.06 * Math.sin(time * 11));
+            flames.forEach((flame, k) => (flame.scale.y = 0.8 + 0.35 * Math.sin(time * 10 + k * 2)));
+            if (!speed) return;
+            offset = (((offset + speed * dt) % length) + length) % length;
+            draw();
+        },
+    };
 }
 
 /** Shallow water standing in a pool square (2 x 2 m), a little below the room's floor. */

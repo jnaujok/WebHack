@@ -7,6 +7,7 @@ import { planLevel, spawnMonsters, placePotions } from './combat.js';
 import { planMarket } from './market.js';
 import { planTerrain } from './terrain.js';
 import { planDecor } from './decor.js';
+import { planBelts } from './belts.js';
 import { randomPotionType } from './potions.js';
 import { floorRandom } from './random.js';
 import { bandFor, bandByKey } from './depth-bands.js';
@@ -44,6 +45,10 @@ export function completePlan(dungeon, plan, cell, streamFor, keep = [], depth = 
         plan.platform = platform.map(([i, j]) => `${i},${j}`); // where the boss's flood doesn't reach
         clear.push(...platform);
     }
+    if (freshDecor && plan.arenaBelts) {
+        plan.belts = planBelts(dungeon, plan);
+        clear.push(...plan.belts.flat());
+    }
     plan.decor ??= planDecor(dungeon, plan, clear, streamFor('decor'));
     // Locked doors and chests, and the keys to them (locks.js). A floor saved before locks existed
     // gets none: its rooms may already hold the hero, or what they dropped.
@@ -73,10 +78,11 @@ export function planFloor(seed, depth) {
     const cell = { i: startRoom.x + (startRoom.width >> 1), j: startRoom.y + (startRoom.height >> 1) };
     const plan = planLevel(dungeon, 0, cell, streamFor('places'));
     plan.band = bandFor(depth).key; // the depth band: room themes, torches and the colour of the dark
-    const { theme, pool, platform } = BOSSES[bossKeyFor(depth)];
+    const { theme, pool, platform, belts } = BOSSES[bossKeyFor(depth)];
     plan.arenaTheme = theme; // undefined: any theme the band favours
     plan.arenaPool = pool;
     plan.arenaPlatform = platform;
+    plan.arenaBelts = !!belts || undefined;
     completePlan(dungeon, plan, cell, streamFor, [], depth);
     dungeon.blocked = new Set(plan.decor.blocked.map(([i, j]) => `${i},${j}`)); // nothing stands inside furniture
     const roomIndex = roomIndexGrid(dungeon);

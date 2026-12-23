@@ -147,6 +147,21 @@ export const ACHIEVEMENTS = {
         text: 'You cancelled the Showrunner after three rounds. The System AI would like it known that it was contracted for two more.',
         reward: { type: 'weapon', tier: 3 },
     },
+    foreman: {
+        title: 'Workplace Accident',
+        text: 'You fed the Foreman to his own furnace. The sign now reads: zero days. You are welcome to update it.',
+        reward: { type: 'weapon', tier: 3 },
+    },
+    unfinished: {
+        title: 'Finishing Touches',
+        text: 'You hammered the Unfinished while the iron was hot. Critics call the result "smaller".',
+        reward: { type: 'weapon', tier: 3 },
+    },
+    brassBertha: {
+        title: 'Under Pressure',
+        text: 'You blocked every vent on a steam engine and stood near it. The Dungeon salutes your grasp of engineering, and your remaining eyebrow.',
+        reward: { type: 'adventurer', tier: 3 },
+    },
     trolls3: {
         title: 'Serial Bridge Inspector',
         text: 'Three trolls. The union letter has escalated to a strongly worded pamphlet.',

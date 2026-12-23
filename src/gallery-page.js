@@ -11,6 +11,7 @@ import { BOSSES, bossName } from './bosses.js';
 import { bandFor, startsBand } from './depth-bands.js';
 import { generatedModelPaths, generatedMonsterPaths } from './generated-characters.js';
 import { preloadModels } from './models.js';
+/* global showProblem */ // gallery.html
 import { createTypeModel, ownModelPaths, MONSTER_MODEL_PATHS } from './monsters.js';
 
 const TURN_SPEED = 0.45; // radians a second
@@ -156,6 +157,8 @@ const near = new IntersectionObserver((entries) => {
     }
 }, { rootMargin: '600px' });
 for (const { node } of cells) near.observe(node);
+
+canvas.addEventListener('webglcontextlost', () => showProblem('The graphics card stopped drawing (WebGL context lost).'));
 
 // ---- Controls ----
 

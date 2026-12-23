@@ -18,6 +18,8 @@
         #view { position: absolute; left: 0; top: 0; z-index: 1; pointer-events: none; }
         h2 { margin: 28px 0 10px; font: 600 20px Georgia, serif; color: #f0e6d2; }
         h2 span { margin-left: 10px; font: 14px system-ui, sans-serif; color: #a89a84; }
+        #problem { margin: 20px; padding: 12px 16px; border: 1px solid #c05040; border-radius: 6px; background: #3a1a16; }
+        #problem code { display: block; margin-top: 6px; white-space: pre-wrap; }
         .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
         .cell { border: 1px solid #332a25; border-radius: 6px; background: #1f1a17; cursor: pointer; overflow: hidden; }
         .cell.boss { border-color: #b8863a; }
@@ -39,6 +41,18 @@
         [hidden] { display: none !important; }
         .facts { font-size: 12px; color: #b8aa94; }
     </style>
+    <script>
+        // Says what went wrong when the gallery can't start, instead of leaving an empty page. A plain
+        // script, before the modules, so it also hears about a module that won't load.
+        function showProblem(text) {
+            const box = document.getElementById('problem');
+            if (!box || !box.hidden) return; // the first problem is the one that matters
+            box.hidden = false;
+            box.querySelector('code').textContent = text;
+        }
+        addEventListener('error', (e) => showProblem(e.message ? `${e.message} (${e.filename}:${e.lineno})` : `Could not load ${e.target.src || e.target.href || 'a file'} or something it needs`), true);
+        addEventListener('unhandledrejection', (e) => showProblem(String(e.reason?.stack || e.reason)));
+    </script>
     <script type="importmap">
         { "imports": { "three": "/node_modules/three/build/three.module.js", "three/addons/": "/node_modules/three/examples/jsm/" } }
     </script>
@@ -58,6 +72,7 @@
         </label>
         <a href="/">Play WebHack</a>
     </header>
+    <div id="problem" role="alert" hidden><strong>The gallery ran into a problem.</strong> Restart the server and reload with Ctrl+Shift+R. If it stays, this is what happened: <code></code></div>
     <main><canvas id="view"></canvas><div id="floors"></div></main>
     <div id="backdrop" hidden></div>
     <section id="card" aria-live="polite" hidden><h2></h2><div class="facts"></div><p class="stats"></p><p class="intro"></p><p class="facts">Drag to turn, scroll or pinch to zoom, right-drag to move. Each floor square is 1 m.</p></section>

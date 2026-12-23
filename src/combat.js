@@ -2,7 +2,8 @@
 // (Attack and damage rolls follow the DragonSpawn rules in character.js.)
 // No three.js / DOM dependencies, so it can be tested in Node.
 import { canMove } from './dungeon.js';
-import { BANDS } from './depth-bands.js';
+import { BANDS, LOOP, bandFor } from './depth-bands.js';
+import { DEEP_MONSTERS } from './deep-monsters.js';
 import { ARENA_SIZE, BOSSES, bossKeyFor, shuffleSquares, helpSquares } from './bosses.js';
 
 // Monsters as DragonSpawn-style stat blocks: health, dodge, attack bonus (added to the d20),
@@ -526,6 +527,7 @@ export const MONSTER_TYPES = {
         name: 'troll', maxHp: 30, dodge: 2, attack: 2, damage: { sides: 8, bonus: 3 }, armor: 5,
         money: [300, 900], potionChance: 1, stepSeconds: 0.55, windup: 0.7, attackCooldown: 2.2, weight: 0,
     },
+    ...DEEP_MONSTERS, // from the Foundry down
 };
 
 for (const [key, type] of Object.entries(MONSTER_TYPES)) type.key = key; // names can have spaces
@@ -551,7 +553,8 @@ const cellKey = (i, j) => `${i},${j}`;
  * roughly in step with depth, so the cap is taken as the depth itself: a level 5 wolf first appears
  * on floor 5. NetHack lets weak monsters linger much longer than we do. Here they give way to worse
  * things about two floors for every level down from floor 8, so jackals stop after floor 8, hill orcs
- * after floor 12 and wolves after floor 18. Only the strongest (LASTING_LEVEL) never stop.
+ * after floor 12 and wolves after floor 18. Only the strongest (LASTING_LEVEL) never stop. A band's own
+ * creatures keep to it; those of the bands that come round again (LOOP) do too (livesOn).
  */
 const LASTING_LEVEL = 9;
 export function spawnDepths(type) {
@@ -559,7 +562,7 @@ export function spawnDepths(type) {
     const min = Math.max(1, type.level ?? type.minDepth ?? 1);
     if (type.band) {
         const next = BANDS[BANDS.findIndex((band) => band.key === type.band) + 1];
-        return { min: Math.max(min, BANDS.find((band) => band.key === type.band).from), max: next ? next.from - 1 : Infinity };
+        return { min: Math.max(min, BANDS.find((band) => band.key === type.band).from), max: (next?.from ?? LOOP.from + LOOP.floors) - 1 };
     }
     if (!type.weight) return { min, max: Infinity }; // bosses and their helpers go where their fight is
     return { min, max: type.maxDepth ?? (level >= LASTING_LEVEL ? Infinity : 2 * level + 8) };
@@ -568,10 +571,13 @@ export function spawnDepths(type) {
 /** Whether an ordinary monster of this type can turn up on floor `depth`. */
 export function livesOn(type, depth) {
     const { min, max } = spawnDepths(type);
+    if (type.band) return type.weight > 0 && depth >= min && bandFor(depth).key === type.band;
     return type.weight > 0 && depth >= min && depth <= max;
 }
 
-const NATIVE_SHARE = 0.45; // of the groups on a floor that are the band's own creatures, where a room suits any
+// The share of a floor's groups that are the band's own creatures, where a room suits any. Fewer
+// kinds wander the deep floors, so there it is most of them.
+const nativeShare = (depth) => (depth < 13 ? 0.45 : 0.65);
 
 // A type for one group in a room of theme `theme` with `water` squares of pool: often one of the
 // band's own creatures, else anything that wanders these depths.
@@ -580,7 +586,7 @@ function pickType(random, depth, theme, water) {
     const about = Object.values(MONSTER_TYPES).filter((t) => livesOn(t, depth));
     const natives = about.filter((t) => t.band && suits(t));
     const wanderers = about.filter((t) => !t.band);
-    const types = natives.length && (!wanderers.length || random() < NATIVE_SHARE) ? natives : wanderers;
+    const types = natives.length && (!wanderers.length || random() < nativeShare(depth)) ? natives : wanderers;
     let roll = random() * types.reduce((sum, t) => sum + t.weight, 0);
     for (const type of types) {
         roll -= type.weight;
@@ -654,6 +660,13 @@ export function planLevel(dungeon, startRoom, start, random = Math.random) {
 export const GRAZE_FROM = 5;
 const GRAZE_DAMAGE = 6; // a glancing blow does a sixth of the monster's average damage, and at least 1
 
+const TOUGHENS = 12; // floors past its first that an ordinary monster goes on getting harder to hurt
+
+// How much health an ordinary monster has gained `d` floors past its first, as a share of what it had
+// there: `rate` a floor for six floors, half that for six more, then a sixth. (The deep floors' own
+// have a deep floor's health to begin with, so their rate is lower.)
+const wildGrowth = (d, rate) => rate * (Math.min(d, 6) + Math.max(0, Math.min(d, TOUGHENS) - 6) / 2 + Math.max(0, d - TOUGHENS) / 6);
+
 /** The average damage of a blow, before armor. */
 const averageDamage = ({ count = 1, sides, bonus }) => (count * (sides + 1)) / 2 + bonus;
 
@@ -661,21 +674,22 @@ const averageDamage = ({ count = 1, sides, bonus }) => (count * (sides + 1)) / 2
  * Deeper monsters are tougher, better armoured, more accurate, and carry more money.
  * Stat blocks are written for the floor a monster first appears on; it grows from there.
  *
- * Health grows by 30% of the stat block a floor, and by half that for ordinary monsters after six floors.
+ * Health grows by 30% of the stat block a floor, and ordinary monsters' growth tails off (wildGrowth).
  * Heroes' armor grows faster than their weapons do, so ordinary monsters get little more armor (or
  * they would take minutes to kill) but learn to find the gaps in the hero's: `graze` is the chance
  * that a blow the armor would have stopped does `pierce` damage anyway. Packs graze less, because
- * several strike at once, and so do monsters whose touch does more than wound. Bosses and their helpers (weight 0) keep the steeper growth their fights are tuned to.
+ * several strike at once, and so do monsters whose touch does more than wound. Bosses and their
+ * helpers (weight 0) keep the steeper growth their fights are tuned to.
  */
 export function scaleMonsterType(type, depth) {
     const d = Math.max(0, depth - spawnDepths(type).min);
     const wild = type.weight > 0;
     const scaled = {
         ...type,
-        maxHp: Math.round(type.maxHp * (1 + 0.3 * d - (wild ? 0.15 * Math.max(0, d - 6) : 0))),
+        maxHp: Math.round(type.maxHp * (1 + (wild ? wildGrowth(d, DEEP_MONSTERS[type.key] ? 0.07 : 0.3) : 0.3 * d))),
         attack: type.attack + (wild ? Math.floor(d / 3) : Math.ceil(d * 0.75)),
-        dodge: type.dodge + Math.floor(d / (wild ? 4 : 2)),
-        armor: type.armor + Math.floor(d / (wild ? 4 : 2)),
+        dodge: type.dodge + Math.floor(wild ? Math.min(d, TOUGHENS) / 4 : d / 2),
+        armor: type.armor + Math.floor(wild ? Math.min(d, TOUGHENS) / 4 : d / 2),
         damage: { ...type.damage, bonus: type.damage.bonus + Math.floor(d / 2) },
         money: type.money.map((v) => Math.round(v * (1 + 0.4 * d))),
     };

@@ -101,6 +101,11 @@ export const BREATHS = {
     mind: { begins: 'pulses and fixes its mind on you', label: 'psychic shriek', dodged: 'line of its thoughts', doing: 'Gathering its thoughts' },
     wail: { begins: 'draws in a breath it does not need', label: 'wail', dodged: 'path of the wail', doing: 'About to wail' },
     hymn: { begins: 'opens its empty hood to sing', label: 'hymn', dodged: 'reach of the hymn', doing: 'About to sing' },
+    bellows: { begins: 'sucks in air, and its ribs glow', label: 'blast of forge fire', dodged: 'forge fire', doing: 'Filling its bellows' },
+    steam: { begins: 'rattles as its gauge climbs', label: 'jet of steam', dodged: 'steam', doing: 'Building up steam' },
+    spotlight: { begins: 'swings round to put you in the limelight', label: 'burning beam', dodged: 'limelight', doing: 'Finding its mark' },
+    flurry: { begins: 'spins itself tighter and whiter', label: 'flurry of ice', dodged: 'path of the flurry', doing: 'Gathering a flurry' },
+    static: { begins: 'crackles and loses its picture', label: 'burst of static', dodged: 'path of the static', doing: 'Losing its picture' },
     incense: { begins: 'whirls its censer', label: 'burning incense', dodged: 'burning smoke', doing: 'Whirling its censer' },
 };
 export const breathWords = (breath) => (breath.spell ? BREATHS.frostBolt : BREATHS[breath.style ?? breath.element] ?? BREATHS.fire);

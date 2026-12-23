@@ -10,13 +10,15 @@ and served by a small Express server.
 - **Four classes:** Warrior, Mage, Cleric and Rogue, each with its own skills, look and gear.
 - **Procedural dungeons** built from modular 3D tiles, with doors, torches, traps and treasure.
 - **Depth bands:** the dungeon changes every few floors. The Upper Halls (1-3) give way to the Crypts
-  (4-6, tombs and fewer torches), the Drowned Caves (7-9, flooded rooms, drips from the roof) and the
-  Sunken Cathedral (10-12, great lit halls) and the Foundry (13 on, forges, anvils and sparks), each with its own room mix, light and air.
+  (4-6), the Drowned Caves (7-9), the Sunken Cathedral (10-12), the Foundry (13-14), the Steamworks (15),
+  the Hive (16), the Overgrowth (17-18), the Hall of Mirrors (19), the Midway (20-21), Backstage (22-24) and
+  the Lockup (25). Below that lie the Glacier, the Ember Deep, the Abyss and Dead Air, three floors each,
+  over and over. Each has its own rooms, light and air.
 - **NetHack bestiary:** kobolds, jackals, hill orcs, floating eyes, gelatinous cubes, liches and
   more, with stats drawn from NetHack (see [`NethackMonsters.md`](NethackMonsters.md)).
 - **Creatures of their own on every stretch of the dungeon:** bookworms in the halls, crawling hands and
-  barrow wights in the crypts, eels, jellyfish and crocodiles in the flooded caves, hollow choristers and
-  stained glass golems in the cathedral. Whatever you meet has the health and bite for its floor.
+  barrow wights in the crypts, eels, jellyfish and crocodiles in the flooded caves, and on down to boilermen,
+  office drones, midway clowns, ice trolls and a test card that asks you to stand by. Whatever you meet has the health and bite for its floor.
 - **Guests from Dungeon Crawler Carl:** frenzied gerbils, lava-spitting llamas, danger dingoes, feral
   geese and other creatures from Matt Dinniman's books.
 - **Real-time combat and spells**, caltrops and traps, prayer, and stuns from heavy blows.
@@ -205,7 +207,7 @@ src/                Game code (ES modules loaded directly by the browser)
                     module of FloorMap methods per part of the game)
   dungeon.js        Level generation
   combat.js         Combat rules
-  monsters.js       Monster models (themed-monsters.js: the depth bands' own creatures)
+  monsters.js       Monster models (themed-monsters.js, deep-models.js: the depth bands' own creatures)
   gallery-page.js   The Rogues' Gallery (/gallery.html); gallery.js works out its grid
   inventory.js      Inventory and hotbar
   touch-controls.js On-screen controls for phones and tablets

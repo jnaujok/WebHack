@@ -13,6 +13,7 @@ import {
 } from './generated-characters.js';
 import { MONSTER_TYPES, livesOn } from './combat.js';
 import { themedBuilders } from './themed-monsters.js';
+import { deepBuilders } from './deep-models.js';
 
 const CHEST = 'fantasy-props/Chest_Wood.gltf'; // the large mimic's disguise (1.28 m wide)
 
@@ -1051,8 +1052,8 @@ Object.assign(BUILDERS, {
     },
 });
 
-// The depth bands' own creatures (themed-monsters.js).
-Object.assign(BUILDERS, themedBuilders({ part, joint, lambert, glow }));
+// The depth bands' own creatures (themed-monsters.js, and deep-models.js from the Foundry down).
+Object.assign(BUILDERS, themedBuilders({ part, joint, lambert, glow }), deepBuilders({ part, joint, lambert, glow, quadruped, insect, flier, blob }));
 
 function createProceduralMonster(typeName) {
     const group = new THREE.Group(); // positioned and turned by the game
@@ -1211,6 +1212,29 @@ const RIGGED = {
         clothes: ['character-outfits/outfits/Male_Peasant.gltf', 'base-characters/hair/Hair_SimpleParted.gltf'],
         tint: 0x6aa898,
     },
+    // The deep floors: your own reflection in silver, a stagehand in black, the turnkey, an old lag and an ice troll.
+    reflection: {
+        path: 'base-characters/Superhero_Male_FullBody.gltf',
+        head: 'SuperHero_Male',
+        clothes: ['character-outfits/outfits/Male_Ranger.gltf'],
+        stone: 0xd8ecff,
+        weapon: { path: 'fantasy-props/Sword_Bronze.gltf', bone: 'hand_r' },
+    },
+    stagehand: {
+        path: 'base-characters/Superhero_Male_FullBody.gltf',
+        head: 'SuperHero_Male',
+        clothes: ['character-outfits/outfits/Male_Ranger.gltf'],
+        tint: 0x2c2c36,
+        weapon: { make: 'club', bone: 'hand_r' },
+    },
+    turnkey: { path: 'fantasy-races/Orc_Male.glb', scale: 1.1, tint: 0x90a0b8, weapon: { make: 'club', bone: 'hand_r' } },
+    oldLag: {
+        path: 'base-characters/Superhero_Male_FullBody.gltf',
+        head: 'SuperHero_Male',
+        clothes: ['character-outfits/outfits/Male_Peasant.gltf', 'base-characters/hair/Hair_Beard.gltf'],
+        tint: 0xb8b8a8,
+    },
+    iceTroll: { path: 'fantasy-races/Orc_Male.glb', scale: 1.3, stone: 0x90ccf4, weapon: { make: 'club', bone: 'hand_r' } },
     troll: {
         path: 'fantasy-races/Orc_Male.glb',
         scale: 1.35,

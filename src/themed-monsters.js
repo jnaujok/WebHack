@@ -4,7 +4,8 @@
 // Water creatures are built round the bottom of their pool (y = 0): the surface is about 0.3 m up.
 import * as THREE from 'three';
 
-export function themedBuilders({ part, joint, lambert, glow }) {
+/** The shapes shared by the themed monsters here and in deep-models.js, made from monsters.js's building blocks. */
+export function modelKit({ part, joint, lambert, glow }) {
     const shine = (color, extra = {}) => new THREE.MeshPhongMaterial({ color, shininess: 90, specular: 0x888888, ...extra });
     const ghostly = (color, opacity) => new THREE.MeshLambertMaterial({ color, emissive: color, emissiveIntensity: 0.35, transparent: true, opacity, depthWrite: false, side: THREE.DoubleSide });
     const eyes = (parent, color, { x, y, z, r }) => [-1, 1].map((side) => part(parent, new THREE.SphereGeometry(r, 8, 6), glow(color), side * x, y, z));
@@ -54,6 +55,12 @@ export function themedBuilders({ part, joint, lambert, glow }) {
         return { robe, hood, arms, idle: (t) => (robe.position.y = 0.12 + Math.sin(t * 1.7) * 0.05) };
     }
 
+    return { shine, ghostly, eyes, snake, emptyRobe };
+}
+
+export function themedBuilders(tools) {
+    const { part, joint, lambert, glow } = tools;
+    const { shine, ghostly, eyes, snake, emptyRobe } = modelKit(tools);
     return {
         // ---- The Upper Halls ----
 

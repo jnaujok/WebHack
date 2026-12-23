@@ -89,8 +89,13 @@ On floor 13 the Foreman runs two conveyor belts away from a furnace: when he ste
 blow) to turn them around and he rides into the fire. He throws the switch on you too. On floor 14 the Unfinished,
 an iron statue, barely feels a blow until you light a forge (E) with the statue beside it, and each forge burns out
 in a few seconds. On floor 15 Brass Bertha's shell turns blows aside while four vents let off her steam: plug them
-all (E), run clear of the blast, and hit what is left of her. Until the deeper floors get bosses of their own, the
-Stairwell Troll fills in.
+all (E), run clear of the blast, and hit what is left of her.
+
+On floor 16 Queen Quota is as big as her last meals: sweep up the crumb piles (E) before her workers can carry them
+to her, and she shrinks until every blow tells. On floor 17 Mother Mildew never moves, but her mold does: swing at a
+square (or burn it) to clear it, don't stand still on it, and cut the four roots (E) that close her wounds. On floor
+18 Buttercup runs down anyone who moves while her horn is lit: stand still and she trots up and puts her head down.
+Until the deeper floors get bosses of their own, the Stairwell Troll fills in.
 
 ## The shared dungeon (early test)
 

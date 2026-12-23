@@ -498,6 +498,30 @@ export const MONSTER_TYPES = {
         name: 'steam vent', maxHp: 1, dodge: 0, attack: 0, damage: { sides: 1, bonus: 0 }, armor: 0, inert: true, prop: true, lid: true, vent: true,
         money: [0, 0], potionChance: 0, stepSeconds: 1, windup: 1, attackCooldown: 9, weight: 0, minDepth: 15,
     },
+    queenQuota: { // the boss of floor 16: an ant queen who is as big as her last meals
+        name: 'ant queen', maxHp: 330, dodge: 3, attack: 14, damage: { count: 2, sides: 6, bonus: 3 }, pierce: 1, armor: 6,
+        money: [1600, 4200], potionChance: 1, stepSeconds: 0.45, windup: 0.5, attackCooldown: 2.8, weight: 0, minDepth: 16, look: 'giantAnt', size: 1.9,
+    },
+    quotaWorker: { // her workers, who `carry` crumbs to her and fight only when there are none left
+        name: 'worker ant', maxHp: 26, dodge: 3, attack: 12, damage: { sides: 6, bonus: 1 }, pierce: 1, armor: 3, carries: true, fleeting: true,
+        money: [0, 0], potionChance: 0, stepSeconds: 0.5, windup: 0.4, attackCooldown: 2.4, weight: 0, minDepth: 16, look: 'giantAnt', size: 0.8,
+    },
+    crumbPile: { // what they carry: a `lid` that is `shut` once it is gone
+        name: 'crumb pile', maxHp: 1, dodge: 0, attack: 0, damage: { sides: 1, bonus: 0 }, armor: 0, inert: true, prop: true, lid: true, food: true,
+        money: [0, 0], potionChance: 0, stepSeconds: 1, windup: 1, attackCooldown: 9, weight: 0, minDepth: 16,
+    },
+    motherMildew: { // the boss of floor 17: a yellow mold that has taken the whole room, and is `rooted` to it
+        name: 'mother mold', maxHp: 260, dodge: 0, attack: 14, damage: { count: 2, sides: 6, bonus: 2 }, pierce: 1, armor: 5, rooted: true,
+        money: [1700, 4400], potionChance: 1, stepSeconds: 1, windup: 0.6, attackCooldown: 3, weight: 0, minDepth: 17,
+    },
+    rootKnot: { // the four knots she feeds through: a `lid` that is `shut` once it is cut
+        name: 'root knot', maxHp: 1, dodge: 0, attack: 0, damage: { sides: 1, bonus: 0 }, armor: 0, inert: true, prop: true, lid: true, root: true,
+        money: [0, 0], potionChance: 0, stepSeconds: 1, windup: 1, attackCooldown: 9, weight: 0, minDepth: 17,
+    },
+    buttercup: { // the boss of floor 18: a unicorn gone wrong
+        name: 'unicorn', maxHp: 400, dodge: 4, attack: 15, damage: { count: 2, sides: 6, bonus: 3 }, pierce: 1, armor: 6,
+        money: [1800, 4600], potionChance: 1, stepSeconds: 0.36, windup: 0.5, attackCooldown: 2.6, weight: 0, minDepth: 18, look: 'grayUnicorn', size: 1.2,
+    },
     troll: { // boss only
         name: 'troll', maxHp: 30, dodge: 2, attack: 2, damage: { sides: 8, bonus: 3 }, armor: 5,
         money: [300, 900], potionChance: 1, stepSeconds: 0.55, windup: 0.7, attackCooldown: 2.2, weight: 0,

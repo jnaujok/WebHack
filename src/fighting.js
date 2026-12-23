@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { createMonsterModel, monsterBody } from './monsters.js';
 import { createFlameJet, createExplosion, createSparks, createHitSpray } from './effects.js';
 import { ACHIEVEMENTS } from './achievements.js';
-import { BOSSES, isBoss, fallsDown, livingBoss, partnerOf } from './bosses.js';
+import { BOSSES, felt, isBoss, fallsDown, livingBoss, partnerOf } from './bosses.js';
 import { hitResponse, sprayCount } from './hit-responses.js';
 import { itemBonus, useRevive } from './loot.js';
 import { randomPotionType } from './potions.js';
@@ -46,7 +46,7 @@ export const fightingMethods = {
         if (m.type.key === 'mimicChild') model.setRevealed(true);
         if (m.shut) model.setLid(true);
         model.group.position.copy(this.cellToWorld(m.i, m.j));
-        model.group.rotation.y = Math.random() * Math.PI * 2;
+        model.group.rotation.y = m.type.shelf ? (m.id % 2) * (Math.PI / 2) : Math.random() * Math.PI * 2; // furniture stands straight
         model.group.visible = false;
         this.levelGroup.add(model.group);
         return {
@@ -359,7 +359,7 @@ export const fightingMethods = {
     },
 
     // Draws, plays and settles one thing a monster decided to do (see monster-ai.js for the list).
-    showMonsterEvent({ type, monster: m, squares, gone, dir, bounced, moves }) {
+    showMonsterEvent({ type, monster: m, squares, gone, dir, bounced, moves, round }) {
         if (type === 'step') {
             // The AI has already moved it; the model slides from where it stands to the new square.
             m.move = { from: m.model.group.position.clone(), to: this.cellToWorld(m.i, m.j), t: 0 };
@@ -398,6 +398,15 @@ export const fightingMethods = {
             this.bossFrost(m, squares);
         } else if (type === 'flood') {
             this.bossFlood(m, squares);
+        } else if (type === 'bolt') {
+            this.bossBolt(m, squares);
+        } else if (type === 'snuff') {
+            this.bossSnuffs(m);
+        } else if (type === 'flit') {
+            this.bossFlits(m);
+        } else if (type === 'round') {
+            this.bossRound(m, round);
+            this.helpArrives(BOSSES[m.type.key].rounds[round].guest, squares);
         } else if (type === 'angered') {
             this.bossAngered(m);
         } else if (type === 'calmed') {
@@ -442,6 +451,10 @@ export const fightingMethods = {
         this.focusOn(target);
         if (amount <= 0 && !target.hidden) return this.log(message);
         const hpBefore = target.hp;
+        if (target.inDark) {
+            amount = felt(target, amount);
+            message += ` In the dark he barely feels it (${amount}). Light the candles!`;
+        }
         if (target.hidden) amount += this.bossFound(target);
         if (type.disguise && !target.revealed) this.revealMimic(target);
         target.hp -= amount;

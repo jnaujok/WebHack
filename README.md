@@ -74,8 +74,14 @@ On floor 7 the Blockage heals while it soaks in its pool: pull the three drain l
 empty it. On floor 8 Old Rime freezes the water and anyone standing in it, but she can't stop on ice:
 stay on the far side of it when she charges and she ends up on her back. On floor 9 Hrungk, Grubb's boss,
 heals all the time unless he is wet, and his room floods every half minute, so get up on the platform and
-leave him in the water. Until the deeper floors get bosses of their own, the Stairwell
-Troll fills in.
+leave him in the water.
+
+On floor 10 the Vicar of Night heals in the dark and barely feels your blows there, and he keeps snuffing out
+his four candle stands: light them again (E, or a blow) and fight him where the light reaches. On floor 11
+Professor Emeritus gets up again every time he falls, until you find and burn the three books that hold his soul
+(search the glowing bookcases with E, and use them as cover from his frost bolts). On floor 12 the Showrunner
+puts on a finale in three rounds: Nibbles' charge, Hrungk's flood and the Vicar's darkness. Until the deeper
+floors get bosses of their own, the Stairwell Troll fills in.
 
 ## The shared dungeon (early test)
 

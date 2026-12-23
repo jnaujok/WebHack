@@ -1,7 +1,7 @@
 // The floor boss's side of a FloorRoom (floor-room.js adds these methods to it): its slam, its call
 // for help, more health for more heroes, the sealed stairs and the prizes. The rules it shares with
 // the browser are in src/bosses.js and src/monster-ai.js.
-import { BOSSES, ambush, bossHealth, drainSquares, healingRate, isBoss, landDrop, livingBoss, rankFor, runCharge, slamDamage, slamOf } from '../src/bosses.js';
+import { BOSSES, ambush, booksLeft, bossHealth, drainSquares, healingRate, isBoss, landDrop, livingBoss, rankFor, runCharge, slamDamage, slamOf } from '../src/bosses.js';
 import { canReach, monsterType, scaleMonsterType } from '../src/combat.js';
 import { isParrying, parried } from '../src/combat-rules.js';
 import { paralyse } from '../src/hero-state.js';
@@ -100,28 +100,32 @@ export const roomBoss = {
         out.push(['all', { t: 'spawned', monsters: arrived.map((m) => ({ id: m.id, type: m.type.key, i: m.i, j: m.j, hp: m.hp, awake: true })) }]);
     },
 
-    // Whether a blow at `monster` is no blow at all: it shuts a coffin, pulls a lever, lands on a heap of linen, or
-    // arrives when its target has gone up the wall.
+    // Whether a blow at `monster` is no blow at all: it sees to a coffin, a lever, a
+    // candle or a bookcase, lands on a boss that is down, or arrives when its target has gone up the wall.
     blowWasted(monster, player, out) {
-        if (monster.type.lid) this.shutLid(monster, out);
+        if (monster.type.lid) this.shutLid(monster, out, player?.id ?? null);
         else if (monster.down && player) out.push([player.id, { t: 'missed', id: monster.id, why: 'down' }]);
         return !!monster.type.lid || !!monster.down || !!monster.aloft;
     },
 
-    /** A player shuts an open coffin, or pulls a drain lever, next to them ('lid'). */
+    /** A player shuts an open coffin next to them ('lid'), or sees to one of the other things that work like it. */
     shutCoffin(id, coffinId) {
         const player = this.players.get(id);
         const coffin = this.monsters.find((m) => m.id === coffinId && m.type.lid && !m.dead);
         if (!player || player.state.dead || !coffin || this.time < player.state.stunnedUntil || !canReach(this.dungeon, player.state.cell, coffin)) return [];
         const out = [];
-        this.shutLid(coffin, out);
+        this.shutLid(coffin, out, id);
         return out;
     },
 
-    shutLid(coffin, out) {
+    shutLid(coffin, out, by) {
         if (coffin.shut) return;
         coffin.shut = true;
         out.push(['all', { t: 'monster', ev: 'shut', id: coffin.id }]);
+        if (coffin.book && !booksLeft(this.monsters).length) {
+            const fallen = this.monsters.find((m) => m.down && !m.dead && BOSSES[m.type.key].soul);
+            if (fallen) this.killMonster(fallen, by, out); // nothing left to get up with
+        }
         if (!coffin.type.lever) return;
         const left = this.monsters.filter((m) => m.type.lever && !m.dead && !m.shut).length;
         this.surfaceChanged(this.waters.drain(drainSquares(this.waters, (i, j) => this.inArena(i, j), this.plan.bossPost, left), this.time), out);
@@ -160,6 +164,24 @@ export const roomBoss = {
                 if (!dead && squares.some(({ i, j }) => i === cell.i && j === cell.j)) this.bigHit(boss, player, flood, 'flood', later);
             }
         });
+    },
+
+    // Everyone sees the line a bolt will fly down.
+    windUpBolt(boss, squares, out) {
+        const { bolt } = BOSSES[boss.type.key];
+        out.push(['all', { t: 'monster', ev: 'bolt', id: boss.id, facing: boss.facing, squares: squares.map(({ i, j }) => [i, j]) }]);
+        this.schedule(bolt.windup, (later) => {
+            if (boss.dead || boss.down) return;
+            for (const player of this.players.values()) {
+                const { cell, dead } = player.state;
+                if (!dead && squares.some(({ i, j }) => i === cell.i && j === cell.j)) this.bigHit(boss, player, bolt, 'bolt', later);
+            }
+        });
+    },
+
+    beginRound(boss, { round, squares }, out) {
+        out.push(['all', { t: 'monster', ev: 'round', id: boss.id, round }]);
+        this.helpArrives(BOSSES[boss.type.key].rounds[round].guest, squares, out);
     },
 
     // The browsers don't work out a boss's healing themselves: they are told now and then.

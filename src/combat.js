@@ -378,6 +378,30 @@ export const MONSTER_TYPES = {
         name: 'regional manager', maxHp: 300, dodge: 3, attack: 11, damage: { count: 2, sides: 6, bonus: 2 }, pierce: 1, armor: 5,
         money: [700, 2100], potionChance: 1, stepSeconds: 0.45, windup: 0.6, attackCooldown: 2.6, weight: 0, minDepth: 9, look: 'rockTroll', size: 1.25,
     },
+    vicar: { // the boss of floor 10: a vampire who keeps the candles out
+        name: 'vicar', maxHp: 170, dodge: 4, attack: 11, damage: { count: 2, sides: 4, bonus: 2 }, pierce: 1, armor: 5, undead: true,
+        money: [800, 2400], potionChance: 1, stepSeconds: 0.38, windup: 0.5, attackCooldown: 3.8, weight: 0, minDepth: 10, look: 'vampire', size: 1.15,
+    },
+    vigilCandle: { // his four candle stands. A `lid` too: `shut` means a hero has seen to it, here that it is lit
+        name: 'candle stand', maxHp: 1, dodge: 0, attack: 0, damage: { sides: 1, bonus: 0 }, armor: 0, inert: true, prop: true, lid: true, lit: true,
+        money: [0, 0], potionChance: 0, stepSeconds: 1, windup: 1, attackCooldown: 9, weight: 0, minDepth: 10,
+    },
+    professor: { // the boss of floor 11: a lich with his soul in three library books
+        name: 'professor', maxHp: 170, dodge: 4, attack: 12, damage: { count: 2, sides: 5, bonus: 2 }, pierce: 1, armor: 5, undead: true,
+        money: [800, 2400], potionChance: 1, stepSeconds: 0.6, windup: 0.5, attackCooldown: 2.8, weight: 0, minDepth: 11, look: 'lich', size: 1.1,
+    },
+    soulShelf: { // one of his bookcases: a `lid` that is `shut` once it has been searched. Some hold a `book`
+        name: 'bookcase', maxHp: 1, dodge: 0, attack: 0, damage: { sides: 1, bonus: 0 }, armor: 0, inert: true, prop: true, lid: true, shelf: true,
+        money: [0, 0], potionChance: 0, stepSeconds: 1, windup: 1, attackCooldown: 9, weight: 0, minDepth: 11,
+    },
+    showrunner: { // the boss of floor 12: a fiend who has seen what beat the others
+        name: 'showrunner', maxHp: 265, dodge: 4, attack: 12, damage: { count: 2, sides: 6, bonus: 2 }, pierce: 1, armor: 6, fiend: true,
+        money: [1000, 3000], potionChance: 1, stepSeconds: 0.42, windup: 0.5, attackCooldown: 3.1, weight: 0, minDepth: 12, look: 'imp', size: 2.1,
+    },
+    pilotPup: { // his guest stars
+        name: 'stunt pup', maxHp: 24, dodge: 3, attack: 10, damage: { sides: 6, bonus: 1 }, pierce: 1, armor: 3, fiend: true, fleeting: true,
+        money: [0, 0], potionChance: 0, stepSeconds: 0.32, windup: 0.4, attackCooldown: 2.2, weight: 0, minDepth: 12, look: 'hellHoundPup', size: 1.1,
+    },
     troll: { // boss only
         name: 'troll', maxHp: 30, dodge: 2, attack: 2, damage: { sides: 8, bonus: 3 }, armor: 5,
         money: [300, 900], potionChance: 1, stepSeconds: 0.55, windup: 0.7, attackCooldown: 2.2, weight: 0,
@@ -520,6 +544,14 @@ export function bossPost(dungeon, plan, start) {
     return best && { i: best.i, j: best.j };
 }
 
+// Brings the seat farthest from everyone already `sitting` forward to seats[n].
+function farthestFirst(seats, n, sitting) {
+    const room = (seat) => Math.min(...sitting.map((o) => Math.hypot(o.i - seat.i, o.j - seat.j)));
+    let best = n;
+    for (let k = n + 1; k < seats.length; k++) if (room(seats[k]) > room(seats[best])) best = k;
+    [seats[n], seats[best]] = [seats[best], seats[n]];
+}
+
 /**
  * Places monsters in every room except the start and shop rooms: 0-2 regular monsters per room
  * (one more in big rooms). The boss room holds only the floor's boss, beside the stairs it
@@ -558,7 +590,7 @@ export function spawnMonsters(dungeon, plan, start, depth = 1, random = Math.ran
         const type = scaleMonsterType(MONSTER_TYPES[bossKeyFor(depth)], depth);
         monsters.push({ id: monsters.length, type, hp: type.maxHp, ...post, awake: false });
         taken.add(cellKey(post.i, post.j));
-        const { crowd, hide, partner } = BOSSES[type.key];
+        const { crowd, hide, partner, soul } = BOSSES[type.key];
         const room = dungeon.rooms[plan.bossRoom];
         const isTaken = (i, j) => taken.has(cellKey(i, j));
         if (hide) monsters[monsters.length - 1].hidden = true;
@@ -580,22 +612,27 @@ export function spawnMonsters(dungeon, plan, start, depth = 1, random = Math.ran
             const inRoom = (i, j) => i >= room.x && i < room.x + room.width && j >= room.y && j < room.y + room.height;
             const seats = shuffleSquares(dungeon, post, inRoom, isTaken, Infinity, random, crowd.edge);
             const blocked = new Set(dungeon.blocked);
+            const sitting = [];
             let seated = 0;
-            const edges = crowd.edge ? seats.length : -1;
+            const open = distanceMap(dungeon, start).size;
+            const first = seats.length;
             for (let n = 0; seated < crowd.count; n++) {
-                // Too few seats along the walls of a cramped room: the middle will have to do.
-                if (n === edges) seats.push(...shuffleSquares(dungeon, post, inRoom, (i, j) => isTaken(i, j) || blocked.has(cellKey(i, j)), Infinity, random));
+                // Too few seats in a cramped room: any free square will have to do, even one that blocks off a
+                // corner (but not where a book, or the boss who goes to it, could end up behind it).
+                if (n === first) seats.push(...shuffleSquares(dungeon, post, inRoom, (i, j) => isTaken(i, j) || blocked.has(cellKey(i, j)), Infinity, random));
                 if (n >= seats.length) break;
+                if (crowd.spread && n < first) farthestFirst(seats, n, sitting);
                 const { i, j } = seats[n];
-                // Nobody sits where they would cut the boss or the stairs off from the heroes.
+                // Nobody sits where they would cut the boss, the stairs or any corner of the room off from the heroes.
                 blocked.add(cellKey(i, j));
                 const reach = distanceMap({ ...dungeon, blocked }, start);
-                if (!reach.has(cellKey(post.i, post.j)) || !reach.has(cellKey(plan.stairs.i, plan.stairs.j))) {
+                if (((n < first || soul) && reach.size < open - seated - 1) || !reach.has(cellKey(post.i, post.j)) || !reach.has(cellKey(plan.stairs.i, plan.stairs.j))) {
                     blocked.delete(cellKey(i, j));
                     continue;
                 }
                 seated++;
-                monsters.push({ id: monsters.length, type: crowdType, hp: crowdType.maxHp, i, j, awake: false, watching: !crowdType.prop });
+                sitting.push({ i, j });
+                monsters.push({ id: monsters.length, type: crowdType, hp: crowdType.maxHp, i, j, awake: false, watching: !crowdType.prop, shut: crowdType.lit, book: seated <= (soul?.books ?? 0) || undefined });
             }
         }
     }

@@ -157,7 +157,7 @@ export const onlineMethods = {
                 }
                 continue;
             }
-            Object.assign(m, { i: state.i, j: state.j, hp: state.hp, awake: state.awake, entered: !!state.entered, shut: !!state.shut, down: !!state.down, aloft: !!state.aloft, furious: !!state.furious, called: !!state.called, move: null });
+            Object.assign(m, { i: state.i, j: state.j, hp: state.hp, awake: state.awake, entered: !!state.entered, shut: !!state.shut, down: !!state.down, aloft: !!state.aloft, furious: !!state.furious, called: !!state.called, round: state.round, move: null });
             if (m.type.lid) this.setLid(m, m.shut);
             if (isBoss(m.type) && BOSSES[m.type.key].hide) state.hidden ? this.coverUp(m) : this.uncover(m);
             if (state.maxHp) m.type = { ...m.type, maxHp: state.maxHp }; // a boss has more against more heroes
@@ -491,7 +491,7 @@ const SERVER_MESSAGES = {
         }
     },
 
-    monster({ ev, id, target, squares = [], facing, hp, maxHp, gone, bounced, charge, again = false, i, j, moves = [] }) {
+    monster({ ev, id, target, squares = [], facing, hp, maxHp, gone, bounced, charge, round, again = false, i, j, moves = [] }) {
         const m = this.monsterById(id);
         if (!m || m.dead) return;
         const { type } = m;
@@ -568,6 +568,16 @@ const SERVER_MESSAGES = {
             this.bossFlood(m, marked);
         } else if (ev === 'flooded') {
             this.showFlood(m, marked);
+        } else if (ev === 'bolt') {
+            m.facing = facing ?? m.facing;
+            this.bossBolt(m, marked);
+        } else if (ev === 'snuff') {
+            this.bossSnuffs(m);
+        } else if (ev === 'flit') {
+            Object.assign(m, { i, j });
+            this.bossFlits(m);
+        } else if (ev === 'round') {
+            this.bossRound(m, round); // the guest follows as 'spawned'
         } else if (ev === 'angered') {
             this.bossAngered(m);
         } else if (ev === 'health') {
@@ -608,6 +618,7 @@ const SERVER_MESSAGES = {
         if (m && kind === 'slam') label = { name: `${m.type.name}'s slam` };
         if (m && kind === 'drop') label = { name: `${m.type.name}'s drop` };
         if (m && kind === 'frost') label = { name: `${m.type.name}'s frost` };
+        if (m && kind === 'bolt') label = { name: `${m.type.name}'s frost bolt` };
         if (m && kind === 'flood') label = { name: `${m.type.name}'s flood` };
         if (m && kind === 'charge') label = { name: `${m.type.name}'s charge` };
         if (m && kind === 'blast') label = { name: `${m.type.name}'s blast` };

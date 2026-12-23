@@ -105,7 +105,7 @@ function nearest(monster, heroes) {
 }
 
 /** A turned monster steps to whichever neighbouring square is farthest from `hero`. */
-function fleeStep(floor, monster, hero, now, isBlocked, act) {
+function fleeStep(floor, monster, hero, now, isBlocked, act, isWater) {
     let best = null;
     for (const [di, dj] of NEIGHBOURS) {
         const i = monster.i + di;
@@ -118,18 +118,35 @@ function fleeStep(floor, monster, hero, now, isBlocked, act) {
         monster.busyUntil = now + 0.3; // cornered: cower
         return;
     }
-    step(monster, best.di, best.dj, now, act, true);
+    step(monster, best.di, best.dj, now, act, true, isWater(monster.i + best.di, monster.j + best.dj));
 }
 
 // A boss that has lost its shell does everything quicker.
 const pace = (monster) => (monster.burst ? BOSSES[monster.type.key].blast.quick : 1);
 
-function step(monster, di, dj, now, act, fleeing = false) {
+/** Seconds a step takes `type` on a square of open water, or of anything else. */
+export const stepTime = (type, inWater) => (inWater && type.swim) || type.stepSeconds;
+
+function step(monster, di, dj, now, act, fleeing = false, inWater = false) {
     monster.i += di;
     monster.j += dj;
     monster.facing = Math.atan2(di, dj);
-    monster.busyUntil = now + monster.type.stepSeconds * pace(monster) * (BOSSES[monster.type.key]?.mirror?.stroll ?? 1);
+    monster.busyUntil = now + stepTime(monster.type, inWater) * pace(monster) * (BOSSES[monster.type.key]?.mirror?.stroll ?? 1);
     act({ type: 'step', monster, di, dj, fleeing });
+}
+
+// The first step of the way through the water to the square of its pool nearest `hero`, or null if
+// it is there already, or its own square is no longer water.
+function swimStep(floor, monster, hero, now, isBlocked) {
+    const home = floor.waters?.isWater(monster.i, monster.j, now) ? floor.waters.pool(monster.i, monster.j, now) : [];
+    const nearer = home.map(([i, j]) => ({ i, j }))
+        .filter((q) => manhattan(q, hero) < manhattan(monster, hero) && !isBlocked(q.i, q.j))
+        .sort((a, b) => manhattan(a, hero) - manhattan(b, hero));
+    for (const square of nearer) {
+        const way = stepTowards(floor.dungeon, monster, square, isBlocked);
+        if (way) return way;
+    }
+    return null;
 }
 
 // Keeps track of whether anyone is still fighting the boss: with every hero out of its arena for
@@ -809,11 +826,14 @@ export function runMonsters(floor, heroes, now, dt, act) {
         if ((!living.length && !m.returning) || now < m.busyUntil) continue;
         // The platform is out of bounds to the boss below it, until it loses its temper.
         const stays = m.type.rooted || (boss?.larder && !m.angered) || (boss?.mirror && !isImprovising(m, now)); // on its nest until it loses its temper, or moved only by its hero's steps
-        const isShut = stays ? () => true : boss?.platform && boss.flood && !m.angered ? (i, j) => isBlocked(i, j) || floor.platform.has(`${i},${j}`) : isBlocked;
+        let isShut = stays ? () => true : boss?.platform && boss.flood && !m.angered ? (i, j) => isBlocked(i, j) || floor.platform.has(`${i},${j}`) : isBlocked;
+        const isWater = (i, j) => !!floor.waters?.isWater(i, j, now);
+        const stranded = m.type.waterbound && !isWater(m.i, m.j);
+        if (m.type.waterbound) isShut = (i, j) => stranded || !isWater(i, j) || isBlocked(i, j);
         if (boss && bossTurn(floor, m, exposed, now, isShut, act)) continue;
 
         if (now < (m.fleeUntil ?? 0)) {
-            fleeStep(floor, m, nearest(m, living), now, isBlocked, act); // turned by prayer: run from the hero
+            fleeStep(floor, m, nearest(m, living), now, isShut, act, isWater); // turned by prayer: run from the hero
             continue;
         }
         if (m.type.disguise && !m.revealed) {
@@ -881,9 +901,11 @@ export function runMonsters(floor, heroes, now, dt, act) {
                 act({ type: 'attack', monster: m, hero: target });
             }
         } else if (action.kind === 'move') {
-            step(m, action.di, action.dj, now, act);
+            step(m, action.di, action.dj, now, act, false, isWater(m.i + action.di, m.j + action.dj));
         } else {
-            m.busyUntil = now + 0.25;
+            const way = m.type.waterbound && m.awake && target ? swimStep(floor, m, target, now, isShut) : null;
+            if (way) step(m, way[0], way[1], now, act, false, true);
+            else m.busyUntil = now + 0.25;
         }
     }
 }

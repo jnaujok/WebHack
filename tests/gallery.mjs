@@ -1,5 +1,5 @@
 // The Rogues' Gallery's grid (src/gallery.js): every monster once, under the first floor it is met on.
-import { monstersByFloor, floorsText } from '../src/gallery.js';
+import { monstersByFloor, floorsText, healthText } from '../src/gallery.js';
 import { MONSTER_TYPES, spawnDepths } from '../src/combat.js';
 import { BOSSES, bossKeyFor } from '../src/bosses.js';
 
@@ -29,6 +29,10 @@ check(under('troll').max === Infinity, 'the troll guards every floor below the l
 check(floorsText({ min: 1, max: Infinity }) === 'Every floor', 'every floor');
 check(floorsText({ min: 10, max: Infinity }) === 'Floors 10 and below', 'from a floor down');
 check(floorsText({ min: 4, max: 4 }) === 'Floor 4' && floorsText({ min: 2, max: 17 }) === 'Floors 2 to 17', 'one floor, and a range');
+
+const orc = healthText(under('hillOrc'));
+check(/^10 health, \d+ by floor 12$/.test(orc) && Number(orc.match(/, (\d+)/)[1]) >= 30, `an orc's card says it grows with the floors (${orc})`);
+check(healthText(under('sexton')) === `${MONSTER_TYPES.sexton.maxHp} health`, 'a boss has one figure');
 
 if (fails) process.exitCode = 1;
 else console.log('gallery ok');

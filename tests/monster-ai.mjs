@@ -4,6 +4,7 @@
 import { ROOM, EMPTY } from '../src/dungeon.js';
 import { MONSTER_TYPES, scaleMonsterType } from '../src/combat.js';
 import { runMonsters } from '../src/monster-ai.js';
+import { Waters } from '../src/water.js';
 import { planFloor } from '../src/floor-plan.js';
 
 let fails = 0;
@@ -42,6 +43,29 @@ function run(floor, heroes, seconds, from = 0) {
     const attacks = events.filter((e) => e.type === 'attack');
     check(attacks.length >= 4 && attacks.length <= 7, `attacks on cooldown (${attacks.length} in 6 s)`);
     check(floor.monsters[0].i === 2 && floor.monsters[0].j === 5, 'stands next to the hero');
+}
+{ // An eel keeps to its pool: it swims to the edge nearest the hero, bites what it can reach, and never leaves.
+    const open = room();
+    const pools = [3, 4, 5, 6].flatMap((i) => [3, 4, 5, 6].map((j) => [i, j]));
+    const waters = new Waters(open.dungeon, { decor: { pools } });
+    const floor = { ...open, waters, monsters: [monster(MONSTER_TYPES.giantEel, 3, 3)] };
+    const eel = floor.monsters[0];
+    run(floor, [hero(9, 5, { sight: 12 })], 6);
+    check(eel.i === 6 && waters.isWater(eel.i, eel.j, 6), `an eel swims to the near edge and stops (${eel.i},${eel.j})`);
+    check(run(floor, [hero(7, eel.j)], 4, 6).some((e) => e.type === 'attack'), 'it bites a hero on the bank');
+    const { i, j } = eel;
+    waters.freeze([[i, j]], 10);
+    run(floor, [hero(3, 3)], 4, 10);
+    check(eel.i === i && eel.j === j, 'frozen in, it cannot move');
+}
+{ // A crocodile is quicker in the water than out of it.
+    const strides = (pools) => {
+        const open = room();
+        const floor = { ...open, waters: new Waters(open.dungeon, { decor: { pools } }), monsters: [monster(MONSTER_TYPES.crocodile, 1, 1)] };
+        return run(floor, [hero(1, 10, { sight: 12 })], 2).filter((e) => e.type === 'step').length;
+    };
+    const channel = Array.from({ length: 10 }, (_, j) => [1, j + 1]);
+    check(strides(channel) > strides([]), `swims faster than it walks (${strides(channel)} vs ${strides([])} steps)`);
 }
 { // Out of sight, it sleeps.
     const floor = { ...room(), monsters: [monster(goblin, 1, 1)] };

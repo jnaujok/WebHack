@@ -1,9 +1,9 @@
 // Dressing the dungeon: each room gets a theme (rough-stone cave, crypt, storeroom, library,
-// dining hall, barracks, fountain chamber, flooded room, foundry or plain hall) with its own colours and
+// dining hall, barracks, fountain chamber, flooded room, plain hall, or one of the deep floors' own) with its own colours and
 // furniture. Pure planning (no three.js), so it can be tested in Node; props.js builds the models.
 //
 // Props are the Fantasy Props kit at its real size (w x d footprint in metres, measured), or small
-// shapes built in props.js ("proc"). Heavy furniture fills its square: those squares go in
+// shapes built in props.js and theme-pieces.js ("proc"). Heavy furniture fills its square: those squares go in
 // `blocked` (nothing can walk or see through them), but never so as to cut a room in two or
 // block a doorway.
 import { ROOM, edgeKey } from './dungeon.js';
@@ -20,6 +20,17 @@ export const THEMES = {
     fountain: { name: 'fountain chamber', wall: 0xb8c8d0, floor: 0xc0ccd8 },
     flooded: { name: 'flooded room', wall: 0x98a0a0, floor: 0x8a9494, drips: true },
     foundry: { name: 'foundry', wall: 0xc0a090, floor: 0xb0a298 }, // sooty brick
+    steamworks: { name: 'pipe room', wall: 0xc0a880, floor: 0xa09888 },
+    hive: { name: 'comb chamber', wall: 0xf0c060, floor: 0xd8a850 },
+    overgrown: { name: 'overgrown room', wall: 0x88a878, floor: 0x7c9468, drips: true },
+    mirrors: { name: 'mirror maze', wall: 0xc8d8f0, floor: 0xb0b8d0 },
+    midway: { name: 'fairground', wall: 0xf0b0a8, floor: 0xe0c098 },
+    backstage: { name: 'backstage store', wall: 0x787888, floor: 0x9c8468 },
+    cells: { name: 'cell block', wall: 0x98a0a8, floor: 0x888c90, drips: true },
+    glacier: { name: 'ice cavern', wall: 0xa8d8f8, floor: 0xc8e8ff },
+    ember: { name: 'ember cavern', wall: 0x906050, floor: 0x705048 },
+    abyss: { name: 'sunken grotto', wall: 0x6088b0, floor: 0x587898, drips: true },
+    studio: { name: 'dead studio', wall: 0x808098, floor: 0x686878 },
 };
 
 const FP = (name) => `fantasy-props/${name}.gltf`;
@@ -76,6 +87,37 @@ const PIECES = {
     rocks: { proc: 'rocks', w: 0.8, d: 0.6 },
     puddle: { proc: 'puddle', w: 1.0, d: 0.8, floor: true },
     fountain: { proc: 'fountain', w: 1.8, d: 1.8, blocks: true },
+    // The deep floors' own pieces, from theme-pieces.js
+    pipes: { proc: 'pipes', w: 1.8, d: 0.4 },
+    boiler: { proc: 'boiler', w: 1.1, d: 1.1, blocks: true },
+    valve: { proc: 'valve', w: 0.6, d: 0.3, wall: 1.3 },
+    comb: { proc: 'comb', w: 1.7, d: 0.3 },
+    honeyPot: { proc: 'honeyPot', w: 0.9, d: 0.9, blocks: true },
+    honey: { proc: 'honey', w: 0.9, d: 0.7 },
+    vines: { proc: 'vines', w: 1.7, d: 0.3 },
+    toadstool: { proc: 'toadstool', w: 1.0, d: 1.0, blocks: true },
+    ferns: { proc: 'ferns', w: 0.8, d: 0.8 },
+    mirror: { proc: 'mirror', w: 1.5, d: 0.3, blocks: true },
+    shards: { proc: 'shards', w: 0.7, d: 0.5 },
+    booth: { proc: 'booth', w: 1.6, d: 1.0, blocks: true },
+    bunting: { proc: 'bunting', w: 1.9, d: 0.1, wall: 2.7 },
+    balloons: { proc: 'balloons', w: 0.7, d: 0.7 },
+    flat: { proc: 'flat', w: 1.8, d: 0.6, blocks: true },
+    costumeRail: { proc: 'costumeRail', w: 1.5, d: 0.6, blocks: true },
+    lamp: { proc: 'lamp', w: 0.7, d: 0.7 },
+    cellBars: { proc: 'cellBars', w: 1.9, d: 0.2 },
+    shackles: { proc: 'shackles', w: 0.7, d: 0.2, wall: 1.7 },
+    bunk: { proc: 'bunk', w: 1.8, d: 0.8, blocks: true },
+    iceSpikes: { proc: 'iceSpikes', w: 1.1, d: 0.9, blocks: true },
+    snowdrift: { proc: 'snowdrift', w: 1.6, d: 0.9 },
+    obsidian: { proc: 'obsidian', w: 1.0, d: 0.9, blocks: true },
+    fissure: { proc: 'fissure', w: 1.2, d: 0.6 },
+    coral: { proc: 'coral', w: 1.0, d: 0.9, blocks: true },
+    kelp: { proc: 'kelp', w: 0.7, d: 0.7 },
+    glowShells: { proc: 'glowShells', w: 0.6, d: 0.5 },
+    monitors: { proc: 'monitors', w: 1.5, d: 0.7, blocks: true },
+    camera: { proc: 'camera', w: 0.9, d: 0.9, blocks: true },
+    cables: { proc: 'cables', w: 1.1, d: 0.8 },
 };
 
 // What each theme puts against its walls, in its corners and on its floor.
@@ -90,6 +132,17 @@ const DRESSING = {
     fountain: { wall: ['urn', 'vase', 'banner'], corner: ['urn', 'candleStand'], floor: [], walls: 0.25, centre: 'fountain' },
     flooded: { wall: ['rocks', 'bucket'], corner: ['cobweb', 'rubble'], floor: ['puddle'], walls: 0.2, pools: true },
     foundry: { wall: ['anvil', 'workbench', 'kiln', 'pegRack', 'metalCrate', 'whetstone', 'ingots'], corner: ['kiln', 'cauldron', 'metalCrate'], floor: ['chain', 'metalBucket', 'ingots'], walls: 0.45 },
+    steamworks: { wall: ['pipes', 'pipes', 'boiler', 'valve', 'metalCrate', 'workbench'], corner: ['boiler', 'pipes'], floor: ['puddle', 'metalBucket', 'chain'], walls: 0.55 },
+    hive: { wall: ['comb', 'comb', 'honeyPot'], corner: ['honeyPot', 'comb'], floor: ['honey'], walls: 0.55 },
+    overgrown: { wall: ['vines', 'vines', 'toadstool', 'ferns'], corner: ['toadstool', 'ferns', 'vines'], floor: ['ferns', 'puddle'], walls: 0.6 },
+    mirrors: { wall: ['mirror'], corner: ['mirror', 'candleStand'], floor: ['shards'], walls: 0.55 },
+    midway: { wall: ['booth', 'bunting', 'bunting', 'balloons'], corner: ['balloons', 'booth'], floor: ['balloons'], walls: 0.5 },
+    backstage: { wall: ['flat', 'costumeRail', 'lamp', 'crate', 'chest'], corner: ['lamp', 'flat'], floor: ['lamp', 'cables'], walls: 0.5 },
+    cells: { wall: ['cellBars', 'cellBars', 'shackles', 'bunk'], corner: ['bunk', 'cobweb'], floor: ['bucket', 'bones', 'chain'], walls: 0.6 },
+    glacier: { wall: ['iceSpikes', 'snowdrift', 'snowdrift'], corner: ['iceSpikes', 'snowdrift'], floor: ['snowdrift'], walls: 0.5 },
+    ember: { wall: ['obsidian', 'rocks', 'fissure'], corner: ['obsidian'], floor: ['fissure', 'rocks', 'fissure'], walls: 0.4 },
+    abyss: { wall: ['coral', 'kelp', 'glowShells'], corner: ['coral', 'kelp'], floor: ['kelp', 'glowShells'], walls: 0.5, pools: true },
+    studio: { wall: ['monitors', 'monitors', 'camera', 'cables'], corner: ['lamp', 'monitors'], floor: ['cables', 'chair'], walls: 0.5 },
 };
 
 const key = (i, j) => `${i},${j}`;

@@ -3,6 +3,7 @@
 // Merchants, their wares and the guild doorway use Quaternius models at their authored
 // (real-world) size when loaded; the stairs, traps and fallbacks are built from primitives.
 import * as THREE from 'three';
+import { THEME_PIECES } from './theme-pieces.js';
 import { getModel, getAnimations, attachSkinned, trimToBones, isLoaded, characterClips, ANIMATION_LIBRARY } from './models.js';
 
 const FP = (name) => `fantasy-props/${name}.gltf`;
@@ -437,6 +438,7 @@ function createProcPiece(kind) {
  * `piece` is a PIECES entry from decor.js. Returns { group, update? }.
  */
 export function createDecorProp(piece) {
+    if (THEME_PIECES[piece.proc]) return THEME_PIECES[piece.proc]();
     if (piece.proc) return createProcPiece(piece.proc);
     if (!isLoaded(piece.model)) return { group: new THREE.Group() };
     return { group: getModel(piece.model) };
@@ -604,7 +606,7 @@ export function createSpikePlate(size) {
     };
 }
 
-const FELT_COLORS = { red: 0xb01c28, black: 0x16161c, gold: 0xe0a828 };
+const FELT_COLORS = { red: 0xb01c28, black: 0x16161c, gold: 0xc8b43c };
 
 /** One square of the Croupier's floor in `color` (country-bosses.js FELT), with a brass line around it. light('wins' | 'loses' | null) shows how it did. */
 export function createFelt(size, color) {

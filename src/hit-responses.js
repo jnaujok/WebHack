@@ -76,6 +76,20 @@ export const HIT_RESPONSES = {
     brindledVespa: { kind: 'blood', colors: INSECT },
     frenziedGerbil: { kind: 'blood', colors: RED },
     feralGoose: { kind: 'blood', colors: RED },
+    lichen: { kind: 'dust', colors: [0x4a6a50, 0x8ab890, 0xd8f0d0] },
+    bookworm: { kind: 'slime', colors: [0x6a5a30, 0xc8b070, 0xf0e8c8] }, // paste
+    cryptHand: { kind: 'blood', colors: [0x3a4a20, 0x6a7a30, 0x9aa050] },
+    barrowWight: { kind: 'dust', colors: [0x20303a, 0x5a7a8a, 0xa8d0e0] }, // grave cold
+    wailingShade: { kind: 'dust', colors: [0x3a4a6a, 0x8098c8, 0xd8e4ff] },
+    giantEel: { kind: 'blood', colors: DARK_RED },
+    electricEel: { kind: 'blood', colors: [0x1a4a8a, 0x40a0f0, 0xf0ff80] }, // blood and sparks
+    jellyfish: { kind: 'slime', colors: [0x7a4a9a, 0xc090e0, 0xf0d8ff] },
+    crocodile: { kind: 'blood', colors: RED },
+    giantCrab: { kind: 'blood', colors: [0x1a3a7a, 0x4070c0, 0x90b8f0] }, // crabs bleed blue
+    drownedSailor: { kind: 'slime', colors: [0x1a4a48, 0x3a8a80, 0x90d0c0] }, // mostly seawater
+    hollowChorister: { kind: 'dust', colors: [0x5a5048, 0xb0a490, 0xf0e8d0] },
+    censerBearer: { kind: 'dust', colors: [0x4a3020, 0x9a7a50, 0xffb040] }, // ash and embers
+    glassGolem: { kind: 'chips', colors: [0x2050c0, 0xc02840, 0xf0c040] }, // coloured glass
     grubb: { kind: 'blood', colors: TROLL },
     nibbles: { kind: 'blood', colors: RED },
     motherClutter: { kind: 'chips', colors: [0x4a2a10, 0x7a4a20, 0xb07a40] },
@@ -118,6 +132,42 @@ export const HIT_RESPONSES = {
     circusDingo: { kind: 'blood', colors: RED },
     beastCage: { kind: 'chips', colors: [0x4a4c52, 0x8a5a2a, 0xc04a3a] },
     troll: { kind: 'blood', colors: TROLL },
+    // The deep floors (deep-monsters.js)
+    slagling: { kind: 'chips', colors: [0x5a1a08, 0xd04a10, 0xffc050] }, // slag
+    bellowsHound: { kind: 'dust', colors: [0x3a2a20, 0xc06020, 0xffb060] }, // soot and sparks
+    ironSentry: { kind: 'chips', colors: [0x2a2a2e, 0x5a5a62, 0xffb060] },
+    clockworkRat: { kind: 'chips', colors: [0x6a4a18, 0xb08030, 0xf0d080] }, // cogs
+    boilerman: { kind: 'chips', colors: [0x5a3018, 0xa06030, 0xe8e8e8] },
+    brassSpider: { kind: 'chips', colors: [0x6a4a18, 0xc09038, 0xf8e0a0] },
+    officeDrone: { kind: 'blood', colors: [0x8a6a08, 0xd8b020, 0xffe870] },
+    hiveGuard: { kind: 'blood', colors: [0x8a6a08, 0xd8b020, 0xffe870] },
+    royalJelly: { kind: 'slime', colors: [0xa06a10, 0xf0b030, 0xfff0a0] },
+    stranglerVine: { kind: 'slime', colors: [0x1a4a10, 0x3a8a28, 0x90d860] }, // sap
+    sporeling: { kind: 'dust', colors: [0x6a5030, 0xb08a50, 0xf0e0a0] }, // spores
+    brambleBoar: { kind: 'blood', colors: [0x4a0510, 0x9a2020, 0x4a7a28] }, // blood and leaves
+    reflection: { kind: 'chips', colors: [0x8090a8, 0xc0d0e8, 0xffffff] }, // glass
+    shardling: { kind: 'chips', colors: [0x8090a8, 0xc0d0e8, 0xffffff] },
+    midwayClown: { kind: 'dust', colors: [0xd02050, 0xf0c030, 0x40b0e0] }, // confetti
+    carouselHorse: { kind: 'chips', colors: [0xa03040, 0xe8d8b0, 0xf0c040] }, // painted wood
+    balloonBeast: { kind: 'chips', colors: [0xc02060, 0xff4090, 0xff90c0] }, // rubber
+    stagehand: { kind: 'blood', colors: [0x101014, 0x303038, 0x60606a] }, // ink
+    wardrobeDummy: { kind: 'dust', colors: [0x7a6a50, 0xc0a880, 0xf0e4c8] }, // sawdust
+    stageLight: { kind: 'chips', colors: [0x3a3a40, 0xc0c8d8, 0xfff8d0] }, // bulb glass
+    turnkey: { kind: 'blood', colors: [0x780919, 0xb81723, 0xe42c27] },
+    jailHound: { kind: 'blood', colors: [0x780919, 0xb81723, 0xe42c27] },
+    oldLag: { kind: 'dust', colors: [0x5a5a50, 0x9a9a88, 0xd0d0c0] },
+    iceTroll: { kind: 'blood', colors: [0x204a7a, 0x4090d0, 0xc0f0ff] },
+    rimeStalker: { kind: 'blood', colors: [0x6a0a20, 0xa82838, 0xe8f4ff] },
+    snowWisp: { kind: 'dust', colors: [0xa0c8e8, 0xd8f0ff, 0xffffff] },
+    cinderling: { kind: 'dust', colors: [0x7a1a05, 0xf06010, 0xffd060] },
+    magmaCrawler: { kind: 'slime', colors: [0xa02000, 0xff6010, 0xffe080] }, // lava
+    salamander: { kind: 'blood', colors: [0x7a1a05, 0xd04a10, 0xffb040] },
+    fathomWalker: { kind: 'slime', colors: [0x0a2a3a, 0x207080, 0x80d0d8] }, // sea water
+    gulper: { kind: 'blood', colors: [0x1a0a3a, 0x4a2a80, 0x9070d0] },
+    lanternFish: { kind: 'blood', colors: [0x0a3a5a, 0x2090b0, 0x80fff0] },
+    staticGhost: { kind: 'dust', colors: [0x404048, 0xa0a0a8, 0xffffff] }, // snow on the screen
+    laughTrack: { kind: 'chips', colors: [0xc02040, 0xf0e8d8, 0xffffff] }, // teeth
+    testCard: { kind: 'chips', colors: [0x20a0c0, 0xe0d020, 0xd03090] },
 };
 
 /** Anything without a row of its own (a new monster) bleeds plain red. */

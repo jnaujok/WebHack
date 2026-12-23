@@ -1,7 +1,8 @@
 // Depth bands: every few floors favour other room themes, torches and light. Floors 1-3 must stay
 // exactly as they were before bands (same weights, same torch chance), and the bands deeper down
 // must actually show in the floors planned for them.
-import { BANDS, bandFor, bandByKey, startsBand } from '../src/depth-bands.js';
+import { BANDS, LOOP, bandFor, bandByKey, startsBand } from '../src/depth-bands.js';
+import { MONSTER_TYPES, livesOn, scaleMonsterType, spawnDepths } from '../src/combat.js';
 import { THEMES } from '../src/decor.js';
 import { planFloor } from '../src/floor-plan.js';
 
@@ -17,7 +18,11 @@ check(bandFor(1).key === 'halls' && bandFor(3).key === 'halls', 'floors 1-3: the
 check(bandFor(4).key === 'crypts' && bandFor(6).key === 'crypts', 'floors 4-6: the Crypts');
 check(bandFor(7).key === 'drowned' && bandFor(9).key === 'drowned', 'floors 7-9: the Drowned Caves');
 check(bandFor(10).key === 'cathedral' && bandFor(12).key === 'cathedral', 'floors 10-12: the cathedral');
-check(bandFor(13).key === 'foundry' && bandFor(15).key === 'foundry', 'floors 13-15: the Foundry');
+check(bandFor(13).key === 'foundry' && bandFor(14).key === 'foundry', 'floors 13-14: the Foundry');
+const deep = { steamworks: [15, 15], hive: [16, 16], overgrowth: [17, 18], mirrors: [19, 19], midway: [20, 21], backstage: [22, 24], lockup: [25, 25], glacier: [26, 28], ember: [29, 31], abyss: [32, 34], deadAir: [35, 37] };
+for (const [key, [first, last]] of Object.entries(deep)) check(bandFor(first).key === key && bandFor(last).key === key && startsBand(first), `floors ${first}-${last}: ${key}`);
+for (let depth = LOOP.from; depth < 90; depth++) check(bandFor(depth) === bandFor(depth + LOOP.floors), `floor ${depth} comes round again`);
+check(startsBand(38) && bandFor(38).key === 'glacier' && !startsBand(39), 'floor 38 is the Glacier again');
 check(bandByKey(undefined) === BANDS[0] && bandByKey('nonsense') === BANDS[0], 'old saves fall back to the first band');
 check(!startsBand(1) && startsBand(4) && !startsBand(5) && startsBand(7) && startsBand(10) && !startsBand(11), 'band openings');
 for (let k = 1; k < BANDS.length; k++) check(BANDS[k].from > BANDS[k - 1].from, `bands in order (${BANDS[k].key})`);
@@ -55,6 +60,35 @@ check(share(drowned, 'pools') > share(halls, 'pools') * 1.5, `the Drowned Caves 
 check(share(cathedral, 'lit') > share(halls, 'lit'), 'the cathedral is better lit');
 check(share(cathedral, 'hall') > share(halls, 'hall'), 'the cathedral has more halls and libraries');
 check(share(foundry, 'foundry') > 0.2 && !halls.foundry && !cathedral.foundry, 'only the Foundry has foundries');
+
+// Each band has creatures of its own: they live there, nowhere else, and make up a good share of it.
+for (const [n, band] of BANDS.entries()) {
+    const natives = Object.values(MONSTER_TYPES).filter((t) => t.band === band.key);
+    const last = BANDS[n + 1] ? BANDS[n + 1].from - 1 : LOOP.from + LOOP.floors - 1;
+    check(natives.length >= 2, `${band.key}: has creatures of its own`);
+    for (const type of natives) check(livesOn(type, last) && !livesOn(type, band.from - 1) && (!BANDS[n + 1] || !livesOn(type, last + 1)), `${type.key} keeps to ${band.key}`);
+    let all = 0;
+    let native = 0;
+    for (let s = 0; s < 40; s++) {
+        const { plan, monsters } = planFloor(`band-${s}`, last);
+        const wild = monsters.filter((m) => m.type.weight > 0);
+        all += wild.length;
+        native += wild.filter((m) => m.type.band).length;
+        const pools = new Set(plan.decor.pools.map(([i, j]) => `${i},${j}`));
+        for (const m of wild) check(!m.type.waterbound || pools.has(`${m.i},${m.j}`), `seed ${s} floor ${last}: ${m.type.key} starts in the water`);
+    }
+    check(native / all > 0.15 && native / all < 0.85, `${band.key}: its own creatures are a good share (${(native / all).toFixed(2)})`);
+}
+
+// Nothing weak strays deep: whatever wanders a floor has the health for it.
+for (let depth = 1; depth <= 60; depth++) {
+    for (const type of Object.values(MONSTER_TYPES)) {
+        if (!(type.weight > 0) || !livesOn(type, depth)) continue;
+        const { maxHp } = scaleMonsterType(type, depth);
+        if (depth >= 13 && !type.explodes) check(maxHp >= 25, `${type.key} on floor ${depth} has only ${maxHp} health`);
+    }
+}
+check(spawnDepths(MONSTER_TYPES.hillOrc).max < 18, 'hill orcs are gone long before floor 18');
 
 if (fails) {
     console.log(`${fails} depth band checks failed`);

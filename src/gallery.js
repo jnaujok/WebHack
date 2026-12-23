@@ -1,6 +1,7 @@
 // Which monsters the Rogues' Gallery (gallery-page.js) shows, and under which floor. Worked out from
 // the game's own tables, so a new monster or boss turns up there by itself. Pure (no three.js).
-import { MONSTER_TYPES, spawnDepths } from './combat.js';
+import { LOOP } from './depth-bands.js';
+import { MONSTER_TYPES, spawnDepths, scaleMonsterType } from './combat.js';
 import { BOSSES, bossKeyFor } from './bosses.js';
 
 const DEEPEST = 60; // floors looked through for bosses: past the last one with a boss of its own
@@ -46,8 +47,20 @@ export function monstersByFloor() {
     }));
 }
 
+/**
+ * Its health where it is first met and how far that grows: '10 health, 43 by floor 12', or
+ * '30 health, 75 by floor 15 and rising' for one that never stops turning up.
+ */
+export function healthText({ type, min, max, role }) {
+    const at = (depth) => scaleMonsterType(type, depth).maxHp;
+    if (role !== 'wild' || max === min) return `${at(min)} health`;
+    if (max !== Infinity) return `${at(min)} health, ${at(max)} by floor ${max}`;
+    return `${at(min)} health, ${at(min + 5)} by floor ${min + 5} and rising`;
+}
+
 /** 'Floor 3', 'Floors 2 to 17' or 'Floors 10 and below'. */
-export function floorsText({ min, max }) {
+export function floorsText({ type, min, max }) {
+    if (type?.band && min >= LOOP.from) return `Floors ${min} to ${max}, and every ${LOOP.floors} floors after`;
     if (max === Infinity) return min === 1 ? 'Every floor' : `Floors ${min} and below`;
     return min === max ? `Floor ${min}` : `Floors ${min} to ${max}`;
 }

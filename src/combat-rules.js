@@ -72,7 +72,8 @@ export function heroBlow(hero, type, random = Math.random, { riposte = false } =
 
 /**
  * A monster of `type` striking `hero`, whose armor rank (with any potion) is `armor`.
- * Acid halves the armor, and a type with `pierce` always gets that much past it. Returns { outcome: 'dodged', total, dodge } | { outcome: 'absorbed' } |
+ * Acid halves the armor, and a type with `pierce` always gets that much past it (or, with `graze`, that
+ * share of the time). Returns { outcome: 'dodged', total, dodge } | { outcome: 'absorbed' } |
  * { outcome: 'hit', damage }. A dodge is a use of the Dodging skill.
  */
 export function monsterBlow(type, hero, armor, random = Math.random) {
@@ -83,7 +84,7 @@ export function monsterBlow(type, hero, armor, random = Math.random) {
         return { outcome: 'dodged', total: toHit.total, dodge };
     }
     const damage = rollDamage(type.damage, type.acid ? Math.floor(armor / 2) : armor, random);
-    if (type.pierce) damage.afterArmor = Math.max(damage.afterArmor, Math.min(type.pierce, damage.total));
+    if (type.pierce && damage.afterArmor < type.pierce && (type.graze === undefined || random() < type.graze)) damage.afterArmor = Math.max(damage.afterArmor, Math.min(type.pierce, damage.total));
     return damage.afterArmor === 0 ? { outcome: 'absorbed' } : { outcome: 'hit', damage };
 }
 
@@ -98,6 +99,14 @@ export const BREATHS = {
     lava: { begins: 'gargles something molten', label: 'gob of lava', dodged: 'path of the lava', doing: 'Gargling lava' },
     acid: { begins: 'rears back to spit', label: 'acid spit', dodged: 'path of the acid', doing: 'About to spit acid' },
     mind: { begins: 'pulses and fixes its mind on you', label: 'psychic shriek', dodged: 'line of its thoughts', doing: 'Gathering its thoughts' },
+    wail: { begins: 'draws in a breath it does not need', label: 'wail', dodged: 'path of the wail', doing: 'About to wail' },
+    hymn: { begins: 'opens its empty hood to sing', label: 'hymn', dodged: 'reach of the hymn', doing: 'About to sing' },
+    bellows: { begins: 'sucks in air, and its ribs glow', label: 'blast of forge fire', dodged: 'forge fire', doing: 'Filling its bellows' },
+    steam: { begins: 'rattles as its gauge climbs', label: 'jet of steam', dodged: 'steam', doing: 'Building up steam' },
+    spotlight: { begins: 'swings round to put you in the limelight', label: 'burning beam', dodged: 'limelight', doing: 'Finding its mark' },
+    flurry: { begins: 'spins itself tighter and whiter', label: 'flurry of ice', dodged: 'path of the flurry', doing: 'Gathering a flurry' },
+    static: { begins: 'crackles and loses its picture', label: 'burst of static', dodged: 'path of the static', doing: 'Losing its picture' },
+    incense: { begins: 'whirls its censer', label: 'burning incense', dodged: 'burning smoke', doing: 'Whirling its censer' },
 };
 export const breathWords = (breath) => (breath.spell ? BREATHS.frostBolt : BREATHS[breath.style ?? breath.element] ?? BREATHS.fire);
 

@@ -261,7 +261,7 @@ export const BOSSES = {
     brassBertha: {
         title: 'Brass Bertha',
         intro: 'Built to haul coal. Rebuilt to haul more coal. Nobody remembers who told her to haul people. She runs very hot.',
-        theme: 'foundry',
+        theme: 'steamworks',
         slam: { windup: 0.9, share: 0.3, recover: 1.4, cooldown: 7, angryCooldown: 5 },
         charge: { windup: 0.9, range: 8, stepSeconds: 0.06, share: 0.35, cooldown: 9, angryCooldown: 8 },
         hard: { felt: 0.12 },
@@ -272,7 +272,7 @@ export const BOSSES = {
     queenQuota: {
         title: 'Queen Quota',
         intro: 'She expects fifteen crumbs an hour, every hour. The workers have never met her targets. You are about to be counted as a crumb.',
-        theme: 'cave',
+        theme: 'hive',
         slam: { windup: 0.9, share: 0.3, recover: 1.5, cooldown: 7, angryCooldown: 5.5 },
         larder: { type: 'quotaWorker', workers: 3, first: 1.5, every: 7, crumbs: 3, load: 0.8, start: 3, most: 6, hunger: 5, meal: 0.03, thick: 0.17, heft: 0.03, tender: 1.35 },
         anger: 'Queen Quota heaves herself off the nest. If you want something eaten, eat it yourself!',
@@ -281,7 +281,7 @@ export const BOSSES = {
     motherMildew: {
         title: 'Mother Mildew',
         intro: 'She started as a stain. Nobody wiped her up. Now she is the room, and the room would like you to stay.',
-        theme: 'cave',
+        theme: 'overgrown',
         slam: { windup: 0.9, share: 0.3, recover: 1.6, cooldown: 6, angryCooldown: 5 },
         hard: { felt: 0.12 },
         roots: { cost: 0.1 },
@@ -293,7 +293,7 @@ export const BOSSES = {
     buttercup: {
         title: 'Buttercup',
         intro: 'Somebody wished for a pony. Somebody was not specific. When her horn lights up, hold very, very still.',
-        theme: 'cave',
+        theme: 'overgrown',
         charge: { windup: 0.9, range: 8, stepSeconds: 0.05, share: 0.45, cooldown: 4.5, angryCooldown: 4 },
         glare: { first: 4, every: 9, angryEvery: 7, warn: 1.2, angryWarn: 0.8, holds: 2.2, angryHolds: 3.2, runs: 0.4, share: 0.45, calm: 2.8 },
         anger: 'Buttercup\'s eyes go the color of old wine. Her horn will light up sooner now, and stay lit longer!',

@@ -12,7 +12,7 @@ import { bandFor, startsBand } from './depth-bands.js';
 import { generatedModelPaths, generatedMonsterPaths } from './generated-characters.js';
 import { preloadModels } from './models.js';
 /* global showProblem */ // gallery.html
-import { createTypeModel, ownModelPaths, MONSTER_MODEL_PATHS } from './monsters.js';
+import { createTypeModel, ownModelPaths, MONSTER_MODEL_PATHS, setHeadFit, HEAD_FIT_PATH } from './monsters.js';
 
 const TURN_SPEED = 0.45; // radians a second
 const REPEAT_EVERY = 2.2; // seconds between blows, or flinches, when that is what they are all doing
@@ -135,6 +135,7 @@ function fillCell(cell, bodies) {
 
 const downloads = await fetch('/model-downloads.json').then((r) => r.json()).catch(() => ({}));
 const available = new Set(generatedModelPaths(downloads));
+setHeadFit(await fetch(HEAD_FIT_PATH).then((r) => (r.ok ? r.json() : null)).catch(() => null)); // where the bosses' hats sit
 const kits = preloadModels(MONSTER_MODEL_PATHS, null, downloads); // what monsters without a model of their own are drawn with
 
 async function loadCell(cell) {

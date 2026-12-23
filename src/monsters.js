@@ -7,7 +7,7 @@
 import { BOSSES } from './bosses.js';
 import { bossOf, rerunFor } from './reruns.js';
 import * as THREE from 'three';
-import { getModel, isLoaded, characterClips, attachSkinned, attachAtRest, trimToBones, ANIMATION_LIBRARY } from './models.js';
+import { getModel, isLoaded, characterClips, attachSkinned, trimToBones, ANIMATION_LIBRARY } from './models.js';
 import {
     generatedMonsterPaths, generatedBarePath, hasGeneratedModel, createGeneratedRig, holdInHand, swingPose, bitePose, insectBitePose, scorpionStingPose, wormStrikePose, tentacleLashPose, flinchPose, applyTurns, FALLEN_TURNS,
     WALK_SPEED_PER_LEG, RUN_SPEED_PER_LEG,
@@ -1838,7 +1838,7 @@ export function floorMonsterModelPaths(depth, available, seed = '') {
         .flatMap((key) => [key, MONSTER_TYPES[key].look, MONSTER_TYPES[key].kin].filter(Boolean)));
     return Object.values(MONSTER_TYPES)
         .filter((type) => type.key === 'troll' || cast.has(type.key) || livesOn(type, depth))
-        .flatMap((type) => [...generatedMonsterPaths(type.key), generatedBarePath(type.key)].filter((path) => have.has(path)));
+        .flatMap((type) => [...generatedMonsterPaths(type.key), ...(cast.has(type.key) ? generatedMonsterPaths(`${type.key}UnderHat`) : []), generatedBarePath(type.key)].filter((path) => have.has(path)));
 }
 
 /**
@@ -1858,11 +1858,12 @@ export function monsterBody(id) {
 export function createTypeModel(type, body = 'male') {
     const own = type.kin ?? type.key;
     const made = ownModelPaths(type, body).some(hasGeneratedModel);
-    const dressed = createMonsterModel(made ? own : type.look ?? type.key, type.stepSeconds, body);
+    const look = type.hat ? underHat(type.look ?? type.key, body) : type.look ?? type.key;
+    const dressed = createMonsterModel(made ? own : look, type.stepSeconds, body);
     // A boss with a model of its own for when its armour is gone (brass-bertha-bare.glb) changes into it.
     const bare = made && hasGeneratedModel(generatedBarePath(own)) ? createGeneratedMonster(generatedBarePath(own), null, type.stepSeconds) : null;
     const model = bare ? withBareModel(dressed, bare) : dressed;
-    if (type.hat && !made) wearHat(model.group, type.hat);
+    if (type.hat && !made) wearHat(model.group, type.hat, headOf(look, body));
     const load = type.carries ? createLoad() : type.shifts && createFlatLoad();
     const size = made ? (type.kin ? type.size / (MONSTER_TYPES[type.kin].size ?? 1) : 1) : type.size ?? 1;
     if (size !== 1) for (const part of model.group.children) part.scale.multiplyScalar(size), part.position.multiplyScalar(size);
@@ -1922,15 +1923,45 @@ function createFlatLoad() {
 /** The files a model made for `type` itself (or its `kin`) may be in, best first. */
 export const ownModelPaths = (type, body) => generatedMonsterPaths(type.kin ?? type.key, body);
 
-function wearHat(group, kind) {
-    const [character] = group.children;
-    const head = character.getObjectByName('Head');
-    if (!head) return;
-    character.updateMatrixWorld(true);
-    const top = character.worldToLocal(head.getWorldPosition(new THREE.Vector3()));
-    const crown = character.getObjectByName('HeadTop_End');
-    const lift = crown ? character.worldToLocal(crown.getWorldPosition(new THREE.Vector3())).y - top.y : 0.2;
-    attachAtRest(character, 'Head', HATS[kind](), top.add(new THREE.Vector3(0, lift, 0.02)));
+// Where each humanoid model's head is and how big (the harness's `bh head-fit`, guide 5.9), by file name
+// without .glb. Loaded from generated/head-fit.json by the page before monsters are made (setHeadFit).
+let HEAD_FIT = { heads: {} };
+export const HEAD_FIT_PATH = '/assets/models/generated/head-fit.json';
+export function setHeadFit(fit) {
+    HEAD_FIT = fit?.heads ? fit : { heads: {} };
+}
+
+// How big each hat is as built: the inside of its band (radius) and how far it reaches above the band.
+const HAT_SIZES = { hard: { band: 0.2, rise: 0.2 }, top: { band: 0.17, rise: 0.34 }, visor: { band: 0.15, rise: Infinity }, cap: { band: 0.19, rise: 0.18 } };
+const HAT_ROOM = 1.1; // a hat is this much bigger than the head in it
+
+/** What a boss in a borrowed body and a hat is drawn as: the copy of `look` made for wearing one, if there is one. */
+function underHat(look, body) {
+    const copy = `${look}UnderHat`; // ogre-under-hat-male.glb: hair pressed flat, own hat taken off
+    return generatedMonsterPaths(copy, body).some(hasGeneratedModel) ? copy : look;
+}
+
+/** The measured head (head-fit.json) of the model `look` is drawn with, if it has one. */
+function headOf(look, body) {
+    const path = generatedMonsterPaths(look, body).find(hasGeneratedModel) ?? RIGGED[look]?.path;
+    return path && HEAD_FIT.heads[path.split('/').pop().replace(/\.\w+$/, '')];
+}
+
+// A hat on the bone the scalp moves with (not always Head), sized to the head. A model with no
+// measured head gets none, and neither does one that already wears a hat or crown.
+function wearHat(group, kind, head) {
+    if (!head || head.wears === 'hat' || head.wears === 'crown') return;
+    const bone = group.children[0].getObjectByName(head.bone);
+    if (!bone) return;
+    const { band, rise } = HAT_SIZES[kind];
+    const x = (head.halfWidth * HAT_ROOM) / band;
+    const z = (head.halfDepth * HAT_ROOM) / band;
+    const y = Math.max((x + z) / 2, (head.crown * HAT_ROOM) / rise); // tall enough to clear the crown
+    const hat = HATS[kind]();
+    hat.position.fromArray(head.seat);
+    hat.quaternion.fromArray(head.turn);
+    hat.scale.set(x, y, z).multiplyScalar(head.unit);
+    bone.add(hat);
 }
 
 /**

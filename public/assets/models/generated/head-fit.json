@@ -1,0 +1,1221 @@
+{
+ "version": 1,
+ "heads": {
+  "cleric-female": {
+   "bone": "Head",
+   "boneShare": 1.0,
+   "seat": [
+    -0.00793,
+    0.13243,
+    -0.03858
+   ],
+   "turn": [
+    0.0,
+    0.0,
+    0.0,
+    1.0
+   ],
+   "unit": 1.0,
+   "halfWidth": 0.0886,
+   "halfDepth": 0.1196,
+   "crown": 0.068,
+   "restSeat": [
+    0.0004,
+    1.6272,
+    -0.0039
+   ],
+   "height": 1.6994,
+   "wears": null,
+   "sha256": "6c01d14c7cc8922602ff731838f2558611774bcc94e1588342c6ec5c53a9de2c"
+  },
+  "cleric-male": {
+   "bone": "Head",
+   "boneShare": 0.98,
+   "seat": [
+    0.00381,
+    0.19234,
+    0.00317
+   ],
+   "turn": [
+    0.0,
+    -0.99876,
+    -0.04981,
+    0.0
+   ],
+   "unit": 1.0,
+   "halfWidth": 0.0856,
+   "halfDepth": 0.1156,
+   "crown": 0.0675,
+   "restSeat": [
+    -0.0002,
+    1.7279,
+    -0.0158
+   ],
+   "height": 1.7999,
+   "wears": null,
+   "sha256": "ae828510fd0671106a90eb42d9a6c7c3956aa76d1a025ea4e36c36ed42a39802"
+  },
+  "mage-female": {
+   "bone": "Spine2",
+   "boneShare": 0.44,
+   "seat": [
+    -0.00151,
+    0.18003,
+    -0.01776
+   ],
+   "turn": [
+    0.0,
+    0.0,
+    0.0,
+    1.0
+   ],
+   "unit": 1.0,
+   "halfWidth": 0.0952,
+   "halfDepth": 0.1079,
+   "crown": 0.0722,
+   "restSeat": [
+    0.0,
+    1.6146,
+    0.0065
+   ],
+   "height": 1.6996,
+   "wears": "hood",
+   "sha256": "380e438d354f8c366ed344ff1b3010961e2381ccec06d3e507b4e06cc08f48ac"
+  },
+  "mage-male": {
+   "bone": "Head",
+   "boneShare": 0.53,
+   "seat": [
+    -0.00113,
+    0.00458,
+    0.00052
+   ],
+   "turn": [
+    0.0,
+    0.0,
+    0.0,
+    1.0
+   ],
+   "unit": 1.0,
+   "halfWidth": 0.092,
+   "halfDepth": 0.1243,
+   "crown": 0.0712,
+   "restSeat": [
+    -0.0029,
+    1.695,
+    0.02
+   ],
+   "height": 1.7795,
+   "wears": "hood",
+   "sha256": "b583377e1678f9883ed952a6319d38918d86e2678b687efb3d63c76a532ef59f"
+  },
+  "rogue-female": {
+   "bone": "Spine2",
+   "boneShare": 0.44,
+   "seat": [
+    0.01806,
+    0.18722,
+    -0.02311
+   ],
+   "turn": [
+    0.0,
+    0.0,
+    0.0,
+    1.0
+   ],
+   "unit": 1.0,
+   "halfWidth": 0.1016,
+   "halfDepth": 0.1195,
+   "crown": 0.0765,
+   "restSeat": [
+    -0.0023,
+    1.61,
+    0.0128
+   ],
+   "height": 1.6992,
+   "wears": null,
+   "sha256": "61446c74301ebd77620fc42d5320576e2521a4888c111d622233fada294595c3"
+  },
+  "rogue-male": {
+   "bone": "Head",
+   "boneShare": 0.78,
+   "seat": [
+    -0.00795,
+    0.01774,
+    0.02633
+   ],
+   "turn": [
+    0.0,
+    0.0,
+    0.0,
+    1.0
+   ],
+   "unit": 1.0,
+   "halfWidth": 0.0782,
+   "halfDepth": 0.1031,
+   "crown": 0.0619,
+   "restSeat": [
+    -0.0011,
+    1.6984,
+    0.0463
+   ],
+   "height": 1.7692,
+   "wears": null,
+   "sha256": "3e3be0a354750122495ccc1e37b7fa13b0ef79dce66a37501a31748d48562828"
+  },
+  "warrior-female": {
+   "bone": "Head",
+   "boneShare": 0.59,
+   "seat": [
+    -0.00684,
+    0.00468,
+    0.00032
+   ],
+   "turn": [
+    0.0,
+    0.0,
+    0.0,
+    1.0
+   ],
+   "unit": 1.0,
+   "halfWidth": 0.0952,
+   "halfDepth": 0.1249,
+   "crown": 0.0739,
+   "restSeat": [
+    -0.0024,
+    1.6567,
+    0.0289
+   ],
+   "height": 1.7394,
+   "wears": null,
+   "sha256": "7f330c1fe16fd88a6cbbf58f5301b51dd2faefa399457d4c9b62b461a6ae8011"
+  },
+  "warrior-male": {
+   "bone": "Head",
+   "boneShare": 0.95,
+   "seat": [
+    0.00301,
+    0.06832,
+    -0.08284
+   ],
+   "turn": [
+    0.0,
+    0.0,
+    0.0,
+    1.0
+   ],
+   "unit": 1.0,
+   "halfWidth": 0.0898,
+   "halfDepth": 0.1002,
+   "crown": 0.0681,
+   "restSeat": [
+    -0.0067,
+    1.7399,
+    0.0143
+   ],
+   "height": 1.8171,
+   "wears": null,
+   "sha256": "7b5a89d33164147aac4616fa82e05e42628a4325a1fe2b28af5352fc800dad80"
+  },
+  "gargoyle-female": {
+   "bone": "Head",
+   "boneShare": 1.0,
+   "seat": [
+    -0.00331,
+    0.17395,
+    0.04506
+   ],
+   "turn": [
+    0.0,
+    0.0,
+    0.0,
+    1.0
+   ],
+   "unit": 1.0,
+   "halfWidth": 0.0903,
+   "halfDepth": 0.1098,
+   "crown": 0.0742,
+   "restSeat": [
+    -0.0216,
+    1.4767,
+    0.3931
+   ],
+   "height": 1.65,
+   "wears": null,
+   "sha256": "3645d984666c0338a29cb4ee6777704bc6cc6eb782aee15f0823d68ff245adc5"
+  },
+  "gargoyle-male": {
+   "bone": "Head",
+   "boneShare": 0.82,
+   "seat": [
+    -0.00153,
+    0.07669,
+    0.05059
+   ],
+   "turn": [
+    0.0,
+    0.0,
+    0.0,
+    1.0
+   ],
+   "unit": 1.0,
+   "halfWidth": 0.1361,
+   "halfDepth": 0.1629,
+   "crown": 0.1062,
+   "restSeat": [
+    -0.0002,
+    1.4636,
+    0.3637
+   ],
+   "height": 1.6996,
+   "wears": null,
+   "sha256": "773a866f8b6da1b3296fb46984426fe0ca6360bffcd240dfa05a6d0856cf6318"
+  },
+  "ghoul-female": {
+   "bone": "Head",
+   "boneShare": 0.94,
+   "seat": [
+    0.00666,
+    0.10802,
+    0.04952
+   ],
+   "turn": [
+    0.0,
+    0.95947,
+    0.2818,
+    0.0
+   ],
+   "unit": 1.0,
+   "halfWidth": 0.1018,
+   "halfDepth": 0.1052,
+   "crown": 0.0775,
+   "restSeat": [
+    -0.0026,
+    1.465,
+    0.0326
+   ],
+   "height": 1.5503,
+   "wears": null,
+   "sha256": "591a2d63bc764c9bd3363023d52e523ad2deebb60b04c8d18ac447f5c6c49fce"
+  },
+  "ghoul-male": {
+   "bone": "Head",
+   "boneShare": 1.0,
+   "seat": [
+    -0.04242,
+    0.1144,
+    0.06255
+   ],
+   "turn": [
+    0.00849,
+    0.9705,
+    0.03455,
+    0.23844
+   ],
+   "unit": 1.0,
+   "halfWidth": 0.077,
+   "halfDepth": 0.0862,
+   "crown": 0.06,
+   "restSeat": [
+    -0.0001,
+    1.5325,
+    0.0369
+   ],
+   "height": 1.6005,
+   "wears": null,
+   "sha256": "503d19a4c40f20da12e4c063708a629234deb41bc1b4b8e5b9619918a9c49079"
+  },
+  "goblin-female": {
+   "bone": "Head",
+   "boneShare": 0.84,
+   "seat": [
+    0.00552,
+    0.12296,
+    -0.01074
+   ],
+   "turn": [
+    0.0,
+    -0.99152,
+    -0.12993,
+    0.0
+   ],
+   "unit": 1.0,
+   "halfWidth": 0.1516,
+   "halfDepth": 0.1139,
+   "crown": 0.0736,
+   "restSeat": [
+    -0.0037,
+    0.8713,
+    0.0086
+   ],
+   "height": 0.9497,
+   "wears": null,
+   "sha256": "059d6aa7c582282c2decd8e6463309e6d67b2e294965c1663eed1f8c9837c6e3"
+  },
+  "goblin-male": {
+   "bone": "Head",
+   "boneShare": 0.84,
+   "seat": [
+    0.00552,
+    0.12296,
+    -0.01074
+   ],
+   "turn": [
+    0.0,
+    -0.99152,
+    -0.12993,
+    0.0
+   ],
+   "unit": 1.0,
+   "halfWidth": 0.1516,
+   "halfDepth": 0.1139,
+   "crown": 0.0736,
+   "restSeat": [
+    -0.0037,
+    0.8713,
+    0.0086
+   ],
+   "height": 0.9497,
+   "wears": null,
+   "sha256": "059d6aa7c582282c2decd8e6463309e6d67b2e294965c1663eed1f8c9837c6e3"
+  },
+  "hill-orc-female": {
+   "bone": "Head",
+   "boneShare": 1.0,
+   "seat": [
+    0.00471,
+    0.16258,
+    0.01623
+   ],
+   "turn": [
+    0.0,
+    -0.98709,
+    -0.16018,
+    0.0
+   ],
+   "unit": 1.0,
+   "halfWidth": 0.1008,
+   "halfDepth": 0.1206,
+   "crown": 0.0772,
+   "restSeat": [
+    0.0003,
+    1.6262,
+    0.0427
+   ],
+   "height": 1.7163,
+   "wears": "helmet",
+   "sha256": "55f5cd0f00f3a49f0a77c41a69dd4efdc1a340181c265b83e29c86bb94fbbb9e"
+  },
+  "hill-orc-male": {
+   "bone": "Neck",
+   "boneShare": 0.6,
+   "seat": [
+    0.00378,
+    0.24372,
+    -0.00387
+   ],
+   "turn": [
+    0.0,
+    -0.9665,
+    -0.25667,
+    0.0
+   ],
+   "unit": 1.0,
+   "halfWidth": 0.1132,
+   "halfDepth": 0.1328,
+   "crown": 0.0854,
+   "restSeat": [
+    -0.0003,
+    1.6812,
+    0.0366
+   ],
+   "height": 1.7981,
+   "wears": "helmet",
+   "sha256": "9fca98f3d0871c5b65ae1321d70540a367e9a4d7f4af33dd3ac3a63941402c0d"
+  },
+  "human-mummy-female": {
+   "bone": "Head",
+   "boneShare": 1.0,
+   "seat": [
+    0.00292,
+    0.11661,
+    0.00553
+   ],
+   "turn": [
+    0.0,
+    -0.99444,
+    -0.10535,
+    0.0
+   ],
+   "unit": 1.0,
+   "halfWidth": 0.0939,
+   "halfDepth": 0.1034,
+   "crown": 0.0723,
+   "restSeat": [
+    0.0004,
+    1.6196,
+    -0.0113
+   ],
+   "height": 1.7004,
+   "wears": null,
+   "sha256": "74a1d3633f824f2255103c1593f13b111faaca23dbb813fc94b6f8d2b1111e9c"
+  },
+  "human-mummy-male": {
+   "bone": "Head",
+   "boneShare": 1.0,
+   "seat": [
+    0.01841,
+    0.15215,
+    0.00282
+   ],
+   "turn": [
+    0.0,
+    -0.99251,
+    -0.12218,
+    0.0
+   ],
+   "unit": 1.0,
+   "halfWidth": 0.0954,
+   "halfDepth": 0.1075,
+   "crown": 0.072,
+   "restSeat": [
+    -0.0012,
+    1.7183,
+    0.0023
+   ],
+   "height": 1.7992,
+   "wears": null,
+   "sha256": "b8aa43eadfffb431f0ee2f3ff60e5db7f9428cce17dec359c9e99c2992554409"
+  },
+  "imp-female": {
+   "bone": "Head",
+   "boneShare": 1.0,
+   "seat": [
+    0.00169,
+    0.12788,
+    0.01254
+   ],
+   "turn": [
+    0.0,
+    0.0,
+    0.0,
+    1.0
+   ],
+   "unit": 1.0,
+   "halfWidth": 0.0783,
+   "halfDepth": 0.0964,
+   "crown": 0.0599,
+   "restSeat": [
+    0.0008,
+    1.4046,
+    0.2708
+   ],
+   "height": 1.5962,
+   "wears": null,
+   "sha256": "d1028ed9d6725382dad763583a5730847869405982c1214eee37cc8442372b35"
+  },
+  "imp-male": {
+   "bone": "Head",
+   "boneShare": 0.98,
+   "seat": [
+    0.0006,
+    0.09348,
+    -0.03415
+   ],
+   "turn": [
+    0.0,
+    -1.0,
+    -0.00165,
+    1e-05
+   ],
+   "unit": 1.0,
+   "halfWidth": 0.0727,
+   "halfDepth": 0.0981,
+   "crown": 0.0545,
+   "restSeat": [
+    -0.0001,
+    1.4667,
+    0.2624
+   ],
+   "height": 1.6762,
+   "wears": null,
+   "sha256": "0fde9fe870c501f1b6809749a25e6ea5a93418a86c4ee49db6158c7732d47078"
+  },
+  "kobold-female": {
+   "bone": "Head",
+   "boneShare": 0.93,
+   "seat": [
+    0.0008,
+    0.03862,
+    0.00195
+   ],
+   "turn": [
+    0.0067,
+    0.0,
+    0.0,
+    0.99998
+   ],
+   "unit": 1.0,
+   "halfWidth": 0.0588,
+   "halfDepth": 0.0589,
+   "crown": 0.0452,
+   "restSeat": [
+    0.0,
+    0.7871,
+    0.0989
+   ],
+   "height": 0.8602,
+   "wears": null,
+   "sha256": "c12ff3ca1b6a36197c3f8e8075c9ba2f65dcfc2a6a225512e03d0526ea23d9a8"
+  },
+  "kobold-male": {
+   "bone": "Head",
+   "boneShare": 1.0,
+   "seat": [
+    0.01011,
+    0.0663,
+    0.02369
+   ],
+   "turn": [
+    0.0,
+    0.0,
+    0.0,
+    1.0
+   ],
+   "unit": 1.0,
+   "halfWidth": 0.0521,
+   "halfDepth": 0.0586,
+   "crown": 0.0405,
+   "restSeat": [
+    0.0167,
+    0.8391,
+    0.104
+   ],
+   "height": 0.8999,
+   "wears": null,
+   "sha256": "cc3a65704e52aad40d5c12e03a5f5b6759438de5ca72fab193707d8808183924"
+  },
+  "leprechaun-female": {
+   "bone": "Head",
+   "boneShare": 1.0,
+   "seat": [
+    0.01082,
+    0.15419,
+    0.01772
+   ],
+   "turn": [
+    0.0,
+    -0.99709,
+    -0.07625,
+    0.0
+   ],
+   "unit": 1.0,
+   "halfWidth": 0.0625,
+   "halfDepth": 0.0771,
+   "crown": 0.0473,
+   "restSeat": [
+    -0.0092,
+    0.8057,
+    -0.0166
+   ],
+   "height": 0.8594,
+   "wears": "hat",
+   "sha256": "c77e930eb341afb2976cd5a24bacf0f411d41f983b51de5e31d5f09f55085844"
+  },
+  "leprechaun-male": {
+   "bone": "Head",
+   "boneShare": 0.59,
+   "seat": [
+    -0.00079,
+    -0.00443,
+    -0.03275
+   ],
+   "turn": [
+    0.0,
+    0.0,
+    0.0,
+    1.0
+   ],
+   "unit": 1.0,
+   "halfWidth": 0.0572,
+   "halfDepth": 0.0621,
+   "crown": 0.045,
+   "restSeat": [
+    -0.0001,
+    0.8501,
+    -0.0205
+   ],
+   "height": 0.8996,
+   "wears": "hat",
+   "sha256": "d41483612935db8780599c3db21271fb9e1a6cc1a1ae5acca280183fc482e1d6"
+  },
+  "leprechaun-under-hat-female": {
+   "bone": "Head",
+   "boneShare": 1.0,
+   "seat": [
+    0.00174,
+    0.10338,
+    -0.00605
+   ],
+   "turn": [
+    0.0,
+    -0.99709,
+    -0.07625,
+    0.0
+   ],
+   "unit": 1.0,
+   "halfWidth": 0.0849,
+   "halfDepth": 0.0613,
+   "crown": 0.0635,
+   "restSeat": [
+    -0.0001,
+    0.7518,
+    -0.0008
+   ],
+   "height": 0.8194,
+   "wears": null,
+   "sha256": "27aa4ad5f9bb8762114f4f1db1e08faf22c03ef5a01d5f9bb9c2ca4d49f503e3"
+  },
+  "leprechaun-under-hat-male": {
+   "bone": "Head",
+   "boneShare": 0.36,
+   "seat": [
+    0.00053,
+    -0.05825,
+    -0.01567
+   ],
+   "turn": [
+    0.0,
+    0.0,
+    0.0,
+    1.0
+   ],
+   "unit": 1.0,
+   "halfWidth": 0.059,
+   "halfDepth": 0.0607,
+   "crown": 0.0442,
+   "restSeat": [
+    0.0012,
+    0.7963,
+    -0.0034
+   ],
+   "height": 0.8427,
+   "wears": null,
+   "sha256": "3025a5f9a6b699fc5278d1b47d727018c2a3e941ef5eb3e99132f99fac1903be"
+  },
+  "lich-female": {
+   "bone": "Head",
+   "boneShare": 0.87,
+   "seat": [
+    -0.00266,
+    0.15472,
+    0.03821
+   ],
+   "turn": [
+    0.06214,
+    0.0,
+    0.0,
+    0.99807
+   ],
+   "unit": 1.0,
+   "halfWidth": 0.0853,
+   "halfDepth": 0.1018,
+   "crown": 0.0644,
+   "restSeat": [
+    0.0007,
+    1.6445,
+    0.0933
+   ],
+   "height": 1.7175,
+   "wears": null,
+   "sha256": "44a75e32c2c4b2c7ecb57cb9968dbad842cfc1827d6eecbec709c7240c5be239"
+  },
+  "lich-male": {
+   "bone": "Head",
+   "boneShare": 0.89,
+   "seat": [
+    0.00568,
+    0.14703,
+    -0.02029
+   ],
+   "turn": [
+    0.0,
+    0.99926,
+    0.03838,
+    0.0
+   ],
+   "unit": 1.0,
+   "halfWidth": 0.0891,
+   "halfDepth": 0.1028,
+   "crown": 0.0673,
+   "restSeat": [
+    -0.0002,
+    1.665,
+    0.0626
+   ],
+   "height": 1.7951,
+   "wears": "crown",
+   "sha256": "d572f6e62033794ecce88da5f8919a740978a84db5f36f24dcb8b5e2c5557364"
+  },
+  "ogre-female": {
+   "bone": "Head",
+   "boneShare": 0.77,
+   "seat": [
+    0.00694,
+    0.21782,
+    -0.04172
+   ],
+   "turn": [
+    0.0,
+    -0.99876,
+    -0.04981,
+    0.0
+   ],
+   "unit": 1.0,
+   "halfWidth": 0.1085,
+   "halfDepth": 0.1464,
+   "crown": 0.0825,
+   "restSeat": [
+    -0.0016,
+    2.0131,
+    0.0243
+   ],
+   "height": 2.2001,
+   "wears": null,
+   "sha256": "856c34ffb5e8fd31b582153323c749cdc2a22fac67ce70ca2f9cdede48c8eb2a"
+  },
+  "ogre-male": {
+   "bone": "Neck",
+   "boneShare": 0.5,
+   "seat": [
+    0.00388,
+    0.32666,
+    0.04616
+   ],
+   "turn": [
+    0.0,
+    -0.91063,
+    -0.41322,
+    0.0
+   ],
+   "unit": 1.0,
+   "halfWidth": 0.1398,
+   "halfDepth": 0.1826,
+   "crown": 0.109,
+   "restSeat": [
+    0.0001,
+    2.128,
+    0.0579
+   ],
+   "height": 2.2943,
+   "wears": null,
+   "sha256": "de1f13ee273433bfb7d710f6b56cb216612e11230cda17c270ad2d67d95407d2"
+  },
+  "ogre-under-hat-female": {
+   "bone": "Head",
+   "boneShare": 0.76,
+   "seat": [
+    0.00704,
+    0.2115,
+    -0.04507
+   ],
+   "turn": [
+    0.0,
+    -0.99876,
+    -0.04981,
+    0.0
+   ],
+   "unit": 1.0,
+   "halfWidth": 0.1085,
+   "halfDepth": 0.1465,
+   "crown": 0.0838,
+   "restSeat": [
+    -0.0017,
+    2.0065,
+    0.027
+   ],
+   "height": 2.0956,
+   "wears": null,
+   "sha256": "22c26bd8d260673e3e91cea01841ffcecdabb4b5fa216a6d4a6f8d3556d656fb"
+  },
+  "ogre-under-hat-male": {
+   "bone": "Neck",
+   "boneShare": 0.5,
+   "seat": [
+    0.00457,
+    0.32473,
+    0.04405
+   ],
+   "turn": [
+    0.0,
+    -0.91063,
+    -0.41322,
+    0.0
+   ],
+   "unit": 1.0,
+   "halfWidth": 0.1397,
+   "halfDepth": 0.1807,
+   "crown": 0.1063,
+   "restSeat": [
+    -0.0006,
+    2.1251,
+    0.0578
+   ],
+   "height": 2.237,
+   "wears": null,
+   "sha256": "c30e0c52b4420987b64499eb29024384e220bb718c76b4e3f68d82ad4e0fad8f"
+  },
+  "owlbear-female": {
+   "bone": "Head",
+   "boneShare": 0.98,
+   "seat": [
+    0.02161,
+    0.3182,
+    0.02041
+   ],
+   "turn": [
+    0.0,
+    -0.99619,
+    -0.08723,
+    0.0
+   ],
+   "unit": 1.0,
+   "halfWidth": 0.3068,
+   "halfDepth": 0.3289,
+   "crown": 0.1762,
+   "restSeat": [
+    -0.0181,
+    2.1384,
+    0.1068
+   ],
+   "height": 2.3499,
+   "wears": null,
+   "sha256": "77456515a5402046e4e8a8a37a48bb56b20a7b6b965cbb1620950153bb0af6c2"
+  },
+  "owlbear-male": {
+   "bone": "Head",
+   "boneShare": 0.99,
+   "seat": [
+    -8e-05,
+    0.33154,
+    0.12009
+   ],
+   "turn": [
+    0.0,
+    0.0,
+    0.0,
+    1.0
+   ],
+   "unit": 1.0,
+   "halfWidth": 0.3153,
+   "halfDepth": 0.3351,
+   "crown": 0.1874,
+   "restSeat": [
+    0.0008,
+    2.2488,
+    0.1056
+   ],
+   "height": 2.4986,
+   "wears": null,
+   "sha256": "3f6248622acb9a9e6f7073716651f31edadeb53eaf76d7af37da18326bbf674f"
+  },
+  "rock-troll-female": {
+   "bone": "Spine2",
+   "boneShare": 0.48,
+   "seat": [
+    0.00169,
+    0.2613,
+    -0.04186
+   ],
+   "turn": [
+    0.0,
+    0.0,
+    0.0,
+    1.0
+   ],
+   "unit": 1.0,
+   "halfWidth": 0.1459,
+   "halfDepth": 0.1853,
+   "crown": 0.1093,
+   "restSeat": [
+    -0.0036,
+    2.1853,
+    0.0236
+   ],
+   "height": 2.3003,
+   "wears": null,
+   "sha256": "70588a95a1ba6f502526d3aac553e644473fe7f4dc44dedc4556aa3693b33226"
+  },
+  "rock-troll-male": {
+   "bone": "Head",
+   "boneShare": 0.53,
+   "seat": [
+    0.00736,
+    0.21602,
+    0.12308
+   ],
+   "turn": [
+    0.0,
+    -0.90851,
+    -0.41786,
+    0.0
+   ],
+   "unit": 1.0,
+   "halfWidth": 0.1382,
+   "halfDepth": 0.124,
+   "crown": 0.1077,
+   "restSeat": [
+    -0.0024,
+    2.2668,
+    0.0559
+   ],
+   "height": 2.3924,
+   "wears": null,
+   "sha256": "c6f02f7e5e2abd2b6c6ce883717702842f5c7ba0df438025fab8d3705784b5ba"
+  },
+  "skeleton-female": {
+   "bone": "Head",
+   "boneShare": 1.0,
+   "seat": [
+    0.00586,
+    0.14075,
+    0.04557
+   ],
+   "turn": [
+    0.0,
+    -0.96371,
+    -0.26693,
+    0.0
+   ],
+   "unit": 1.0,
+   "halfWidth": 0.0828,
+   "halfDepth": 0.1019,
+   "crown": 0.0636,
+   "restSeat": [
+    -0.0039,
+    1.598,
+    0.0242
+   ],
+   "height": 1.6954,
+   "wears": "helmet",
+   "sha256": "44c372094455c9d7ec0ca36502807abf3d548e5424a66b44ed4a0985571c96f6"
+  },
+  "skeleton-male": {
+   "bone": "Head",
+   "boneShare": 0.93,
+   "seat": [
+    0.04019,
+    0.15439,
+    0.07286
+   ],
+   "turn": [
+    0.0,
+    0.94868,
+    0.31623,
+    0.0
+   ],
+   "unit": 1.0,
+   "halfWidth": 0.0926,
+   "halfDepth": 0.1037,
+   "crown": 0.072,
+   "restSeat": [
+    -0.0045,
+    1.7092,
+    0.0061
+   ],
+   "height": 1.7992,
+   "wears": "helmet",
+   "sha256": "572a41e858e681a16b91f2db5e2bb3ca0eeb50c59226501b656b82282c3eb1d0"
+  },
+  "troll-female": {
+   "bone": "Head",
+   "boneShare": 0.77,
+   "seat": [
+    0.00816,
+    0.22839,
+    0.0556
+   ],
+   "turn": [
+    0.0,
+    -0.97958,
+    -0.20107,
+    0.0
+   ],
+   "unit": 1.0,
+   "halfWidth": 0.1604,
+   "halfDepth": 0.1718,
+   "crown": 0.114,
+   "restSeat": [
+    -0.0034,
+    2.28,
+    0.0258
+   ],
+   "height": 2.4,
+   "wears": null,
+   "sha256": "55bcee44937fd90099a0820f4119bc55c5e5042319c8ac696ee7e7b952d630a1"
+  },
+  "troll-male": {
+   "bone": "Spine2",
+   "boneShare": 0.46,
+   "seat": [
+    0.03343,
+    0.49147,
+    0.12824
+   ],
+   "turn": [
+    0.00533,
+    0.9926,
+    0.11167,
+    0.0474
+   ],
+   "unit": 1.0,
+   "halfWidth": 0.2581,
+   "halfDepth": 0.2856,
+   "crown": 0.1872,
+   "restSeat": [
+    -0.0009,
+    2.2836,
+    0.0134
+   ],
+   "height": 2.4958,
+   "wears": null,
+   "sha256": "a06cb5138da3a190ac119b4ea668fd2447082639c37f0eb065c6f4a2cd764b79"
+  },
+  "tuskling-knight-female": {
+   "bone": "Head",
+   "boneShare": 0.97,
+   "seat": [
+    -0.00272,
+    0.11126,
+    0.02749
+   ],
+   "turn": [
+    0.07625,
+    0.0,
+    0.0,
+    0.99709
+   ],
+   "unit": 1.0,
+   "halfWidth": 0.0903,
+   "halfDepth": 0.1189,
+   "crown": 0.068,
+   "restSeat": [
+    0.0003,
+    1.5387,
+    -0.0396
+   ],
+   "height": 1.7002,
+   "wears": null,
+   "sha256": "db4e801c48c12dd41ea5350bb6ddb2311d2a8bd89fd9d4302a436d9bcfa2e91f"
+  },
+  "tuskling-knight-male": {
+   "bone": "Head",
+   "boneShare": 1.0,
+   "seat": [
+    0.00431,
+    0.14714,
+    0.00542
+   ],
+   "turn": [
+    0.0,
+    -0.99204,
+    -0.12594,
+    0.0
+   ],
+   "unit": 1.0,
+   "halfWidth": 0.1045,
+   "halfDepth": 0.1128,
+   "crown": 0.0829,
+   "restSeat": [
+    -0.0025,
+    1.6539,
+    -0.0393
+   ],
+   "height": 1.7455,
+   "wears": null,
+   "sha256": "f3353b87024f9e1043ffaf37b13ef943cbd37520cf4eee8311375dba6d866e94"
+  },
+  "vampire-female": {
+   "bone": "Head",
+   "boneShare": 1.0,
+   "seat": [
+    0.00302,
+    0.22357,
+    -0.0254
+   ],
+   "turn": [
+    0.0,
+    0.0,
+    0.0,
+    1.0
+   ],
+   "unit": 1.0,
+   "halfWidth": 0.0856,
+   "halfDepth": 0.1029,
+   "crown": 0.0645,
+   "restSeat": [
+    0.013,
+    1.651,
+    0.1053
+   ],
+   "height": 1.7198,
+   "wears": null,
+   "sha256": "9d1a0342d33695e6e1e840107315dc0949614f5e3c372dedd63d6ef1cdc7f684"
+  },
+  "vampire-male": {
+   "bone": "Spine2",
+   "boneShare": 0.4,
+   "seat": [
+    0.00624,
+    0.19943,
+    -0.03445
+   ],
+   "turn": [
+    0.0,
+    0.0,
+    0.0,
+    1.0
+   ],
+   "unit": 1.0,
+   "halfWidth": 0.0777,
+   "halfDepth": 0.0898,
+   "crown": 0.0584,
+   "restSeat": [
+    0.0199,
+    1.7309,
+    0.1361
+   ],
+   "height": 1.7983,
+   "wears": null,
+   "sha256": "23aceba4452965210147a974a13838f3c60fd1671ef30cc96d5fa0ed54957d55"
+  },
+  "Orc_Male": {
+   "bone": "Head",
+   "boneShare": 1.0,
+   "seat": [
+    0.0,
+    0.1124,
+    0.02419
+   ],
+   "turn": [
+    -0.01448,
+    0.0,
+    0.0,
+    0.9999
+   ],
+   "unit": 1.0,
+   "halfWidth": 0.074,
+   "halfDepth": 0.0991,
+   "crown": 0.0554,
+   "restSeat": [
+    0.0,
+    1.7115,
+    0.01
+   ],
+   "height": 1.8452,
+   "wears": null,
+   "sha256": "462b3fe6abd76355a9f0ed6259e7af14f2b52a2f1e1ad67b406d476ddd3e20e9"
+  }
+ },
+ "skipped": {}
+}

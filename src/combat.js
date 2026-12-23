@@ -27,7 +27,8 @@ import { ARENA_SIZE, BOSSES, bossKeyFor, shuffleSquares, helpSquares } from './b
 // training) of your most-practised skill, DragonSpawn's version of NetHack's level drain.
 // docile: ignores heroes until something hurts it.
 // band: at home on one depth band (depth-bands.js) and met nowhere else; `level` then says how far into
-// the band it starts. rooms: the room themes (decor.js) it keeps to, if it is particular.
+// the band it starts. rooms: the room themes (decor.js) it keeps to, if it is particular. haunts: a wanderer
+// that is picked as one of this band's own while it is there.
 // swim: seconds a square takes it in water, when that is quicker than on land. waterbound: it lives in
 // the pools and never leaves the water (frozen in or boiled dry, it can only bite what comes to it).
 // shocks: a hit locks up a wet hero for this many seconds. grips, numbs: what its hold or its numbing
@@ -45,7 +46,7 @@ export const MONSTER_TYPES = {
     },
     skeleton: {
         name: 'skeleton', maxHp: 10, dodge: 3, attack: 3, damage: { sides: 10, bonus: 0 }, armor: 4, blade: true, undead: true,
-        money: [20, 120], potionChance: 0.12, stepSeconds: 0.42, windup: 0.35, attackCooldown: 1.1, weight: 3,
+        money: [20, 120], potionChance: 0.12, stepSeconds: 0.42, windup: 0.35, attackCooldown: 1.1, weight: 3, haunts: 'crypts',
     },
     slime: {
         name: 'slime', maxHp: 12, dodge: 1, attack: 1, damage: { sides: 6, bonus: 0 }, armor: 0, acid: true,
@@ -112,7 +113,7 @@ export const MONSTER_TYPES = {
     ghoul: { // undead whose claws paralyze
         name: 'ghoul', maxHp: 13, dodge: 2, attack: 3, damage: { sides: 4, bonus: 0 }, armor: 2, undead: true,
         paralyze: 1.2,
-        money: [10, 70], potionChance: 0.1, stepSeconds: 0.6, windup: 0.35, attackCooldown: 1.2, weight: 2, level: 3,
+        money: [10, 70], potionChance: 0.1, stepSeconds: 0.6, windup: 0.35, attackCooldown: 1.2, weight: 2, level: 3, haunts: 'crypts',
     },
     owlbear: { // its crushing hug pins you in place
         name: 'owlbear', maxHp: 30, dodge: 2, attack: 4, damage: { count: 2, sides: 8, bonus: 0 }, armor: 4,
@@ -142,7 +143,7 @@ export const MONSTER_TYPES = {
     },
     humanMummy: {
         name: 'human mummy', maxHp: 26, dodge: 2, attack: 5, damage: { count: 2, sides: 4, bonus: 0 }, armor: 6, undead: true,
-        money: [30, 120], potionChance: 0.12, stepSeconds: 0.75, windup: 0.45, attackCooldown: 1.3, weight: 2, level: 6,
+        money: [30, 120], potionChance: 0.12, stepSeconds: 0.75, windup: 0.45, attackCooldown: 1.3, weight: 2, level: 6, haunts: 'crypts',
     },
     gargoyle: {
         name: 'gargoyle', maxHp: 26, dodge: 4, attack: 5, damage: { count: 2, sides: 6, bonus: 0 }, armor: 6,
@@ -319,7 +320,7 @@ export const MONSTER_TYPES = {
         money: [0, 20], potionChance: 0.06, stepSeconds: 0.2, windup: 0.24, attackCooldown: 0.8, weight: 2, level: 5, pack: [2, 3],
     },
     // ---- Creatures of the depth bands (depth-bands.js), each met only in its own ----
-    // The eels, the jellyfish, the crocodile and the wight are NetHack's; the rest are ours.
+    // The eels, the jellyfish, the crocodile, the wight and the zombie are NetHack's; the rest are ours.
     // The Upper Halls: what lives in old stores and shelves.
     lichen: { // weak and slow, but it sticks to you
         name: 'lichen', maxHp: 5, dodge: 0, attack: 2, damage: { sides: 2, bonus: 0 }, armor: 0, hold: 1.5, grips: 'sticks fast to you',
@@ -332,7 +333,37 @@ export const MONSTER_TYPES = {
     // The Crypts: the dead, whole and in part.
     cryptHand: { // a severed hand; where there is one there are several
         name: 'crawling hand', maxHp: 6, dodge: 5, attack: 3, damage: { sides: 4, bonus: 1 }, armor: 0, undead: true,
-        money: [0, 40], potionChance: 0.02, stepSeconds: 0.22, windup: 0.2, attackCooldown: 0.9, weight: 3, band: 'crypts', pack: [3, 5],
+        money: [0, 40], potionChance: 0.02, stepSeconds: 0.22, windup: 0.2, attackCooldown: 0.9, weight: 2, band: 'crypts', pack: [2, 4],
+    },
+    humanZombie: { // slow and soft, but its fists are heavy, and it is never on its own (NetHack's)
+        name: 'human zombie', maxHp: 20, dodge: 0, attack: 3, damage: { count: 2, sides: 6, bonus: 0 }, armor: 1, undead: true,
+        money: [10, 80], potionChance: 0.06, stepSeconds: 0.85, windup: 0.5, attackCooldown: 1.4, weight: 3, band: 'crypts', pack: [2, 3],
+    },
+    boneHound: { // somebody buried their dogs too
+        name: 'bone hound', maxHp: 11, dodge: 5, attack: 3, damage: { sides: 10, bonus: 0 }, armor: 2, undead: true,
+        money: [0, 15], potionChance: 0.03, stepSeconds: 0.24, windup: 0.26, attackCooldown: 0.9, weight: 2, band: 'crypts', pack: [2, 3],
+    },
+    flyingSkull: { // all bite: quick, and hard to hit
+        name: 'flying skull', maxHp: 7, dodge: 7, attack: 3, damage: { sides: 10, bonus: 0 }, armor: 1, undead: true,
+        money: [0, 20], potionChance: 0.03, stepSeconds: 0.22, windup: 0.25, attackCooldown: 1.0, weight: 2, band: 'crypts', pack: [2, 3],
+    },
+    windingSheet: { // a burial shroud looking for somebody to bury
+        name: 'winding sheet', maxHp: 14, dodge: 4, attack: 3, damage: { sides: 4, bonus: 1 }, armor: 0, undead: true, hold: 2, grips: 'winds itself round you',
+        money: [0, 60], potionChance: 0.08, stepSeconds: 0.45, windup: 0.45, attackCooldown: 2.4, weight: 2, band: 'crypts',
+    },
+    corpseCandle: { // the cold blue light that goes ahead of a funeral, throwing its cold from across the room
+        name: 'corpse candle', maxHp: 12, dodge: 6, attack: 3, damage: { sides: 4, bonus: 0 }, armor: 0, undead: true,
+        breath: { count: 1, sides: 8, range: 5, element: 'cold', style: 'graveLight', cooldown: 5 },
+        money: [0, 30], potionChance: 0.12, stepSeconds: 0.4, windup: 0.6, attackCooldown: 1.3, weight: 2, band: 'crypts',
+    },
+    bloatedCorpse: { // do not stand next to it, alive or dead: its gases burst like a spore's
+        name: 'bloated corpse', maxHp: 16, dodge: 0, attack: 0, damage: { sides: 1, bonus: 0 }, armor: 0, undead: true,
+        explodes: { count: 3, sides: 6 },
+        money: [10, 60], potionChance: 0.05, stepSeconds: 0.95, windup: 1.1, attackCooldown: 9, weight: 1, band: 'crypts',
+    },
+    tombGuard: { // a skeleton buried in full armor, still on duty
+        name: 'tomb guard', maxHp: 28, dodge: 1, attack: 5, damage: { count: 2, sides: 6, bonus: 0 }, armor: 6, blade: true, undead: true,
+        money: [60, 240], potionChance: 0.15, stepSeconds: 0.62, windup: 0.55, attackCooldown: 1.7, weight: 2, level: 5, band: 'crypts',
     },
     barrowWight: { // a dead lord in his grave goods; his cold blade takes what you have learned
         name: 'barrow wight', maxHp: 22, dodge: 3, attack: 4, damage: { sides: 8, bonus: 1 }, armor: 4, blade: true, undead: true, drain: true,
@@ -633,33 +664,47 @@ const cellKey = (i, j) => `${i},${j}`;
 const LASTING_LEVEL = 9;
 export function spawnDepths(type) {
     const level = type.level ?? 0;
-    const min = Math.max(1, type.level ?? type.minDepth ?? 1);
+    let min = statFloor(type);
     if (type.band) {
         const next = BANDS[BANDS.findIndex((band) => band.key === type.band) + 1];
-        return { min: Math.max(min, BANDS.find((band) => band.key === type.band).from), max: (next?.from ?? LOOP.from + LOOP.floors) - 1 };
+        return { min, max: (next?.from ?? LOOP.from + LOOP.floors) - 1 };
     }
     if (!type.weight) return { min, max: Infinity }; // bosses and their helpers go where their fight is
+    while (!welcome(type, min)) min++; // its first floor is one that will have it
     return { min, max: type.maxDepth ?? (level >= LASTING_LEVEL ? Infinity : 2 * level + 8) };
 }
+
+// The floor a type's stat block is written for: its first, before a band turns it away.
+const statFloor = (type) => {
+    const min = Math.max(1, type.level ?? type.minDepth ?? 1);
+    return type.band ? Math.max(min, BANDS.find((band) => band.key === type.band).from) : min;
+};
+
+// Whether the band on floor `depth` has room for this wanderer: the Crypts take the dead and a few vermin.
+const welcome = (type, depth) => {
+    const { guests } = bandFor(depth);
+    return !guests || !!type.undead || guests.includes(type.key);
+};
 
 /** Whether an ordinary monster of this type can turn up on floor `depth`. */
 export function livesOn(type, depth) {
     const { min, max } = spawnDepths(type);
     if (type.band) return type.weight > 0 && depth >= min && bandFor(depth).key === type.band;
-    return type.weight > 0 && depth >= min && depth <= max;
+    return type.weight > 0 && depth >= min && depth <= max && welcome(type, depth);
 }
 
 // The share of a floor's groups that are the band's own creatures, where a room suits any. Fewer
-// kinds wander the deep floors, so there it is most of them.
-const nativeShare = (depth) => (depth < 13 ? 0.45 : 0.65);
+// kinds wander the deep floors, so there it is most of them; and the Crypts belong to the dead.
+const nativeShare = (depth) => (depth >= 13 ? 0.65 : bandFor(depth).guests ? 0.88 : 0.45);
 
 // A type for one group in a room of theme `theme` with `water` squares of pool: often one of the
 // band's own creatures, else anything that wanders these depths.
 function pickType(random, depth, theme, water) {
     const suits = (t) => (!t.rooms || t.rooms.includes(theme)) && (!t.waterbound || water >= Math.max(2, t.pack?.[1] ?? 1));
     const about = Object.values(MONSTER_TYPES).filter((t) => livesOn(t, depth));
-    const natives = about.filter((t) => t.band && suits(t));
-    const wanderers = about.filter((t) => !t.band);
+    const atHome = (t) => t.band || t.haunts === bandFor(depth).key;
+    const natives = about.filter((t) => atHome(t) && suits(t));
+    const wanderers = about.filter((t) => !atHome(t));
     const types = natives.length && (!wanderers.length || random() < nativeShare(depth)) ? natives : wanderers;
     let roll = random() * types.reduce((sum, t) => sum + t.weight, 0);
     for (const type of types) {
@@ -746,7 +791,7 @@ const averageDamage = ({ count = 1, sides, bonus }) => (count * (sides + 1)) / 2
 
 /**
  * Deeper monsters are tougher, better armoured, more accurate, and carry more money.
- * Stat blocks are written for the floor a monster first appears on; it grows from there.
+ * Stat blocks are written for the floor a monster belongs on by its level (statFloor); it grows from there.
  *
  * Health grows by 30% of the stat block a floor, and ordinary monsters' growth tails off (wildGrowth).
  * Heroes' armor grows faster than their weapons do, so ordinary monsters get little more armor (or
@@ -758,7 +803,7 @@ const averageDamage = ({ count = 1, sides, bonus }) => (count * (sides + 1)) / 2
 export function scaleMonsterType(type, depth) {
     const wild = type.weight > 0;
     if (!wild && isRerun(depth)) return rerunType(type, depth);
-    const d = Math.max(0, depth - spawnDepths(type).min);
+    const d = Math.max(0, depth - statFloor(type));
     const scaled = {
         ...type,
         maxHp: Math.round(type.maxHp * (1 + (wild ? wildGrowth(d, DEEP_MONSTERS[type.key] ? 0.07 : 0.3) : 0.3 * d))),

@@ -16,8 +16,8 @@ and served by a small Express server.
   over and over. Each has its own rooms, light and air.
 - **NetHack bestiary:** kobolds, jackals, hill orcs, floating eyes, gelatinous cubes, liches and
   more, with stats drawn from NetHack (see [`NethackMonsters.md`](NethackMonsters.md)).
-- **Creatures of their own on every stretch of the dungeon:** bookworms in the halls, crawling hands and
-  barrow wights in the crypts, eels, jellyfish and crocodiles in the flooded caves, and on down to boilermen,
+- **Creatures of their own on every stretch of the dungeon:** bookworms in the halls, zombies, bone hounds,
+  tomb guards and barrow wights in the crypts (where little else is alive), eels, jellyfish and crocodiles in the flooded caves, and on down to boilermen,
   office drones, midway clowns, ice trolls and a test card that asks you to stand by. Whatever you meet has the health and bite for its floor.
 - **Guests from Dungeon Crawler Carl:** frenzied gerbils, lava-spitting llamas, danger dingoes, feral
   geese and other creatures from Matt Dinniman's books.

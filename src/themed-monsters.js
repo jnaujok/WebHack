@@ -59,7 +59,7 @@ export function modelKit({ part, joint, lambert, glow }) {
 }
 
 export function themedBuilders(tools) {
-    const { part, joint, lambert, glow } = tools;
+    const { part, joint, lambert, glow, skeleton } = tools;
     const { shine, ghostly, eyes, snake, emptyRobe } = modelKit(tools);
     return {
         // ---- The Upper Halls ----
@@ -153,6 +153,198 @@ export function themedBuilders(tools) {
                     arms.forEach((arm, k) => (arm.rotation.x = 0.15 + Math.sin(t * 1.9 + k * 2) * 0.25));
                 },
             };
+        },
+
+        // Bone hound: a big dog's skeleton, wagging what is left of its tail.
+        boneHound(body) {
+            const bone = lambert(0xe0d8c0);
+            const stick = (parent, length, thick, x, y, z) => part(parent, new THREE.CapsuleGeometry(thick, length, 4, 6), bone, x, y, z);
+            part(body, new THREE.CapsuleGeometry(0.035, 0.75, 4, 6).rotateX(Math.PI / 2), bone, 0, 0.68, 0);
+            for (let k = 0; k < 9; k++) part(body, new THREE.SphereGeometry(0.045, 6, 4), bone, 0, 0.7, 0.4 - k * 0.1); // knuckles of the spine
+            for (let k = 0; k < 5; k++) part(body, new THREE.TorusGeometry(0.15 - Math.abs(k - 1) * 0.014, 0.017, 5, 14), bone, 0, 0.55, 0.32 - k * 0.09).scale.y = 1.15;
+            part(body, new THREE.SphereGeometry(0.1, 10, 8), bone, 0, 0.64, -0.36).scale.set(1.2, 0.8, 1);
+            const legs = [[-1, 1], [1, 1], [-1, -1], [1, -1]].map(([side, end]) => {
+                const hip = joint(body, side * 0.12, 0.62, end * 0.34);
+                stick(hip, 0.24, 0.026, 0, -0.15, -end * 0.02).rotation.x = end * 0.2;
+                stick(hip, 0.24, 0.02, 0, -0.43, -end * 0.02).rotation.x = -end * 0.15;
+                part(hip, new THREE.SphereGeometry(0.045, 6, 4), bone, 0, -0.585, 0.03).scale.set(1, 0.6, 1.5);
+                return { hip, phase: side === end ? 0 : Math.PI };
+            });
+            const neck = joint(body, 0, 0.7, 0.42);
+            stick(neck, 0.18, 0.035, 0, 0.08, 0.06).rotation.x = 0.7;
+            const head = joint(neck, 0, 0.2, 0.16);
+            part(head, new THREE.SphereGeometry(0.11, 12, 10), bone);
+            part(head, new THREE.BoxGeometry(0.1, 0.06, 0.24), bone, 0, -0.02, 0.18);
+            const jaw = joint(head, 0, -0.06, 0.04);
+            part(jaw, new THREE.BoxGeometry(0.085, 0.025, 0.25), bone, 0, -0.03, 0.13);
+            for (let k = 0; k < 8; k++) part(head, new THREE.ConeGeometry(0.012, 0.05, 4).rotateX(Math.PI), lambert(0xfffbe8), (k % 2 ? 1 : -1) * 0.042, -0.065, 0.13 + Math.floor(k / 2) * 0.05);
+            [-1, 1].forEach((side) => part(head, new THREE.SphereGeometry(0.034, 8, 6), lambert(0x101010), side * 0.06, 0.03, 0.08));
+            eyes(head, 0x60ff90, { x: 0.064, y: 0.032, z: 0.106, r: 0.014 });
+            const tail = joint(body, 0, 0.68, -0.42);
+            for (let k = 0; k < 5; k++) part(tail, new THREE.SphereGeometry(0.032 - k * 0.004, 6, 4), bone, 0, 0.03 + k * 0.05, -0.04 - k * 0.05);
+            return {
+                height: 1.05,
+                weapon: neck,
+                idle: (t, _body, walk = 0) => {
+                    for (const { hip, phase } of legs) hip.rotation.x = Math.sin(t * 13 + phase) * 0.6 * walk;
+                    tail.rotation.y = Math.sin(t * 9) * 0.5;
+                    jaw.rotation.x = 0.15 + Math.max(0, Math.sin(t * 2.2)) * 0.25;
+                },
+            };
+        },
+
+        // Flying skull: man-sized and half again, at head height, chattering, with a trail of green fire.
+        flyingSkull(body) {
+            const skull = joint(body, 0, 1.35, 0);
+            const bone = lambert(0xe8e0c8);
+            part(skull, new THREE.SphereGeometry(0.2, 16, 12), bone, 0, 0.03, -0.02).scale.set(0.92, 1, 1.1);
+            part(skull, new THREE.BoxGeometry(0.2, 0.12, 0.14), bone, 0, -0.12, 0.11);
+            part(skull, new THREE.ConeGeometry(0.025, 0.05, 3), lambert(0x18140e), 0, -0.05, 0.195);
+            [-1, 1].forEach((side) => part(skull, new THREE.SphereGeometry(0.056, 10, 8), lambert(0x18140e), side * 0.075, 0.02, 0.155));
+            eyes(skull, 0x70ff80, { x: 0.075, y: 0.02, z: 0.205, r: 0.019 });
+            const jaw = joint(skull, 0, -0.14, 0.02);
+            part(jaw, new THREE.BoxGeometry(0.17, 0.05, 0.17), bone, 0, -0.07, 0.08);
+            for (let k = 0; k < 6; k++) {
+                part(skull, new THREE.BoxGeometry(0.02, 0.035, 0.012), lambert(0xfffbe8), -0.065 + k * 0.026, -0.19, 0.18);
+                part(jaw, new THREE.BoxGeometry(0.02, 0.03, 0.012), lambert(0xfffbe8), -0.065 + k * 0.026, -0.035, 0.16);
+            }
+            const flames = Array.from({ length: 5 }, (_, k) => part(skull, new THREE.ConeGeometry(0.13 - k * 0.02, 0.26, 8, 1, true).rotateX(-Math.PI / 2), ghostly(0x50e070, 0.5 - k * 0.07), 0, 0.03, -0.24 - k * 0.09));
+            return {
+                height: 1.75,
+                weapon: skull,
+                idle: (t) => {
+                    skull.position.set(Math.sin(t * 1.9) * 0.12, 1.35 + Math.sin(t * 3.3) * 0.09, 0);
+                    skull.rotation.z = Math.sin(t * 2.7) * 0.18;
+                    jaw.rotation.x = Math.max(0, Math.sin(t * 15)) * 0.35 * (Math.sin(t * 1.3) > 0 ? 1 : 0.1);
+                    flames.forEach((flame, k) => flame.scale.setScalar(1 + Math.sin(t * 14 + k * 1.7) * 0.2));
+                },
+            };
+        },
+
+        // Winding sheet: a stained burial shroud standing up by itself, its loose ends feeling about.
+        windingSheet(body) {
+            const sheet = joint(body, 0, 0.1, 0);
+            const linen = lambert(0xe0d6bc, { side: THREE.DoubleSide });
+            const stained = lambert(0xb4a684, { side: THREE.DoubleSide });
+            const wraps = Array.from({ length: 9 }, (_, k) => {
+                const wide = [0.17, 0.2, 0.23, 0.26, 0.29, 0.31, 0.29, 0.21, 0.15][k];
+                const wrap = part(sheet, new THREE.CylinderGeometry(wide * 0.93, wide, 0.21, 14, 1, true), k % 3 === 1 ? stained : linen, 0, 0.1 + k * 0.175, 0);
+                wrap.scale.z = 0.72;
+                wrap.rotation.set(0.1, 0, k % 2 ? 0.14 : -0.14);
+                return wrap;
+            });
+            part(sheet, new THREE.SphereGeometry(0.15, 12, 10), linen, 0, 1.56, 0).scale.set(1, 1.05, 0.8);
+            [-1, 1].forEach((side) => part(sheet, new THREE.SphereGeometry(0.034, 8, 6), new THREE.MeshBasicMaterial({ color: 0x1a1410 }), side * 0.055, 1.58, 0.105).scale.set(1, 1.3, 0.6)); // hollows where a face pressed
+            part(sheet, new THREE.SphereGeometry(0.04, 8, 6), new THREE.MeshBasicMaterial({ color: 0x1a1410 }), 0, 1.48, 0.105).scale.set(0.8, 1.4, 0.6);
+            const ends = [-1, 1].map((side) => {
+                const links = [];
+                let from = joint(sheet, side * 0.27, 1.2, 0.05);
+                for (let k = 0; k < 6; k++) {
+                    part(from, new THREE.PlaneGeometry(0.13 - k * 0.008, 0.17).rotateX(-Math.PI / 2).translate(0, 0, 0.08), k % 2 ? stained : linen);
+                    links.push(from);
+                    from = joint(from, 0, 0, 0.155);
+                }
+                return { links, side };
+            });
+            return {
+                height: 1.85,
+                weapon: sheet,
+                idle: (t, _body, walk = 0) => {
+                    sheet.position.y = 0.1 + Math.sin(t * 1.8) * 0.04;
+                    wraps.forEach((wrap, k) => (wrap.position.x = Math.sin(t * (2 + 3 * walk) - k * 0.5) * 0.035));
+                    for (const { links, side } of ends) links.forEach((link, k) => link.rotation.set(Math.sin(t * 2.4 - k * 0.8 + side) * 0.3, side * (k ? -0.1 : 0.5) + Math.sin(t * 1.7 - k) * 0.12, 0));
+                },
+            };
+        },
+
+        // Corpse candle: a tall cold blue flame over a stub of grave wax that nobody is holding.
+        corpseCandle(body) {
+            const candle = joint(body, 0, 0.75, 0);
+            const wax = lambert(0xd8dcc8);
+            part(candle, new THREE.CylinderGeometry(0.075, 0.09, 0.34, 12), wax, 0, 0, 0);
+            for (let k = 0; k < 7; k++) part(candle, new THREE.CapsuleGeometry(0.018, 0.05 + (k % 3) * 0.05, 4, 6), wax, Math.cos(k * 0.9) * 0.082, 0.1 - (k % 3) * 0.03, Math.sin(k * 0.9) * 0.082);
+            part(candle, new THREE.ConeGeometry(0.075, 0.14, 10).rotateX(Math.PI), wax, 0, -0.23, 0);
+            const flame = joint(candle, 0, 0.2, 0);
+            const layers = [[0.05, 0.3, 0xf0fbff, 0.95], [0.1, 0.52, 0x70c0ff, 0.55], [0.17, 0.72, 0x3070ff, 0.3]].map(([r, tall, color, opacity]) =>
+                part(flame, new THREE.LatheGeometry([[0, 0], [0.7, 0.12], [1, 0.28], [0.75, 0.52], [0.3, 0.8], [0, 1]].map(([x, y]) => new THREE.Vector2(x * r, y * tall)), 14), new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false })));
+            const face = [[-0.045, 0.27, 0.028], [0.045, 0.27, 0.028], [0, 0.16, 0.034]].map(([x, y, r]) => part(flame, new THREE.SphereGeometry(r, 8, 6), new THREE.MeshBasicMaterial({ color: 0x0a1a4a }), x, y, 0.13));
+            face[2].scale.y = 1.5;
+            const sparks = Array.from({ length: 6 }, (_, k) => ({ spark: part(candle, new THREE.SphereGeometry(0.022, 6, 4), glow(0x90d0ff)), k }));
+            return {
+                height: 1.75,
+                weapon: candle,
+                idle: (t) => {
+                    candle.position.y = 0.75 + Math.sin(t * 1.4) * 0.09;
+                    layers.forEach((layer, k) => layer.scale.set(1 + Math.sin(t * 11 + k * 2) * 0.08, 1 + Math.sin(t * 8 + k * 1.4) * 0.1, 1 + Math.cos(t * 10 + k) * 0.08));
+                    sparks.forEach(({ spark, k }) => spark.position.set(Math.cos(t * 1.6 + k * 1.05) * 0.3, 0.1 + Math.sin(t * 2.3 + k * 2) * 0.28, Math.sin(t * 1.6 + k * 1.05) * 0.3));
+                },
+            };
+        },
+
+        // Bloated corpse: a dead man blown up like a bladder, his shirt long since burst.
+        bloatedCorpse(body) {
+            const skin = shine(0x8a9a62);
+            const cloth = lambert(0x4a4050);
+            const trunk = joint(body, 0, 0.62, 0);
+            const belly = part(trunk, new THREE.SphereGeometry(0.44, 20, 14), skin, 0, 0.35, 0.04);
+            for (let k = 0; k < 9; k++) {
+                const [around, up] = [-1.2 + (k % 5) * 0.6, -0.35 + Math.floor(k / 3) * 0.36];
+                part(belly, new THREE.SphereGeometry(0.045 + (k % 3) * 0.016, 8, 6), lambert([0x6a3a5a, 0xb8b050, 0x5a4a60][k % 3]), Math.sin(around) * Math.cos(up) * 0.42, Math.sin(up) * 0.42, Math.cos(around) * Math.cos(up) * 0.42).scale.setScalar(0.8);
+            }
+            part(trunk, new THREE.CylinderGeometry(0.3, 0.27, 0.26, 14), cloth, 0, -0.03, 0);
+            [-1, 1].forEach((side) => part(trunk, new THREE.SphereGeometry(0.3, 12, 8, 0, Math.PI), cloth, side * 0.2, 0.5, -0.06).rotation.y = side * Math.PI / 2); // what is left of the shirt
+            const legs = [-1, 1].map((side) => {
+                const hip = joint(body, side * 0.16, 0.58, 0);
+                part(hip, new THREE.CapsuleGeometry(0.11, 0.3, 4, 8), cloth, 0, -0.24, 0);
+                part(hip, new THREE.SphereGeometry(0.1, 8, 6), skin, 0, -0.52, 0.05).scale.set(1, 0.6, 1.5);
+                return { hip, side };
+            });
+            const arms = [-1, 1].map((side) => {
+                const shoulder = joint(trunk, side * 0.38, 0.6, 0);
+                part(shoulder, new THREE.CapsuleGeometry(0.085, 0.42, 4, 8), skin, side * 0.12, -0.22, 0.04).rotation.z = side * 0.5;
+                part(shoulder, new THREE.SphereGeometry(0.095, 8, 6), skin, side * 0.25, -0.48, 0.05);
+                return shoulder;
+            });
+            const head = joint(trunk, 0, 0.86, 0.06);
+            part(head, new THREE.SphereGeometry(0.15, 14, 10), skin).scale.set(1.1, 0.95, 1);
+            part(head, new THREE.SphereGeometry(0.05, 8, 6), lambert(0x20180e), 0, -0.05, 0.125).scale.set(1.3, 0.8, 0.6);
+            eyes(head, 0xe8e8b0, { x: 0.055, y: 0.035, z: 0.13, r: 0.024 });
+            return {
+                height: 1.75,
+                weapon: trunk,
+                idle: (t, _body, walk = 0) => {
+                    belly.scale.setScalar(1 + Math.sin(t * 2) * 0.045);
+                    trunk.rotation.z = Math.sin(t * (1.2 + 4 * walk)) * (0.05 + 0.09 * walk);
+                    legs.forEach(({ hip, side }) => (hip.rotation.x = Math.sin(t * 6) * side * 0.4 * walk));
+                    arms.forEach((arm, k) => (arm.rotation.x = -0.25 + Math.sin(t * 1.5 + k * 2) * 0.12));
+                    head.rotation.z = Math.sin(t * 0.9) * 0.2;
+                },
+            };
+        },
+
+        // Tomb guard: a tall skeleton in green old bronze, with a shield it was buried under.
+        tombGuard(body) {
+            const guard = joint(body, 0, 0, 0);
+            guard.scale.setScalar(1.12);
+            const model = skeleton(guard);
+            const bronze = shine(0x7a8a5a);
+            const trim = shine(0xb08a40);
+            part(guard, new THREE.CylinderGeometry(0.2, 0.16, 0.42, 14), bronze, 0, 1.25, 0).scale.z = 0.8; // breastplate
+            part(guard, new THREE.TorusGeometry(0.165, 0.022, 6, 18).rotateX(Math.PI / 2), trim, 0, 1.04, 0).scale.z = 0.85;
+            for (let k = 0; k < 8; k++) part(guard, new THREE.BoxGeometry(0.09, 0.22, 0.02), k % 2 ? bronze : trim, Math.sin((k / 8) * Math.PI * 2) * 0.17, 0.91, Math.cos((k / 8) * Math.PI * 2) * 0.14).rotation.y = (k / 8) * Math.PI * 2;
+            [-1, 1].forEach((side) => {
+                part(guard, new THREE.SphereGeometry(0.1, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), bronze, side * 0.23, 1.42, 0);
+                part(guard, new THREE.CylinderGeometry(0.052, 0.042, 0.3, 10), bronze, side * 0.1, 0.24, 0.005); // greaves
+            });
+            part(guard, new THREE.SphereGeometry(0.155, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), bronze, 0, 1.625, -0.01);
+            part(guard, new THREE.TorusGeometry(0.15, 0.018, 6, 20).rotateX(Math.PI / 2), trim, 0, 1.635, -0.01);
+            part(guard, new THREE.BoxGeometry(0.03, 0.17, 0.32), lambert(0x7a2028), 0, 1.81, -0.03); // the crest, moth-eaten
+            const shield = joint(guard, 0.27, 1.05, 0.2);
+            shield.rotation.y = 0.25;
+            part(shield, new THREE.CylinderGeometry(0.27, 0.27, 0.035, 22).rotateX(Math.PI / 2), bronze);
+            part(shield, new THREE.TorusGeometry(0.265, 0.022, 6, 24), trim);
+            part(shield, new THREE.SphereGeometry(0.075, 10, 8), trim, 0, 0, 0.02).scale.z = 0.6;
+            return { height: 2.15, weapon: model.weapon, idle: model.idle };
         },
 
         // ---- The Drowned Caves ----

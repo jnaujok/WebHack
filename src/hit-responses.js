@@ -81,6 +81,13 @@ export const HIT_RESPONSES = {
     cryptHand: { kind: 'blood', colors: [0x3a4a20, 0x6a7a30, 0x9aa050] },
     barrowWight: { kind: 'dust', colors: [0x20303a, 0x5a7a8a, 0xa8d0e0] }, // grave cold
     wailingShade: { kind: 'dust', colors: [0x3a4a6a, 0x8098c8, 0xd8e4ff] },
+    humanZombie: { kind: 'blood', colors: [0x3a2a20, 0x6a5a38, 0x8a8a50] }, // rot
+    boneHound: { kind: 'chips', colors: [0x6a6048, 0xb0a888, 0xe8e2cf] },
+    flyingSkull: { kind: 'chips', colors: [0x6a6048, 0xb0a888, 0xe8e2cf] },
+    windingSheet: { kind: 'dust', colors: [0x7a7060, 0xb8ac94, 0xe8e0cc] }, // linen and grave dust
+    corpseCandle: { kind: 'dust', colors: [0x2050a0, 0x60b0ff, 0xe0f4ff] }, // cold sparks
+    bloatedCorpse: { kind: 'slime', colors: [0x4a5a20, 0x8a9a40, 0xc0c870] },
+    tombGuard: { kind: 'chips', colors: [0x4a4a44, 0x8a7a50, 0xe8e2cf] }, // rust and bone
     giantEel: { kind: 'blood', colors: DARK_RED },
     electricEel: { kind: 'blood', colors: [0x1a4a8a, 0x40a0f0, 0xf0ff80] }, // blood and sparks
     jellyfish: { kind: 'slime', colors: [0x7a4a9a, 0xc090e0, 0xf0d8ff] },

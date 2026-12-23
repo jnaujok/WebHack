@@ -80,6 +80,22 @@ for (const [n, band] of BANDS.entries()) {
     check(native / all > 0.15 && native / all < 0.85, `${band.key}: its own creatures are a good share (${(native / all).toFixed(2)})`);
 }
 
+// The Crypts belong to the dead: nearly everything that wanders there, of many kinds, none of them most of it.
+for (const depth of [4, 5, 6]) {
+    const met = Array.from({ length: 60 }, (_, s) => planFloor(`band-${s}`, depth).monsters.filter((m) => m.type.weight > 0)).flat().map((m) => m.type);
+    const dead = met.filter((t) => t.undead);
+    const kinds = Map.groupBy(dead, (t) => t.key);
+    check(dead.length / met.length > 0.8, `floor ${depth}: nearly all undead (${(dead.length / met.length).toFixed(2)})`);
+    check(kinds.size >= 8 && [...kinds.values()].every((k) => k.length < dead.length / 2), `floor ${depth}: many kinds of undead (${[...kinds.keys()].join(', ')})`);
+}
+for (const type of Object.values(MONSTER_TYPES)) {
+    if (!(type.weight > 0) || type.band || type.undead) continue;
+    const at = Array.from({ length: 40 }, (_, d) => d + 1).filter((depth) => livesOn(type, depth));
+    check(at.includes(spawnDepths(type).min) && at.filter((d) => d < 4 || d > 6).length >= 3, `${type.key} still has floors of its own outside the Crypts`);
+}
+check(!livesOn(MONSTER_TYPES.goblin, 5) && livesOn(MONSTER_TYPES.goblin, 7) && spawnDepths(MONSTER_TYPES.wolf).min === 7, 'the living keep out of the Crypts');
+check(scaleMonsterType(MONSTER_TYPES.wolf, 7).maxHp > MONSTER_TYPES.wolf.maxHp, 'a wolf turned away from floor 5 is no weaker on floor 7 for it');
+
 // Nothing weak strays deep: whatever wanders a floor has the health for it.
 for (let depth = 1; depth <= 60; depth++) {
     for (const type of Object.values(MONSTER_TYPES)) {

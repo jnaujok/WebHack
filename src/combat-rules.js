@@ -100,6 +100,7 @@ export const BREATHS = {
     acid: { begins: 'rears back to spit', label: 'acid spit', dodged: 'path of the acid', doing: 'About to spit acid' },
     mind: { begins: 'pulses and fixes its mind on you', label: 'psychic shriek', dodged: 'line of its thoughts', doing: 'Gathering its thoughts' },
     wail: { begins: 'draws in a breath it does not need', label: 'wail', dodged: 'path of the wail', doing: 'About to wail' },
+    graveLight: { begins: 'burns low and very blue', label: 'grave cold', dodged: 'grave cold', doing: 'Burning low and blue' },
     hymn: { begins: 'opens its empty hood to sing', label: 'hymn', dodged: 'reach of the hymn', doing: 'About to sing' },
     bellows: { begins: 'sucks in air, and its ribs glow', label: 'blast of forge fire', dodged: 'forge fire', doing: 'Filling its bellows' },
     steam: { begins: 'rattles as its gauge climbs', label: 'jet of steam', dodged: 'steam', doing: 'Building up steam' },

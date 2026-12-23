@@ -198,7 +198,7 @@ export const abilityMethods = {
         const spell = this.readySpell('mysticBolt', this.spellReadyAt);
         if (!spell) return;
         const target = this.monsters
-            .filter((m) => !m.dead && this.heroSees(m))
+            .filter((m) => !m.dead && !m.down && !m.type.lid && this.heroSees(m))
             .sort((a, b) => Math.hypot(a.i - this.cell.i, a.j - this.cell.j) - Math.hypot(b.i - this.cell.i, b.j - this.cell.j))[0];
         if (!target) return this.log('No foe in sight for your Mystic Bolt.');
         this.spellReadyAt = this.time + SPELL_COOLDOWN;
@@ -235,6 +235,7 @@ export const abilityMethods = {
         const j = this.cell.j + dj;
         this.drawFlame(this.player.position, i, j, fire.seconds);
         this.fires.push({ i, j, until: this.time + fire.seconds, nextBurn: this.time + 0.15, fire });
+        this.destroyWeb(i, j);
         this.fireOnWater(i, j); // water boils away, ice melts
         this.updateHud();
     },

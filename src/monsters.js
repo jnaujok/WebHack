@@ -4,7 +4,7 @@
 // rigged Quaternius characters at their authored (real-world) size, animated with the Universal
 // Animation Library; skeletons and slimes, which the kits don't have, are built from primitives.
 // Rigged models fall back to primitives if not loaded.
-import { bossKeyFor } from './bosses.js';
+import { BOSSES, bossKeyFor } from './bosses.js';
 import * as THREE from 'three';
 import { getModel, isLoaded, characterClips, attachSkinned, trimToBones, ANIMATION_LIBRARY } from './models.js';
 import {
@@ -525,6 +525,36 @@ Object.assign(BUILDERS, {
     },
 });
 
+// The Sexton's coffin: open, with its lid leaning on the side and a green light inside, or shut.
+BUILDERS.openCoffin = (body) => {
+    const wood = lambert(0x4a2e1c);
+    const dark = lambert(0x1a100a);
+    part(body, new THREE.BoxGeometry(0.84, 0.08, 1.8), dark, 0, 0.04, 0);
+    [-1, 1].forEach((side) => {
+        part(body, new THREE.BoxGeometry(0.07, 0.5, 1.8), wood, side * 0.42, 0.25, 0);
+        part(body, new THREE.BoxGeometry(0.84, 0.5, 0.07), wood, 0, 0.25, side * 0.88);
+    });
+    const light = part(body, new THREE.PlaneGeometry(0.76, 1.66).rotateX(-Math.PI / 2), glow(0x58d070), 0, 0.14, 0);
+    const lid = joint(body, 0, 0, 0);
+    part(lid, new THREE.BoxGeometry(0.94, 0.08, 1.9), lambert(0x36200f));
+    part(lid, new THREE.BoxGeometry(0.09, 0.03, 0.8), lambert(0xa08a50), 0, 0.05, 0.1); // a tarnished cross
+    part(lid, new THREE.BoxGeometry(0.4, 0.03, 0.09), lambert(0xa08a50), 0, 0.05, 0.28);
+    let shut = false;
+    let closed = 0; // 0 open .. 1 shut
+    return {
+        height: 0.7,
+        weapon: null,
+        setLid: (value) => (shut = value),
+        idle: (t) => {
+            closed += ((shut ? 1 : 0) - closed) * 0.25;
+            lid.position.set(0.72 * (1 - closed), 0.38 + 0.16 * closed, 0);
+            lid.rotation.z = -1.1 * (1 - closed);
+            light.visible = closed < 0.9;
+            light.material.color.setHSL(0.37, 0.6, 0.45 + 0.12 * Math.sin(t * 4));
+        },
+    };
+};
+
 // ---- Creatures from the Dungeon Crawler Carl books ----
 
 Object.assign(BUILDERS, {
@@ -799,6 +829,7 @@ function createProceduralMonster(typeName) {
         die: () => (deathTime = 0),
         isGone: () => deathTime >= DEATH_SECONDS,
         setRevealed: (revealed) => model.setRevealed?.(revealed),
+        setLid: (shut) => model.setLid?.(shut),
     };
 }
 
@@ -1181,9 +1212,11 @@ function createGeneratedMonster(path, spec, stepSeconds) {
  */
 export function floorMonsterModelPaths(depth, available) {
     const have = new Set(available);
-    const bossLook = MONSTER_TYPES[bossKeyFor(depth)].look; // the floor's boss, whatever floor its model is from
+    // The floor's boss and everyone in its fight, whatever floor their models are from.
+    const { crowd, calls, coffins, partner } = BOSSES[bossKeyFor(depth)];
+    const cast = new Set([bossKeyFor(depth), partner, crowd?.type, calls?.type, coffins?.type].filter(Boolean).map((key) => MONSTER_TYPES[key].look ?? key));
     return Object.values(MONSTER_TYPES)
-        .filter((type) => type.key === 'troll' || type.key === bossLook || (depth >= spawnDepths(type).min && depth <= spawnDepths(type).max))
+        .filter((type) => type.key === 'troll' || cast.has(type.key) || (depth >= spawnDepths(type).min && depth <= spawnDepths(type).max))
         .flatMap((type) => generatedMonsterPaths(type.key).filter((path) => have.has(path)));
 }
 

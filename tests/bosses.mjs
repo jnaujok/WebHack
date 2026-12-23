@@ -3,9 +3,13 @@
 // in the shared dungeon.
 import { readFileSync } from 'node:fs';
 import {
-    ARENA_SIZE, BOSSES, CALM_SECONDS, RANKS, bossHealth, bossKeyFor, helpSquares, isBoss, livingBoss, rankFor, slamDamage, slamSquares, ambush, chargePath, runCharge,
+    ARENA_SIZE, BOSSES, CALM_SECONDS, RANKS, bossHealth, bossKeyFor, helpSquares, isBoss, livingBoss, rankFor, slamDamage, slamSquares, slamOf, ambush, chargePath, runCharge,
+    dropSquares, landDrop, fallsDown, isFurious, bossName,
 } from '../src/bosses.js';
-import { MONSTER_TYPES, distanceMap, monsterType } from '../src/combat.js';
+import { MONSTER_TYPES, distanceMap, monsterType, scaleMonsterType } from '../src/combat.js';
+import { createHeroState, giveBuff, isHeld, snag, cutFree } from '../src/hero-state.js';
+import { monsterBlow } from '../src/combat-rules.js';
+import { contextHint } from '../src/hints.js';
 import { EMPTY, ROOM, roomIndexGrid } from '../src/dungeon.js';
 import { planFloor } from '../src/floor-plan.js';
 import { runMonsters } from '../src/monster-ai.js';
@@ -30,11 +34,13 @@ for (const [key, boss] of Object.entries(BOSSES)) {
     check(boss.title && boss.intro, `${key} has an announcement`);
     if (boss.crowd) check(!!MONSTER_TYPES[boss.crowd.type], `${key} has a real crowd`);
     if (boss.calls) check(!!MONSTER_TYPES[boss.calls.type], `${key} calls a real monster`);
+    if (boss.coffins) check(MONSTER_TYPES[boss.coffins.type]?.fleeting && MONSTER_TYPES[boss.crowd.type].lid, `${key} has coffins and something in them`);
+    if (boss.partner) check(BOSSES[boss.partner].partner === key, `${key} and its partner belong together`);
 }
-check([1, 2, 3, 4].map(bossKeyFor).join() === 'grubb,nibbles,motherClutter,troll', 'each floor has its own boss');
+check([1, 2, 3, 4, 5, 6, 7].map(bossKeyFor).join() === 'grubb,nibbles,motherClutter,sexton,widow,lordLinen,troll', 'each floor has its own boss');
 check([1, 3, 4, 6, 7, 9, 10, 15, 16, 21, 22, 40].map(rankFor).join() === '0,0,1,1,2,2,3,3,4,4,5,5', 'ranks by floor');
 check(RANKS.length === 6 && BOX_TYPES.boss && Object.keys(rollBox({ type: 'boss', tier: 5 }, [], Math.random, 25)).length > 0, 'a Boss Box opens');
-check(['grubb', 'nibbles', 'motherClutter'].every((key) => ACHIEVEMENTS[key]), 'beating each boss is an achievement');
+check(['grubb', 'nibbles', 'motherClutter', 'sexton', 'widow', 'lordLinen'].every((key) => ACHIEVEMENTS[key]), 'beating each boss is an achievement');
 check(bossHealth(50, 1) === 50 && bossHealth(50, 3) === 110, 'more health for more heroes');
 check(slamDamage(BOSSES.grubb.slam, { maxHealth: 14 }).afterArmor === 5 && slamDamage(BOSSES.grubb.slam, { maxHealth: 5 }).afterArmor === 3, 'a slam takes a share of full health');
 
@@ -42,22 +48,23 @@ check(slamDamage(BOSSES.grubb.slam, { maxHealth: 14 }).afterArmor === 5 && slamD
 let roomy = 0;
 let floors = 0;
 for (let s = 0; s < 60; s++) {
-    for (const depth of [1, 2, 3, 5, 12, 25]) {
+    for (const depth of [1, 2, 3, 4, 5, 6, 12]) {
         const { dungeon, plan, monsters, cell } = planFloor(`boss-${s}`, depth);
         const at = `boss-${s}/${depth}`;
         const rooms = roomIndexGrid(dungeon);
         const bosses = monsters.filter((m) => isBoss(m.type));
-        check(bosses.length === 1 && bosses[0].type.key === bossKeyFor(depth), `${at}: one boss, the right one`);
+        const { partner } = BOSSES[bossKeyFor(depth)];
+        check(bosses.length === (partner ? 2 : 1) && (!partner || bosses[1].type.key === partner) && bosses[0].type.key === bossKeyFor(depth), `${at}: one boss, the right one`);
         const [boss] = bosses;
         if (!boss) continue;
         floors++;
         const { crowd } = BOSSES[boss.type.key];
-        const company = monsters.filter((m) => m !== boss && rooms[m.i][m.j] === plan.bossRoom);
+        const company = monsters.filter((m) => !bosses.includes(m) && rooms[m.i][m.j] === plan.bossRoom);
         check(company.length === (crowd?.count ?? 0) && company.every((m) => m.type.key === crowd.type), `${at}: only the boss and its crowd are in its room`);
         check(boss.i !== plan.stairs.i || boss.j !== plan.stairs.j, `${at}: not on the stairs`);
         check(plan.bossPost.i === boss.i && plan.bossPost.j === boss.j, `${at}: its post is remembered`);
         // Even with its crowd sitting still.
-        const reach = distanceMap({ ...dungeon, blocked: new Set([...dungeon.blocked, ...company.map((m) => `${m.i},${m.j}`)]) }, cell);
+        const reach = distanceMap({ ...dungeon, blocked: new Set([...dungeon.blocked, ...[...company, ...bosses.slice(1)].map((m) => `${m.i},${m.j}`)]) }, cell);
         check(reach.has(`${boss.i},${boss.j}`) && reach.has(`${plan.stairs.i},${plan.stairs.j}`), `${at}: a hero can walk to it and to the stairs`);
         for (const m of monsters) check(!dungeon.blocked.has(`${m.i},${m.j}`), `${at}: nothing stands inside furniture`);
         const { width, height } = dungeon.rooms[plan.bossRoom];
@@ -204,6 +211,122 @@ const arena = (key = 'grubb') => {
     check(count('calmed') === 1 && boss.hidden && !boss.awake, 'left alone she hides and sleeps');
 }
 
+// ---- The Sexton: coffins ----
+{
+    const { boss, floor, events, run, count, now } = arena('sexton');
+    const coffin = (id, i, j) => ({ id, type: monsterType('openCoffin'), hp: 1, i, j, awake: false, busyUntil: 0, attackReadyAt: 0, dead: false });
+    const coffins = [coffin(1, 0, 2), coffin(2, 10, 2), coffin(3, 0, 8), coffin(4, 10, 8)];
+    floor.monsters.push(...coffins);
+    const far = { i: 5, j: 9, dead: false, sight: 6, id: 1 };
+    const { every, most, first, apart } = BOSSES.sexton.coffins;
+    run([far], first + 3 * apart + 0.5);
+    check(count('raise') === 4 && events.filter((e) => e.type === 'raise').every((e) => e.squares.length === 1), `every open coffin sends one out (${count('raise')})`);
+    const skeleton = (id) => ({ id, type: monsterType('graveSkeleton'), hp: 5, i: id, j: 0, awake: true, busyUntil: 1e9, attackReadyAt: 0, dead: false });
+    const out = Array.from({ length: most }, (_, n) => skeleton(5 + n));
+    floor.monsters.push(...out);
+    run([far], every + 1);
+    check(count('raise') === 4, 'never more than its share at a time');
+    for (const s of out) s.dead = true;
+    for (const c of coffins) c.shut = true;
+    run([far], every + 1);
+    check(count('raise') === 4 && count('pry') === 0, 'shut coffins send out nobody, and he leaves them alone while he is well');
+    boss.hp = boss.type.maxHp / 2;
+    run([far], 12);
+    const pry = events.find((e) => e.type === 'pry');
+    const opened = events.find((e) => e.type === 'opened');
+    check(pry && opened?.monster === pry.coffin && !pry.coffin.shut && Math.abs(opened.time - pry.time - BOSSES.sexton.coffins.pry) < 0.2, 'at half health he pries one open again');
+    check(boss.openUntil >= pry.time + BOSSES.sexton.coffins.pry - 0.1, 'with his back to you');
+    coffins[0].shut = true;
+    const last = skeleton(20);
+    floor.monsters.push(last);
+    run([{ ...far, i: 20 }], CALM_SECONDS + 20);
+    check(count('calmed') === 1 && last.dead && coffins.every((c) => !c.shut), 'left alone, his skeletons crumble and the coffins stand open again');
+    void now;
+}
+{
+    // His claws numb: no slam at someone who can't move.
+    const { events, run } = arena('sexton');
+    run([{ i: 5, j: 7, dead: false, sight: 6, id: 1 }], 40);
+    const blows = events.filter((e) => e.type === 'attack');
+    check(blows.length > 3 && !events.some((e) => e.type === 'slam' && blows.some((b) => e.time > b.time && e.time < b.time + 1.5)), 'no slam right after a numbing blow');
+}
+
+// ---- The Widow: webs and drops ----
+{
+    const { boss, floor, events, run, count, now } = arena('widow');
+    floor.webs = [];
+    const hero = { i: 5, j: 8, dead: false, sight: 6, id: 1 };
+    run([hero], 1);
+    const spin = events.find((e) => e.type === 'spin');
+    check(spin?.squares.length === BOSSES.widow.webs.first && spin.squares.every((q) => q.i < ROOM_SIZE && !(q.i === hero.i && q.j === hero.j)), 'she spins her webs when the fight begins');
+    floor.webs = spin.squares.map(({ i, j }) => `${i},${j}`);
+    const { climb, webs } = BOSSES.widow;
+    run([hero], climb.ground + 1);
+    check(count('climb') === 1 && boss.aloft && boss.i < 0, 'after a while she climbs out of reach');
+    check(floor.webs.length + events.filter((e) => e.type === 'spin')[1].squares.length <= webs.most, 'and spins a few more, up to a limit');
+    run([hero], climb.wait);
+    const drop = events.find((e) => e.type === 'drop');
+    check(drop?.squares[0].i === hero.i && drop.squares[0].j === hero.j && drop.squares.length === 5, 'then marks the hero and the squares around them');
+    const free = (i, j) => i === hero.i && j === hero.j;
+    const caught = { ...boss };
+    check(landDrop(caught, drop.squares, [hero], floor.dungeon, free, now()).hits.length === 1 && !free(caught.i, caught.j) && !caught.aloft, 'whoever stays is hit, and she lands beside them');
+    const landed = landDrop(boss, drop.squares, [{ i: 1, j: 1 }], floor.dungeon, () => false, now());
+    check(!landed.hits.length && !landed.again && boss.i === hero.i && boss.openUntil >= now() + climb.recover, 'whoever moves is not, and she is open');
+    const hurt = { ...boss, aloft: true, i: -99, hp: 10 };
+    check(landDrop(hurt, drop.squares, [], floor.dungeon, () => false, now()).again && hurt.aloft, 'below half health she goes straight back up');
+    check(!landDrop(hurt, drop.squares, [], floor.dungeon, () => false, now()).again && !hurt.aloft, 'for one more drop');
+    check(dropSquares(floor.dungeon, { i: 0, j: 0 }).length === 3, 'the marked squares stop at the walls');
+    boss.climbAt = 0;
+    run([hero], climb.recover + 0.5);
+    check(boss.aloft, 'up again');
+    run([{ ...hero, i: 20 }], CALM_SECONDS + 5);
+    check(count('calmed') === 1 && !boss.aloft && boss.i === 5 && boss.j === 5, 'if everyone leaves she comes down to sleep');
+}
+{
+    const state = createHeroState();
+    check(!cutFree(state, 0) && snag(state, 1) && isHeld(state, 2), 'a web holds your feet');
+    check(cutFree(state, 2) && !isHeld(state, 2), 'a swing cuts you free');
+    giveBuff(state, 'freeAction', 10, 3);
+    check(!snag(state, 3) && !isHeld(state, 3), 'free action slips through');
+}
+
+// ---- Lord and Lady Linen: neither dies alone ----
+{
+    const { boss: lord, floor, events, run, count, now } = arena('lordLinen');
+    const lady = { ...lord, id: 1, type: monsterType('ladyLinen'), hp: monsterType('ladyLinen').maxHp, i: 6 };
+    floor.monsters.push(lady);
+    const hero = { i: 5, j: 8, dead: false, sight: 6, id: 1 };
+    run([hero], 15);
+    check(count('entrance') === 1 && lord.awake && lady.awake && bossName(lord.type)[0] === 'Lord and Lady Linen', 'they wake and are announced together');
+    const slams = events.filter((e) => e.type === 'slam');
+    check(slams.length >= 2 && slams.slice(1).every((e, n) => e.monster === slams[n].monster || e.time - slams[n].time >= 1.9), 'they take turns slamming');
+    lord.hp = lord.type.maxHp * 0.4;
+    run([hero], 0.2);
+    check(lady.furious && !lord.furious && slamOf(lady).share > slamOf(lord).share, 'the healthier one hits harder');
+    lady.hp = lady.type.maxHp * 0.42;
+    run([hero], 0.2);
+    check(!lady.furious && count('cooled') === 1 && !isFurious(lady, lord), 'until they are even');
+    check(fallsDown(lord, floor.monsters) && lord.down && !lord.dead, 'the first to fall only falls');
+    run([hero], 9);
+    check(lord.down && lady.furious, 'and the other is furious');
+    run([hero], 1.5);
+    check(count('rise') === 1 && !lord.down && lord.hp === Math.round(lord.type.maxHp * BOSSES.lordLinen.raise.share), 'ten seconds later it is raised');
+    check(fallsDown(lady, floor.monsters) && !fallsDown(lord, floor.monsters), 'with one down, the other really dies');
+    void now;
+}
+
+// ---- Blows, saves and hints ----
+{
+    const armoured = Object.assign(rollCharacter(seededRandom('armour'), 'warrior'), { armor: 0 });
+    let worst = Infinity;
+    for (let n = 0; n < 300; n++) {
+        const blow = monsterBlow(scaleMonsterType(monsterType('widow'), 5), armoured, 99);
+        if (blow.outcome !== 'dodged') worst = Math.min(worst, blow.outcome === 'hit' ? blow.damage.afterArmor : 0);
+    }
+    check(worst === 1, 'some of a deep boss\'s blow gets past any armor');
+    check(contextHint({ coffin: true, search: { name: 'urn' } }).text === 'E: shut the coffin', 'the hint says how to shut a coffin');
+}
+
 // ---- The shared dungeon ----
 const to = (out, id) => out.filter(([who]) => who === 'all' || who === id).map(([, m]) => m);
 const hero = (name) => Object.assign(rollCharacter(seededRandom(name), 'warrior'), { health: 1000, maxHealth: 1000 });
@@ -296,6 +419,85 @@ const hero = (name) => Object.assign(rollCharacter(seededRandom(name), 'warrior'
     check(boss.hp === boss.type.maxHp - 5 - Math.round(boss.type.maxHp * 0.15) && to(out, id).some((m) => m.ev === 'found'), 'the blow that finds her counts for more');
     room.woundMonster(boss, 9999, id, 'weapon', out);
     check(!room.monsters.some((m) => m.type.prop && !m.dead), 'her chests go with her');
+}
+
+{
+    // The Sexton on the server.
+    const room = new FloorRoom('boss-room', 4);
+    const { id } = room.join('Ana', hero('Ana'));
+    const ana = room.players.get(id);
+    const boss = livingBoss(room.monsters);
+    const [first, second] = room.monsters.filter((m) => m.type.lid);
+    const beside = (m) => [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([di, dj]) => ({ i: m.i + di, j: m.j + dj })).find((q) => room.dungeon.grid[q.i][q.j] === ROOM && !room.dungeon.blocked.has(`${q.i},${q.j}`));
+    check(!room.shutCoffin(id, first.id).length && !first.shut, 'a coffin out of reach stays open');
+    ana.state.cell = beside(first);
+    check(room.shutCoffin(id, first.id).some(([to, m]) => to === 'all' && m.ev === 'shut') && first.shut, 'E shuts the one beside you');
+    check(room.monsterList().find((m) => m.id === first.id).shut, 'and newcomers find it shut');
+    const out = [];
+    room.woundMonster(second, 50, id, 'flame', out);
+    check(second.shut && !second.dead && to(out, id).length === 1, 'a blow shuts one too, and does nothing else to it');
+    room.helpArrives('graveSkeleton', [ana.state.cell], out);
+    const skeleton = room.monsters.find((m) => m.type.fleeting);
+    const bodies = room.remains.size;
+    room.woundMonster(skeleton, 999, id, 'weapon', out);
+    check(skeleton.dead && room.remains.size === bodies, 'his skeletons leave nothing to search');
+    room.helpArrives('graveSkeleton', [ana.state.cell], out);
+    room.woundMonster(boss, 9999, id, 'weapon', out);
+    check(room.monsters.every((m) => m.dead || (!m.type.lid && !m.type.fleeting)), 'everything of his goes with him');
+}
+{
+    // The Widow on the server.
+    const room = new FloorRoom('boss-room', 5);
+    const { id } = room.join('Ana', hero('Ana'));
+    const ana = room.players.get(id);
+    const boss = livingBoss(room.monsters);
+    room.monsters = [boss];
+    boss.busyUntil = 99;
+    const out = [];
+    const { cell } = ana.state;
+    const [di, dj] = [[1, 0], [-1, 0], [0, 1], [0, -1]].find(([a, b]) => room.dungeon.grid[cell.i + a][cell.j + b] === ROOM && !room.dungeon.blocked.has(`${cell.i + a},${cell.j + b}`));
+    const web = { i: cell.i + di, j: cell.j + dj };
+    room.spinWebs([web], out);
+    check(room.plan.webs.length === 1 && to(room.join('Bo', hero('Bo')).out, 2).some((m) => m.t === 'welcome' && m.webs.length === 1), 'newcomers are told of the webs');
+    room.players.get(2).state.cell = { ...room.plan.stairs }; // out of the way
+    const step = room.move(id, web.i, web.j);
+    check(isHeld(ana.state, room.time) && !room.plan.webs.length && to(step, 2).some((m) => m.t === 'webs' && m.gone.length === 1), 'stepping into one holds you and tears it');
+    check(room.move(id, cell.i, cell.j)[0][1].t === 'correct', 'no walking away');
+    room.attack(id, di, dj);
+    check(room.move(id, cell.i, cell.j)[0][1].t === 'moved', 'until you swing');
+    room.spinWebs([web], out);
+    const heard = [];
+    for (let t = 0; t < 1; t += 0.05) heard.push(...room.tick(0.05));
+    check(!room.plan.webs.length, 'a swing at a web cuts it down');
+    ana.state.cell = { ...room.plan.bossPost };
+    boss.aloft = true;
+    heard.length = 0;
+    room.windUpDrop(boss, dropSquares(room.dungeon, ana.state.cell), heard);
+    for (let t = 0; t < BOSSES.widow.climb.windup + 0.1; t += 0.05) heard.push(...room.tick(0.05));
+    check(to(heard, id).some((m) => m.ev === 'landed') && to(heard, id).some((m) => m.t === 'hurt' && m.kind === 'drop' && m.damage === 350) && !boss.aloft, 'her drop hurts whoever stays under it');
+}
+{
+    // The Linens on the server.
+    const scores = new Leaderboard();
+    const room = new FloorRoom('boss-room', 6, { scores });
+    const { id } = room.join('Ana', hero('Ana'));
+    const [lord, lady] = room.monsters.filter((m) => isBoss(m.type));
+    const out = [];
+    room.woundMonster(lord, 9999, id, 'weapon', out);
+    check(!lord.dead && lord.down && to(out, id).some((m) => m.ev === 'fell') && !out.some(([, m]) => m.t === 'prize') && room.stairsSealedFor(id), 'one down: no prize, and the stairs stay shut');
+    room.woundMonster(lord, 50, id, 'bolt', out);
+    check(!lord.dead && to(out, id).at(-1).why === 'down', 'blows at the fallen one are wasted');
+    room.time = 50;
+    room.players.get(id).state.cell = { ...lady };
+    const swung = [];
+    lord.busyUntil = lady.busyUntil = 99;
+    room.windUpSlam(lord, [lady], swung);
+    for (let t = 0; t < 1.2; t += 0.05) swung.push(...room.tick(0.05));
+    check(!to(swung, id).some((m) => m.t === 'hurt'), 'a slam dies with the one who fell');
+    out.length = 0;
+    room.woundMonster(lady, 9999, id, 'weapon', out);
+    check(lord.dead && lady.dead && to(out, id).filter((m) => m.t === 'died').length === 2, 'both down: both dead');
+    check(to(out, id).filter((m) => m.t === 'prize').length === 1 && scores.top('boss-room')[0].bosses === 1 && !room.stairsSealedFor(id), 'one prize, and the stairs open');
 }
 
 // ---- The page ----

@@ -72,7 +72,7 @@ export function heroBlow(hero, type, random = Math.random, { riposte = false } =
 
 /**
  * A monster of `type` striking `hero`, whose armor rank (with any potion) is `armor`.
- * Acid halves the armor. Returns { outcome: 'dodged', total, dodge } | { outcome: 'absorbed' } |
+ * Acid halves the armor, and a type with `pierce` always gets that much past it. Returns { outcome: 'dodged', total, dodge } | { outcome: 'absorbed' } |
  * { outcome: 'hit', damage }. A dodge is a use of the Dodging skill.
  */
 export function monsterBlow(type, hero, armor, random = Math.random) {
@@ -83,6 +83,7 @@ export function monsterBlow(type, hero, armor, random = Math.random) {
         return { outcome: 'dodged', total: toHit.total, dodge };
     }
     const damage = rollDamage(type.damage, type.acid ? Math.floor(armor / 2) : armor, random);
+    if (type.pierce) damage.afterArmor = Math.max(damage.afterArmor, Math.min(type.pierce, damage.total));
     return damage.afterArmor === 0 ? { outcome: 'absorbed' } : { outcome: 'hit', damage };
 }
 

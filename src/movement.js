@@ -75,6 +75,7 @@ export const movementMethods = {
             t: 0,
             seconds: wading ? STEP_SECONDS * 1.7 : STEP_SECONDS,
         };
+        this.stepIntoWeb();
         this.collectItemsAt(this.cell.i, this.cell.j);
         this.revealAround(this.cell.i, this.cell.j);
         this.refreshView();

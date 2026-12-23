@@ -21,11 +21,22 @@
 //     settles it after its wind-up with runCharge (bosses.js)
 //   { type: 'emerge', monster }                   came out of hiding by itself
 //   { type: 'hide', monster, moves }              hid, and the chests shuffled: [[id, i, j], ...]
+//   { type: 'raise', monster, squares }           one of its open coffins sent out a skeleton
+//   { type: 'pry', monster, coffin }              began prying a shut coffin open; then
+//   { type: 'opened', monster }                   that coffin (`monster`) is open again
+//   { type: 'spin', monster, squares }            spun webs on these squares: the caller keeps them (floor.webs)
+//   { type: 'climb', monster }                    climbed out of sight (its place is ALOFT)
+//   { type: 'drop', monster, squares }            will land on these squares: the caller settles it
+//     after its wind-up with landDrop (bosses.js)
+//   { type: 'furious' | 'cooled', monster }       hits harder, because of how its partner looks, or no longer
+//   { type: 'rise', monster }                     its partner raised it
 //   { type: 'calmed', monster }                   every hero left: it is home, healed and asleep
 // Several heroes can share a floor: each monster goes after the nearest one it may reach.
 import { canMove } from './dungeon.js';
 import { canSee, canReach, stepTowards, monsterDecision } from './combat.js';
-import { BOSSES, CALM_SECONDS, slamSquares, helpSquares, chargePath, shuffleSquares } from './bosses.js';
+import {
+    ALOFT, BOSSES, CALM_SECONDS, slamSquares, slamOf, helpSquares, chargePath, shuffleSquares, dropSquares, partnerOf, isFurious,
+} from './bosses.js';
 
 const NEIGHBOURS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 const manhattan = (a, b) => Math.abs(a.i - b.i) + Math.abs(a.j - b.j);
@@ -96,6 +107,8 @@ function watchArena(floor, m, living, now, act) {
     }
     if (!m.entered) {
         m.entered = true;
+        const partner = partnerOf(m, floor.monsters);
+        if (partner) partner.awake = partner.entered = true; // announced together
         act({ type: 'entrance', monster: m });
     }
     if (hurt || m.leftAt === null || m.leftAt === undefined || living.some((h) => floor.inArena(h.i, h.j))) {
@@ -172,19 +185,123 @@ function startCharge(floor, m, charge, angry, exposed, now, act) {
     return true;
 }
 
+// While the fight is on, every open coffin sends out a skeleton now and then.
+function runCoffins(floor, m, coffins, now, isBlocked, act) {
+    let out = floor.monsters.filter((o) => !o.dead && o.type.key === coffins.type).length;
+    floor.monsters.filter((o) => o.type.lid && !o.dead).forEach((coffin, n) => {
+        if (coffin.shut) {
+            coffin.raiseAt = undefined;
+            return;
+        }
+        coffin.raiseAt ??= now + coffins.first + n * coffins.apart;
+        if (now < coffin.raiseAt) return;
+        coffin.raiseAt = now + coffins.every;
+        if (out >= coffins.most) return;
+        const squares = helpSquares(floor.dungeon, coffin, 1, isBlocked);
+        if (!squares.length) return;
+        out++;
+        act({ type: 'raise', monster: m, squares });
+    });
+}
+
+// The boss walks to the nearest shut coffin and pries it open again. Returns true while it is at it.
+function pryCoffin(floor, m, coffins, angry, now, isBlocked, act) {
+    const coffin = floor.monsters.find((o) => o.id === m.prying);
+    if (coffin) {
+        m.prying = undefined;
+        coffin.shut = false;
+        coffin.raiseAt = now + 1;
+        act({ type: 'opened', monster: coffin });
+        return false;
+    }
+    if (!angry || now < (m.pryAt ?? 0)) return false;
+    const shut = nearest(m, floor.monsters.filter((o) => o.type.lid && o.shut && !o.dead));
+    if (!shut) return false;
+    if (canReach(floor.dungeon, m, shut)) {
+        m.prying = shut.id;
+        m.pryAt = now + coffins.pry + coffins.pryEvery;
+        m.facing = Math.atan2(shut.i - m.i, shut.j - m.j);
+        m.openUntil = m.busyUntil = now + coffins.pry;
+        act({ type: 'pry', monster: m, coffin: shut });
+        return true;
+    }
+    const way = stepTowards(floor.dungeon, m, shut, isBlocked);
+    if (way) step(m, way[0], way[1], now, act);
+    else m.pryAt = now + 3; // somebody is in the way
+    return !!way;
+}
+
+// Spins `count` webs on free squares of its room.
+function spinWebs(floor, m, webs, count, now, isBlocked, act) {
+    const have = floor.webs ?? [];
+    const squares = shuffleSquares(floor.dungeon, floor.bossPost ?? m, floor.inArena, (i, j) => isBlocked(i, j) || have.includes(`${i},${j}`), Math.min(count, webs.most - have.length));
+    if (squares.length) act({ type: 'spin', monster: m, squares });
+}
+
+// Up the wall and out of sight, then down on somebody's head. Returns true while it is up there.
+function climbAndDrop(floor, m, { climb, webs }, exposed, now, isBlocked, act) {
+    if (m.aloft) {
+        const below = exposed.filter((h) => floor.inArena(h.i, h.j));
+        if (!below.length) {
+            m.busyUntil = now + 0.5; // nobody to drop on
+            return true;
+        }
+        const mark = below[Math.floor(Math.random() * below.length)];
+        m.busyUntil = now + climb.windup + 1; // landDrop sets it again
+        act({ type: 'drop', monster: m, squares: dropSquares(floor.dungeon, mark) });
+        return true;
+    }
+    m.climbAt ??= now + climb.ground;
+    if (now < m.climbAt || !exposed.some((h) => floor.inArena(h.i, h.j))) return false;
+    if (webs) spinWebs(floor, m, webs, webs.more, now, isBlocked, act);
+    Object.assign(m, ALOFT, { aloft: true, dropped: false });
+    m.busyUntil = now + climb.wait;
+    act({ type: 'climb', monster: m });
+    return true;
+}
+
+// Two bosses fighting side by side: the fallen one gets up again, and the healthier one gets angry.
+// Returns true for the one that is down.
+function watchPartner(floor, m, now, act) {
+    const partner = partnerOf(m, floor.monsters);
+    if (m.down) {
+        const { after, share } = BOSSES[m.type.key].raise;
+        m.riseAt ??= now + after;
+        if (now >= m.riseAt) {
+            Object.assign(m, { down: false, hp: Math.round(m.type.maxHp * share), awake: true });
+            m.lastHp = m.hp;
+            m.busyUntil = now + 1;
+            act({ type: 'rise', monster: m });
+        }
+        return true;
+    }
+    const furious = m.awake && isFurious(m, partner);
+    if (furious !== !!m.furious) {
+        m.furious = furious;
+        act({ type: furious ? 'furious' : 'cooled', monster: m });
+    }
+    return false;
+}
+
 // The boss's own moves. Returns true when it has taken its turn.
 function bossTurn(floor, m, exposed, now, isBlocked, act) {
     if (!m.awake && !m.hidden) return false;
     const { dungeon } = floor;
-    const { slam, calls, charge, hide } = BOSSES[m.type.key];
+    const { slam: hasSlam, calls, charge, hide, coffins, webs, climb } = BOSSES[m.type.key];
+    const slam = hasSlam && slamOf(m);
     if (m.returning) {
         const home = (!hide && floor.bossPost) || m; // one that hides lies down wherever it is
+        if (m.aloft) Object.assign(m, { i: home.i, j: home.j, aloft: false });
         const atHome = m.i === home.i && m.j === home.j;
         const way = atHome || isBlocked(home.i, home.j) ? null : stepTowards(dungeon, m, home, isBlocked);
         if (way) {
             step(m, way[0], way[1], now, act);
         } else { // home, or as near as it can get
-            Object.assign(m, { awake: false, returning: false, entered: false, leftAt: null, hp: m.type.maxHp, lastHp: m.type.maxHp, bouncing: false, fightUntil: undefined });
+            Object.assign(m, { awake: false, returning: false, entered: false, leftAt: null, hp: m.type.maxHp, lastHp: m.type.maxHp, bouncing: false, fightUntil: undefined, climbAt: undefined, prying: undefined, furious: false });
+            if (coffins) {
+                for (const o of floor.monsters) if (o.type.lid) Object.assign(o, { shut: false, raiseAt: undefined });
+                for (const o of floor.monsters) if (o.type.fleeting) o.dead = true;
+            }
             if (hide) m.hidden = true;
             m.busyUntil = now + 1;
             act({ type: 'calmed', monster: m });
@@ -192,7 +309,7 @@ function bossTurn(floor, m, exposed, now, isBlocked, act) {
         return true;
     }
     if (m.hidden) return lieInWait(floor, m, hide, exposed, now, act);
-    const angry = m.hp <= m.type.maxHp / 2;
+    const angry = BOSSES[m.type.key].partner ? m.furious : m.hp <= m.type.maxHp / 2;
     if (calls && angry && !m.called) {
         m.called = true; // once per floor, even if it calms down and heals
         m.busyUntil = now + 1.2;
@@ -202,6 +319,12 @@ function bossTurn(floor, m, exposed, now, isBlocked, act) {
         act({ type: 'call', monster: m, squares, gone: hatching.map((o) => o.id) });
         return true;
     }
+    if (webs && !m.spun) {
+        m.spun = true;
+        spinWebs(floor, m, webs, webs.first, now, isBlocked, act);
+    }
+    if (coffins && pryCoffin(floor, m, coffins, angry, now, isBlocked, act)) return true;
+    if (climb && climbAndDrop(floor, m, { climb, webs }, exposed, now, isBlocked, act)) return true;
     if (hide) {
         m.fightUntil ??= now + hide.fight;
         if (now >= m.fightUntil) return goIntoHiding(floor, m, hide, exposed, now, isBlocked, act);
@@ -213,14 +336,17 @@ function bossTurn(floor, m, exposed, now, isBlocked, act) {
     m.facing = Math.atan2(...dir);
     m.slamReadyAt = now + (angry ? slam.angryCooldown : slam.cooldown);
     m.busyUntil = now + slam.windup + slam.recover;
+    const partner = partnerOf(m, floor.monsters);
+    if (partner) partner.slamReadyAt = Math.max(partner.slamReadyAt ?? 0, now + slam.windup + 1.2); // they take turns
     act({ type: 'slam', monster: m, hero: target, squares: slamSquares(dungeon, m, dir) });
     return true;
 }
 
 /**
  * Runs every monster on a floor for one frame.
- * - floor: { dungeon, monsters, isSafe(i, j), isMerchant(i, j), inArena(i, j), bossPost, stairs } (the last three
- *   for the floor's boss: whether a square is in its room, where it stands guard, and where it may not hide)
+ * - floor: { dungeon, monsters, isSafe(i, j), isMerchant(i, j), inArena(i, j), bossPost, stairs, webs } (the last
+ *   four for the floor's boss: whether a square is in its room, where it stands guard, where it may not
+ *   hide, and the squares it has webs on, as 'i,j')
  * - heroes: [{ i, j, dead, sight }] where sight is how far monsters notice that hero (stealth
  *   shortens it). Any extra fields are passed back unchanged in events.
  * - now: the floor's clock in seconds; dt: seconds since the last frame.
@@ -236,7 +362,9 @@ export function runMonsters(floor, heroes, now, dt, act) {
         if (m.dead) continue;
         if (m.type.regen && m.hp < m.type.maxHp) m.hp = Math.min(m.type.maxHp, m.hp + m.type.regen * dt);
         const boss = floor.inArena && BOSSES[m.type.key];
+        if (boss?.partner && watchPartner(floor, m, now, act)) continue;
         if (boss) watchArena(floor, m, living, now, act);
+        if (boss?.coffins && m.awake && !m.returning && living.length) runCoffins(floor, m, boss.coffins, now, isBlocked, act);
         if ((!living.length && !m.returning) || now < m.busyUntil) continue;
         if (boss && bossTurn(floor, m, exposed, now, isBlocked, act)) continue;
 
@@ -296,6 +424,8 @@ export function runMonsters(floor, heroes, now, dt, act) {
             } else {
                 m.attackReadyAt = now + m.type.attackCooldown;
                 m.busyUntil = now + m.type.windup + 0.25;
+                // No slam at someone its claws have just numbed.
+                if (boss && m.type.paralyze) m.slamReadyAt = Math.max(m.slamReadyAt ?? 0, now + m.type.windup + m.type.paralyze + 0.4);
                 act({ type: 'attack', monster: m, hero: target });
             }
         } else if (action.kind === 'move') {

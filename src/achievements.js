@@ -102,6 +102,21 @@ export const ACHIEVEMENTS = {
         text: 'You killed Mother Clutter. Everything must go, and so did she.',
         reward: { type: 'adventurer', tier: 2 },
     },
+    sexton: {
+        title: 'Final Resting Place',
+        text: 'You buried the Sexton. Somebody had to, and he was the only one with a shovel.',
+        reward: { type: 'weapon', tier: 2 },
+    },
+    widow: {
+        title: 'Noise Complaint Resolved',
+        text: 'You killed the Widow Upstairs. The room upstairs is available. It has been available eleven times before.',
+        reward: { type: 'adventurer', tier: 2 },
+    },
+    lordLinen: {
+        title: 'Till Death Did Them Part',
+        text: 'You finished Lord and Lady Linen together. It is what they would have wanted. It is not what they said they wanted.',
+        reward: { type: 'weapon', tier: 2 },
+    },
     trolls3: {
         title: 'Serial Bridge Inspector',
         text: 'Three trolls. The union letter has escalated to a strongly worded pamphlet.',

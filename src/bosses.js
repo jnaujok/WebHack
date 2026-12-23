@@ -30,6 +30,19 @@ export function rankFor(depth) {
 //     the chests shuffle. The first blow on it in hiding takes an extra `ambush` of its health.
 //   crowd: what shares its room from the start ({ type, count, edge }). `watching` ones sit still
 //     until they are hurt.
+//   coffins: every open coffin of its crowd sends out a `type` every `every` seconds (the first after
+//     `first`, then one coffin after another, `apart` seconds between them), up to `most` at a time,
+//     until a hero shuts it (E, or any blow). At half health it walks to a shut one and pries it open
+//     again, `pry` seconds with its back turned, every `pryEvery` seconds.
+//   webs: squares it spins webs on ({ first, more, most }): `first` when the fight begins, `more` each
+//     time it climbs. A web holds the feet of a hero who walks into it (hero-state.js snag).
+//   climb: after `ground` seconds it climbs out of sight, waits `wait`, then drops on a marked hero and
+//     the squares around them: a `share` of full health, and it is open for `recover` seconds. At half
+//     health it drops twice, `again` seconds apart.
+//   partner: the boss it shares the room with. Neither dies alone: one that falls is raised by the
+//     other after `raise.after` seconds, with `raise.share` of its health. When one of them is below
+//     half health and more than `fury.gap` of its health behind the other, the healthier one's slam
+//     takes `fury.share` until they are `fury.even` apart. pair: what the two are called together.
 export const BOSSES = {
     grubb: {
         title: 'Grubb, Shop Steward',
@@ -53,6 +66,40 @@ export const BOSSES = {
         calls: { type: 'mimicChild', count: 2, words: 'Two of the other chests sit up and open their mouths. Mother is so proud.' },
         crowd: { type: 'junkChest', count: 4 },
     },
+    sexton: {
+        title: 'The Sexton',
+        intro: 'He digs the graves on this floor. Lately he has been undigging them. Four are open. Please close the lid on your way in.',
+        theme: 'crypt',
+        slam: { windup: 0.9, share: 0.3, recover: 1.5, cooldown: 6, angryCooldown: 5 },
+        coffins: { type: 'graveSkeleton', first: 4, apart: 3, every: 10, most: 3, pry: 2.2, pryEvery: 12 },
+        crowd: { type: 'openCoffin', count: 4, edge: true },
+    },
+    widow: {
+        title: 'The Widow Upstairs',
+        intro: 'She has complained about the noise eleven times. She is coming down to discuss it in person.',
+        theme: 'cave',
+        webs: { first: 5, more: 2, most: 9 },
+        climb: { ground: 7, wait: 1.4, windup: 1.3, share: 0.35, recover: 2.4, again: 0.5 },
+    },
+    lordLinen: {
+        title: 'Lord Linen',
+        pair: 'Lord and Lady Linen',
+        intro: 'Married for four thousand years. They finish each other\'s sentences. They would like to finish yours.',
+        theme: 'crypt',
+        slam: { windup: 0.9, share: 0.25, recover: 1.5, cooldown: 8, angryCooldown: 5 },
+        partner: 'ladyLinen',
+        raise: { after: 10, share: 0.4 },
+        fury: { gap: 0.2, even: 0.08, share: 0.4 },
+    },
+    ladyLinen: {
+        title: 'Lady Linen',
+        pair: 'Lord and Lady Linen',
+        intro: 'Married for four thousand years. They finish each other\'s sentences. They would like to finish yours.',
+        slam: { windup: 0.9, share: 0.25, recover: 1.5, cooldown: 8, angryCooldown: 5 },
+        partner: 'lordLinen',
+        raise: { after: 10, share: 0.4 },
+        fury: { gap: 0.2, even: 0.08, share: 0.4 },
+    },
     // Every floor whose own boss isn't built yet.
     troll: {
         title: 'The Stairwell Troll',
@@ -61,12 +108,15 @@ export const BOSSES = {
 };
 
 /** The monster type that is the boss of floor `depth`. */
-export const bossKeyFor = (depth) => ({ 1: 'grubb', 2: 'nibbles', 3: 'motherClutter' })[depth] ?? 'troll';
+export const bossKeyFor = (depth) => ({ 1: 'grubb', 2: 'nibbles', 3: 'motherClutter', 4: 'sexton', 5: 'widow', 6: 'lordLinen' })[depth] ?? 'troll';
 
 export const isBoss = (type) => Object.hasOwn(BOSSES, type.key);
 
 /** The floor's boss, if it is still alive: while it is, the stairs are sealed. */
 export const livingBoss = (monsters) => monsters.find((m) => !m.dead && isBoss(m.type)) ?? null;
+
+/** What to call a boss, or the two of them if it has a partner: [name, 'is' or 'are']. */
+export const bossName = (type) => (BOSSES[type.key].pair ? [BOSSES[type.key].pair, 'are'] : [BOSSES[type.key].title, 'is']);
 
 /** The squares a slam in direction [di, dj] hits: the one in front and one to each side of it. */
 export function slamSquares(dungeon, from, [di, dj]) {
@@ -82,8 +132,8 @@ export function slamSquares(dungeon, from, [di, dj]) {
 }
 
 /** What a slam does to `hero`: a share of their full health that armor doesn't stop. */
-export function slamDamage(slam, hero) {
-    const amount = Math.max(MIN_SLAM_DAMAGE, Math.ceil(hero.maxHealth * slam.share));
+export function slamDamage({ share }, hero) {
+    const amount = Math.max(MIN_SLAM_DAMAGE, Math.ceil(hero.maxHealth * share));
     return { total: amount, afterArmor: amount, absorbed: 0, openEnded: 0 };
 }
 
@@ -160,6 +210,63 @@ export function ambush(boss, now) {
     const { hide } = BOSSES[boss.type.key];
     Object.assign(boss, { hidden: false, fightUntil: undefined, openUntil: now + hide.open, busyUntil: now + hide.open });
     return Math.round(boss.type.maxHp * hide.ambush);
+}
+
+/** The partner a boss shares its fight with, alive (it may be down), or null. */
+export const partnerOf = (boss, monsters) => {
+    const { partner } = BOSSES[boss.type.key] ?? {};
+    return (partner && monsters.find((m) => !m.dead && m.type.key === partner)) || null;
+};
+
+/** Whether `boss`, just wounded to 0, only falls down: its partner still stands, and will raise it. */
+export function fallsDown(boss, monsters) {
+    const partner = partnerOf(boss, monsters);
+    if (!partner || partner.down) return false;
+    Object.assign(boss, { down: true, hp: 0, lastHp: 0, riseAt: undefined, furious: false }); // monster-ai.js starts the clock
+    return true;
+}
+
+/** Whether the healthier of two partners is enraged by how the other looks (a fallen one looks worst). */
+export function isFurious(boss, partner) {
+    if (!partner || boss.down) return false;
+    const { gap, even } = BOSSES[boss.type.key].fury;
+    const mine = boss.hp / boss.type.maxHp;
+    const theirs = partner.hp / partner.type.maxHp;
+    return theirs <= 0.5 && mine - theirs > (boss.furious ? even : gap);
+}
+
+/** The slam `boss` would land now. */
+export const slamOf = (boss) => {
+    const { slam, fury } = BOSSES[boss.type.key];
+    return boss.furious ? { ...slam, share: fury.share, cooldown: slam.angryCooldown } : slam;
+};
+
+// A boss that has climbed out of sight is off the map: nothing can reach it there.
+export const ALOFT = { i: -99, j: -99 };
+
+/** The squares a boss dropping on `at` will hit: that one and those next to it. */
+export function dropSquares(dungeon, at) {
+    const around = [[1, 0], [-1, 0], [0, 1], [0, -1]].filter(([di, dj]) => canMove(dungeon, at.i, at.j, di, dj));
+    return [{ i: at.i, j: at.j }, ...around.map(([di, dj]) => ({ i: at.i + di, j: at.j + dj }))];
+}
+
+/**
+ * Settles a drop when it lands on `squares` (the marked one first). isBlocked(i, j) says where it
+ * can't stand. Returns { hits: the heroes caught, again: it is already climbing for a second drop }.
+ */
+export function landDrop(boss, squares, heroes, dungeon, isBlocked, now) {
+    const { climb } = BOSSES[boss.type.key];
+    const hits = heroes.filter((h) => squares.some((q) => q.i === h.i && q.j === h.j));
+    const again = !boss.dropped && boss.hp <= boss.type.maxHp / 2;
+    if (again) {
+        boss.dropped = true;
+        boss.busyUntil = now + climb.again;
+        return { hits, again };
+    }
+    const [spot] = isBlocked(squares[0].i, squares[0].j) ? helpSquares(dungeon, squares[0], 1, isBlocked) : squares;
+    Object.assign(boss, spot ?? squares[0], { aloft: false, dropped: false, climbAt: undefined });
+    boss.openUntil = boss.busyUntil = now + climb.recover;
+    return { hits, again };
 }
 
 /**

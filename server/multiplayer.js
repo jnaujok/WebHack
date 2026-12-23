@@ -72,6 +72,7 @@ function handle(room, id, message) {
         case 'pray': return room.pray(id);
         case 'search': return room.search(id, message);
         case 'unlock': return room.unlock(id, message);
+        case 'lid': return room.shutCoffin(id, Math.trunc(message.id));
         default: return null;
     }
 }

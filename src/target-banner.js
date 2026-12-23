@@ -3,7 +3,7 @@
 // or that last went for you, else the nearest awake one you can see. These are FloorMap methods
 // (app.js adds them to the class), so `this` is the game.
 import { isWet } from './water.js';
-import { BOSSES, isBoss, isOpen } from './bosses.js';
+import { BOSSES, isBoss, isOpen, partnerOf } from './bosses.js';
 import { BREATHS, breathWords } from './combat-rules.js';
 
 export const FOCUS_SECONDS = 6; // a monster you fought stays the target this long after the last blow
@@ -14,8 +14,10 @@ const INTENTS = {
     swell: 'Swelling',
     slam: 'Raising a slam! Get off the red squares',
     charge: 'About to charge! Get out of its line',
+    drop: 'Dropping! Get off the red squares',
+    pry: 'Prying a coffin open: strike now',
 };
-const URGENT = new Set([...Object.values(INTENTS), ...Object.values(BREATHS).map((b) => b.doing)]); // about to hit you: get out of the way
+const URGENT = new Set([...Object.values(INTENTS).filter((words) => words !== INTENTS.pry), ...Object.values(BREATHS).map((b) => b.doing)]); // about to hit you: get out of the way
 
 /**
  * What `m` is doing at `now`, in words, for the banner: [doing, ...conditions]. The doing is the
@@ -23,16 +25,19 @@ const URGENT = new Set([...Object.values(INTENTS), ...Object.values(BREATHS).map
  */
 export function monsterStatus(m, now) {
     let doing = 'Hunting';
-    if (m.intent && now < m.intent.until) doing = m.intent.what === 'breath' ? breathWords(m.type.breath).doing : INTENTS[m.intent.what] ?? doing;
+    if (m.down) doing = 'Down, and about to be raised';
+    else if (m.intent && now < m.intent.until) doing = m.intent.what === 'breath' ? breathWords(m.type.breath).doing : INTENTS[m.intent.what] ?? doing;
     else if (now < (m.stunnedUntil ?? 0)) doing = 'Stunned';
     else if (now < (m.staggeredUntil ?? 0)) doing = 'Staggered';
     else if (isOpen(m, now)) doing = 'Off balance: strike now';
     else if (m.hidden) doing = 'Hiding: which chest is breathing?';
+    else if (m.aloft) doing = 'Up in the dark: watch the floor';
     else if (m.returning) doing = 'Giving up';
     else if (now < (m.heldUntil ?? 0)) doing = m.heldBy === 'ice' ? 'Frozen in the ice' : 'Held fast';
     else if (now < (m.fleeUntil ?? 0)) doing = 'Fleeing';
     else if (!m.awake) doing = 'Asleep';
     const conditions = [];
+    if (m.furious) conditions.push('Furious');
     if (isWet(m, now)) conditions.push('Wet');
     return [doing, ...conditions];
 }
@@ -56,9 +61,10 @@ export const targetBannerMethods = {
     // Which monster the banner shows, or null.
     bannerTarget() {
         if (this.dead) return null;
-        const boss = this.monsters.find((m) => m.entered && !m.dead && this.heroSees(m)); // a boss in sight comes first
-        if (boss) return boss;
         const focused = this.focus?.monster;
+        // A boss in sight comes first: the one you are fighting, if there are two.
+        const bosses = this.monsters.filter((m) => m.entered && !m.dead && (m.aloft ? this.inArena(this.cell.i, this.cell.j) : this.heroSees(m)));
+        if (bosses.length) return bosses.find((m) => m === focused && !m.down) ?? bosses.find((m) => !m.down) ?? bosses[0];
         if (focused && !focused.dead && this.time < this.focus.until && this.heroSees(focused)) return focused;
         let best = null;
         let bestDistance = Infinity;
@@ -84,6 +90,8 @@ export const targetBannerMethods = {
         const [doing, ...conditions] = monsterStatus(m, this.time);
         const boss = isBoss(m.type);
         const name = boss ? BOSSES[m.type.key].title : capitalise(m.type.name);
+        const partner = boss && partnerOf(m, this.monsters);
+        if (partner) conditions.push(`${BOSSES[partner.type.key].title} ${partner.down ? 'is down' : `${Math.ceil((partner.hp / partner.type.maxHp) * 100)}%`}`);
         const state = [...(boss ? [`${this.bossRank()} boss`] : []), doing, ...conditions].join(' · ');
         banner.hidden = false;
         banner.classList.toggle('boss', boss);

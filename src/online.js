@@ -15,7 +15,7 @@ import { SHOCK_STUN_SECONDS, FROZEN_FEET_SECONDS } from './water.js';
 import { RIPOSTE_SECONDS, breathWords } from './combat-rules.js';
 import { SEARCHABLE } from './inventory.js';
 import { ACHIEVEMENTS } from './achievements.js';
-import { BOSSES, isBoss } from './bosses.js';
+import { BOSSES, isBoss, livingBoss } from './bosses.js';
 import { BOX_TYPES, boxName } from './loot.js';
 import { STEP_SECONDS, HIT_SOUNDS, DEATH_SOUNDS, SQUARE_SIZE, signed } from './shared.js';
 
@@ -135,7 +135,7 @@ export const onlineMethods = {
         if (handler) handler.call(this, message);
     },
 
-    onWelcome({ id, depth, seed, players, monsters, items = [], remains = [], looted = [], surfaces = [], unlocked = null, collapseIn }) {
+    onWelcome({ id, depth, seed, players, monsters, items = [], remains = [], looted = [], surfaces = [], unlocked = null, webs = [], collapseIn }) {
         if (depth !== this.depth || seed !== this.runSeed) return; // an answer for a floor we've left
         this.netId = id;
         this.netReady = true;
@@ -157,13 +157,17 @@ export const onlineMethods = {
                 }
                 continue;
             }
-            Object.assign(m, { i: state.i, j: state.j, hp: state.hp, awake: state.awake, entered: !!state.entered, move: null });
+            Object.assign(m, { i: state.i, j: state.j, hp: state.hp, awake: state.awake, entered: !!state.entered, shut: !!state.shut, down: !!state.down, aloft: !!state.aloft, furious: !!state.furious, move: null });
+            if (m.type.lid) this.setLid(m, m.shut);
             if (isBoss(m.type) && BOSSES[m.type.key].hide) state.hidden ? this.coverUp(m) : this.uncover(m);
             if (state.maxHp) m.type = { ...m.type, maxHp: state.maxHp }; // a boss has more against more heroes
             m.model.group.position.copy(this.cellToWorld(m.i, m.j));
             if (m.hp < m.type.maxHp) m.model.hurt(m.hp / m.type.maxHp);
         }
         this.syncLoot(items, remains, looted);
+        this.clearWebs();
+        this.plan.webs = webs;
+        this.showWebs(webs);
         // Locks others have opened already (doors by edge key, chests by prop index).
         for (const door of unlocked?.doors ?? []) this.unlocked({ door: String(door), by: null });
         for (const prop of unlocked?.props ?? []) this.unlocked({ prop: Math.trunc(prop), by: null });
@@ -485,10 +489,11 @@ const SERVER_MESSAGES = {
         }
     },
 
-    monster({ ev, id, target, squares = [], facing, hp, maxHp, gone, bounced, charge, i, j, moves = [] }) {
+    monster({ ev, id, target, squares = [], facing, hp, maxHp, gone, bounced, charge, again = false, i, j, moves = [] }) {
         const m = this.monsterById(id);
         if (!m || m.dead) return;
         const { type } = m;
+        const marked = squares.map(([x, y]) => ({ i: x, j: y }));
         if (ev === 'woke') {
             m.awake = true;
             if (type.name === 'imp') this.audio.play('impCackle');
@@ -521,12 +526,12 @@ const SERVER_MESSAGES = {
             this.bossEntrance(m);
         } else if (ev === 'slam') {
             m.facing = facing ?? m.facing;
-            this.bossSlam(m, squares.map(([x, y]) => ({ i: x, j: y })));
+            this.bossSlam(m, marked);
         } else if (ev === 'call') {
             this.showBossCall(m, gone); // the help itself follows as 'spawned'
         } else if (ev === 'charge') {
             m.facing = facing ?? m.facing;
-            this.bossCharge(m, null, squares.map(([x, y]) => ({ i: x, j: y })), bounced);
+            this.bossCharge(m, null, marked, bounced);
         } else if (ev === 'charged') {
             Object.assign(m, { i, j, hp });
             this.showCharge(m, charge);
@@ -536,12 +541,32 @@ const SERVER_MESSAGES = {
             this.showBossFound(m);
         } else if (ev === 'hide') {
             this.bossHides(m, moves);
+        } else if (ev === 'shut') {
+            this.coffinShut(m);
+        } else if (ev === 'opened') {
+            this.coffinOpened(m);
+        } else if (ev === 'pry') {
+            this.bossPries(m);
+        } else if (ev === 'climb') {
+            this.bossClimbs(m);
+        } else if (ev === 'drop') {
+            this.bossDrops(m, marked);
+        } else if (ev === 'landed') {
+            if (!again) Object.assign(m, { i, j });
+            this.showDrop(m, marked, again);
+        } else if (ev === 'fell') {
+            this.bossFell(m);
+        } else if (ev === 'rise') {
+            this.bossRises(m);
+        } else if (ev === 'furious' || ev === 'cooled') {
+            this.bossFury(m, ev === 'furious');
         } else if (ev === 'health') {
             m.type = { ...type, maxHp };
             m.hp = hp;
             if (!m.hidden) m.model.hurt(hp / maxHp);
         } else if (ev === 'calmed') {
             m.type = { ...type, maxHp };
+            Object.assign(m, { i, j });
             this.bossCalmed(m);
         } else if (ev === 'staggered') {
             m.staggeredUntil = this.time + RIPOSTE_SECONDS;
@@ -549,6 +574,12 @@ const SERVER_MESSAGES = {
             m.revealed = true;
             this.showReveal(m);
         }
+    },
+
+    // A boss spun webs, or some came down.
+    webs({ spun = [], gone = [] }) {
+        if (spun.length) this.websSpun(spun.map(([i, j]) => ({ i, j })));
+        this.clearWebs(gone.map(([i, j]) => `${i},${j}`));
     },
 
     // Monsters that weren't on the floor before: the boss called for help.
@@ -565,6 +596,7 @@ const SERVER_MESSAGES = {
         let label = attacker;
         if (m && kind === 'breath') label = { name: `${m.type.name}'s ${breathWords(m.type.breath).label}` };
         if (m && kind === 'slam') label = { name: `${m.type.name}'s slam` };
+        if (m && kind === 'drop') label = { name: `${m.type.name}'s drop` };
         if (m && kind === 'charge') label = { name: `${m.type.name}'s charge` };
         if (m && kind === 'blast') label = { name: `${m.type.name}'s blast` };
         if (m && kind === 'acid') label = { name: `${m.type.name}'s acid` };
@@ -585,6 +617,7 @@ const SERVER_MESSAGES = {
         const name = m ? `the ${m.type.name}` : this.others.get(player)?.name ?? 'someone';
         if (why === 'reach') this.log(`You step out of ${name}'s reach.`);
         else if (why === 'safe') this.log(`${capitalise(name)}'s blow stops dead at the safe room's threshold.`);
+        else if (why === 'down' && m) this.blowWasted(m);
         else if (why === 'parried' && m) this.showParry(m);
         else if (why === 'breath') this.log(`You dodge out of the ${breathWords(m?.type.breath ?? {}).dodged}!`, 'good');
         else if (why === 'absorbed') {
@@ -757,11 +790,11 @@ const SERVER_MESSAGES = {
             this.pendingKills?.delete(id);
             return this.killMonster(m, pending?.message ?? '', pending?.source ?? 'weapon', pending?.overkill ?? false);
         }
-        m.dead = true;
+        m.dead = m.fell = true;
         m.model.die();
         if (m.model.group.visible) this.audio.play(DEATH_SOUNDS[m.type.key] ?? 'goblinDie');
         if (m.type.explodes) this.explode(m);
-        if (isBoss(m.type)) this.bossFalls(m);
+        if (isBoss(m.type) && !livingBoss(this.monsters)) this.bossFalls(m);
         this.updateHud();
     },
 

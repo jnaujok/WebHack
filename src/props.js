@@ -296,6 +296,29 @@ function createProceduralMerchant() {
     return { group, update, lanternOffset: new THREE.Vector3(0.3, 0.9, 0.4) };
 }
 
+/** A spider's web across a square of floor, a hand's breadth up. */
+export function createWeb(size) {
+    const points = [];
+    const SPOKES = 8;
+    const reach = (k) => size * 0.48 * (k % 2 ? 0.82 : 1);
+    const at = (k, r) => {
+        const angle = (k / SPOKES) * Math.PI * 2;
+        return [Math.cos(angle) * reach(k) * r, 0.12 * r, Math.sin(angle) * reach(k) * r];
+    };
+    for (let k = 0; k < SPOKES; k++) {
+        points.push(0, 0, 0, ...at(k, 1));
+        for (const r of [0.25, 0.45, 0.65, 0.85]) points.push(...at(k, r), ...at((k + 1) % SPOKES, r));
+    }
+    const geometry = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(points, 3));
+    const web = new THREE.LineSegments(geometry, new THREE.LineBasicMaterial({ color: 0xf0f4ff, transparent: true, opacity: 0.8 }));
+    const haze = new THREE.Mesh(new THREE.CircleGeometry(size * 0.42, SPOKES).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xdde4f0, transparent: true, opacity: 0.16, depthWrite: false }));
+    haze.position.y = 0.05;
+    const group = new THREE.Group();
+    group.add(web, haze);
+    group.position.y = 0.05;
+    return group;
+}
+
 /** A rope snare pegged to the floor (Trap Laying). Low and dark, so it reads as a hazard. */
 export function createTrapModel() {
     const group = new THREE.Group();

@@ -76,6 +76,20 @@ export const HIT_RESPONSES = {
     brindledVespa: { kind: 'blood', colors: INSECT },
     frenziedGerbil: { kind: 'blood', colors: RED },
     feralGoose: { kind: 'blood', colors: RED },
+    lichen: { kind: 'dust', colors: [0x4a6a50, 0x8ab890, 0xd8f0d0] },
+    bookworm: { kind: 'slime', colors: [0x6a5a30, 0xc8b070, 0xf0e8c8] }, // paste
+    cryptHand: { kind: 'blood', colors: [0x3a4a20, 0x6a7a30, 0x9aa050] },
+    barrowWight: { kind: 'dust', colors: [0x20303a, 0x5a7a8a, 0xa8d0e0] }, // grave cold
+    wailingShade: { kind: 'dust', colors: [0x3a4a6a, 0x8098c8, 0xd8e4ff] },
+    giantEel: { kind: 'blood', colors: DARK_RED },
+    electricEel: { kind: 'blood', colors: [0x1a4a8a, 0x40a0f0, 0xf0ff80] }, // blood and sparks
+    jellyfish: { kind: 'slime', colors: [0x7a4a9a, 0xc090e0, 0xf0d8ff] },
+    crocodile: { kind: 'blood', colors: RED },
+    giantCrab: { kind: 'blood', colors: [0x1a3a7a, 0x4070c0, 0x90b8f0] }, // crabs bleed blue
+    drownedSailor: { kind: 'slime', colors: [0x1a4a48, 0x3a8a80, 0x90d0c0] }, // mostly seawater
+    hollowChorister: { kind: 'dust', colors: [0x5a5048, 0xb0a490, 0xf0e8d0] },
+    censerBearer: { kind: 'dust', colors: [0x4a3020, 0x9a7a50, 0xffb040] }, // ash and embers
+    glassGolem: { kind: 'chips', colors: [0x2050c0, 0xc02840, 0xf0c040] }, // coloured glass
     grubb: { kind: 'blood', colors: TROLL },
     nibbles: { kind: 'blood', colors: RED },
     motherClutter: { kind: 'chips', colors: [0x4a2a10, 0x7a4a20, 0xb07a40] },

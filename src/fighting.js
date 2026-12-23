@@ -13,8 +13,9 @@ import {
     monsterType, scaleMonsterType, canReach, rollLoot,
 } from './combat.js';
 import { canMove } from './dungeon.js';
-import { runMonsters, revealMonster, canBreatheAt } from './monster-ai.js';
+import { runMonsters, revealMonster, canBreatheAt, stepTime } from './monster-ai.js';
 import { paralyse, hold, recordHit } from './hero-state.js';
+import { isWet } from './water.js';
 import {
     heroBlow, monsterBlow, breathDamage, breathWords, passiveDefence, drainSkill, stealCoins, hideawaySquare,
     isParrying, parried, takeRiposte, PARRY_WINDOW, PARRY_COOLDOWN,
@@ -244,14 +245,15 @@ export const fightingMethods = {
     blowEffects(monster) {
         const { type } = monster;
         if (type.poison) this.poisonHero(type);
-        if (type.paralyze && !this.dead) this.paralyze(type.paralyze, `The ${type.name}'s claws numb you. You can't move!`);
+        if (type.paralyze && !this.dead) this.paralyze(type.paralyze, `The ${type.name}'s ${type.numbs ?? 'claws numb you'}. You can't move!`);
+        if (type.shocks && !this.dead && isWet(this.me, this.time)) this.paralyze(type.shocks, `The ${type.name}'s current runs through the water on you and locks every muscle!`);
         if (type.drain && !this.dead) this.drainSkill(type);
         if (type.steals && !this.dead && !this.net) this.stealCoin(monster); // the shared dungeon's server does its own ('robbed')
         if (type.hold && !this.dead && !hold(this.me, type.hold, this.time)) {
             this.log(`The ${type.name} grabs for you, but you slip free.`, 'good');
         } else if (type.hold && !this.dead) {
-            this.log(`The ${type.name} crushes you in a hug! You can't break free yet.`, 'bad');
-            this.achieve('bearHug');
+            this.log(`The ${type.name} ${type.grips ?? 'crushes you in a hug'}! You can't break free yet.`, 'bad');
+            if (!type.grips) this.achieve('bearHug');
         }
     },
 
@@ -362,7 +364,7 @@ export const fightingMethods = {
     showMonsterEvent({ type, monster: m, squares, gone, dir, bounced, moves, round }) {
         if (type === 'step') {
             // The AI has already moved it; the model slides from where it stands to the new square.
-            m.move = { from: m.model.group.position.clone(), to: this.cellToWorld(m.i, m.j), t: 0 };
+            m.move = { from: m.model.group.position.clone(), to: this.cellToWorld(m.i, m.j), t: 0, seconds: stepTime(m.type, this.waters?.isWater(m.i, m.j, this.time)) };
             this.checkTrap(m);
         } else if (type === 'woke') {
             if (m.type.name === 'imp') this.audio.play('impCackle');

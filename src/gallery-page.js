@@ -6,7 +6,7 @@
 // downloaded when it comes near the window. Clicking one fills the window with it, to turn and zoom.
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { monstersByFloor, floorsText } from './gallery.js';
+import { monstersByFloor, floorsText, healthText } from './gallery.js';
 import { BOSSES, bossName } from './bosses.js';
 import { bandFor, startsBand } from './depth-bands.js';
 import { generatedModelPaths, generatedMonsterPaths } from './generated-characters.js';
@@ -52,7 +52,7 @@ function buildCell(monster) {
     node.setAttribute('role', 'button');
     const stage = element('div', 'stage');
     const about = element('div', 'about');
-    const size = element('div', 'facts', `${type.maxHp} health`);
+    const size = element('div', 'facts', healthText(monster));
     about.append(element('div', 'name', nameOf(monster)), element('div', 'facts', whereabouts(monster)), size);
     node.append(stage, about);
     return { monster, node, stage, size, models: null, turntable: new THREE.Group(), turn: -0.5, held: false, repeatIn: 0 };
@@ -232,7 +232,7 @@ function showCard({ monster, height }) {
     const damage = type.inert || type.noAttack ? 'never attacks' : `${count}d${sides}${bonus ? `+${bonus}` : ''} damage`;
     page.card.querySelector('h2').textContent = nameOf(monster);
     page.card.querySelector('.facts').textContent = whereabouts(monster);
-    page.card.querySelector('.stats').textContent = [`${type.maxHp} health`, `${type.armor} armor`, damage, height && `${height} tall`].filter(Boolean).join(' · ');
+    page.card.querySelector('.stats').textContent = [healthText(monster), `${type.armor} armor`, damage, height && `${height} tall`].filter(Boolean).join(' · ');
     page.card.querySelector('.intro').textContent = role === 'boss' ? BOSSES[type.key].intro : '';
 }
 

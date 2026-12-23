@@ -63,6 +63,14 @@ const { goblin, troll } = MONSTER_TYPES;
     const p = monsterBlow(plain, hero, 10, dice(d20(10), 0.5));
     check(a.outcome === 'hit' && p.outcome === 'hit' && a.damage.afterArmor === p.damage.afterArmor + 5, 'acid halves armor');
 }
+{ // A grazing blow slips past heavy armor now and then; a piercing one always does.
+    const hero = fighter();
+    const heavy = { ...goblin, attack: 100, pierce: 2, graze: 0.5 };
+    const strike = (luck) => monsterBlow(heavy, hero, 100, dice(d20(20), 0.5, luck));
+    check(strike(0.4).damage?.afterArmor === 2, 'a graze gets a little past any armor');
+    check(strike(0.6).outcome === 'absorbed', 'but not every time');
+    check(monsterBlow({ ...heavy, graze: undefined }, hero, 100, dice(d20(20), 0.5, 0.99)).damage?.afterArmor === 2, 'without graze, pierce always tells');
+}
 { // Breath: Fire Control turns aside fire, a fire resistance potion halves it, cold ignores both.
     const fire = { count: 3, sides: 6, element: 'fire' };
     const cold = { ...fire, element: 'cold' };

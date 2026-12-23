@@ -2,6 +2,7 @@
 // exactly as they were before bands (same weights, same torch chance), and the bands deeper down
 // must actually show in the floors planned for them.
 import { BANDS, bandFor, bandByKey, startsBand } from '../src/depth-bands.js';
+import { MONSTER_TYPES, livesOn, scaleMonsterType, spawnDepths } from '../src/combat.js';
 import { planFloor } from '../src/floor-plan.js';
 
 let fails = 0;
@@ -51,6 +52,35 @@ check(share(crypts, 'lit') < share(halls, 'lit'), 'the Crypts are darker');
 check(share(drowned, 'pools') > share(halls, 'pools') * 1.5, `the Drowned Caves have more water (${share(drowned, 'pools').toFixed(2)} vs ${share(halls, 'pools').toFixed(2)} pools a room)`);
 check(share(cathedral, 'lit') > share(halls, 'lit'), 'the cathedral is better lit');
 check(share(cathedral, 'hall') > share(halls, 'hall'), 'the cathedral has more halls and libraries');
+
+// Each band has creatures of its own: they live there, nowhere else, and make up a good share of it.
+for (const [n, band] of BANDS.entries()) {
+    const natives = Object.values(MONSTER_TYPES).filter((t) => t.band === band.key);
+    const last = BANDS[n + 1] ? BANDS[n + 1].from - 1 : band.from + 5;
+    check(natives.length >= 2, `${band.key}: has creatures of its own`);
+    for (const type of natives) check(livesOn(type, last) && !livesOn(type, band.from - 1) && (!BANDS[n + 1] || !livesOn(type, last + 1)), `${type.key} keeps to ${band.key}`);
+    let all = 0;
+    let native = 0;
+    for (let s = 0; s < 40; s++) {
+        const { plan, monsters } = planFloor(`band-${s}`, last);
+        const wild = monsters.filter((m) => m.type.weight > 0);
+        all += wild.length;
+        native += wild.filter((m) => m.type.band).length;
+        const pools = new Set(plan.decor.pools.map(([i, j]) => `${i},${j}`));
+        for (const m of wild) check(!m.type.waterbound || pools.has(`${m.i},${m.j}`), `seed ${s} floor ${last}: ${m.type.key} starts in the water`);
+    }
+    check(native / all > 0.15 && native / all < 0.65, `${band.key}: its own creatures are a good share (${(native / all).toFixed(2)})`);
+}
+
+// Nothing weak strays deep: whatever wanders a floor has the health for it.
+for (let depth = 1; depth <= 40; depth++) {
+    for (const type of Object.values(MONSTER_TYPES)) {
+        if (!(type.weight > 0) || !livesOn(type, depth)) continue;
+        const { maxHp } = scaleMonsterType(type, depth);
+        if (depth >= 13) check(maxHp >= 25, `${type.key} on floor ${depth} has only ${maxHp} health`);
+    }
+}
+check(spawnDepths(MONSTER_TYPES.hillOrc).max < 18, 'hill orcs are gone long before floor 18');
 
 if (fails) {
     console.log(`${fails} depth band checks failed`);

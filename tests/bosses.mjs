@@ -4,14 +4,15 @@
 import { readFileSync } from 'node:fs';
 import {
     ARENA_SIZE, BOSSES, CALM_SECONDS, RANKS, bossHealth, bossKeyFor, helpSquares, isBoss, livingBoss, rankFor, slamDamage, slamSquares, slamOf, ambush, chargePath, runCharge,
-    dropSquares, landDrop, drainSquares, floodSquares, healingRate, fallsDown, isFurious, bossName, felt, movesOf, booksLeft, boltSquares, isReady, turnBelts, settleMarked, isHard, feed, bulkOf, pilesLeft, cutRoot, clearMold, isOpen,
+    dropSquares, landDrop, drainSquares, floodSquares, healingRate, fallsDown, isFurious, bossName, felt, movesOf, booksLeft, boltSquares, isReady, turnBelts, settleMarked, isHard, feed, bulkOf, pilesLeft, cutRoot, clearMold, isOpen, monsterOn,
 } from '../src/bosses.js';
+import { firstInLine } from '../src/ability-rules.js';
 import { MONSTER_TYPES, distanceMap, monsterType, scaleMonsterType } from '../src/combat.js';
 import { createHeroState, giveBuff, isHeld, snag, cutFree } from '../src/hero-state.js';
 import { monsterBlow } from '../src/combat-rules.js';
 import { contextHint } from '../src/hints.js';
 import { Waters, WET_SECONDS, ICE_SECONDS } from '../src/water.js';
-import { EMPTY, ROOM, roomIndexGrid } from '../src/dungeon.js';
+import { EMPTY, ROOM, canMove, roomIndexGrid } from '../src/dungeon.js';
 import { planFloor } from '../src/floor-plan.js';
 import { runMonsters } from '../src/monster-ai.js';
 import { ACHIEVEMENTS } from '../src/achievements.js';
@@ -337,6 +338,82 @@ const arena = (key = 'grubb') => {
     check(count('rise') === 1 && !lord.down && lord.hp === Math.round(lord.type.maxHp * BOSSES.lordLinen.raise.share), 'ten seconds later it is raised');
     check(fallsDown(lady, floor.monsters) && !fallsDown(lord, floor.monsters), 'with one down, the other really dies');
     void now;
+}
+
+// ---- In a hallway with a safe room at its end, the Linens block it one behind the other ----
+{
+    // The hall is the arena (columns 0-10); a corridor one square wide leads out of it to a safe room.
+    const hallway = () => {
+        const set = arena('lordLinen');
+        const { floor, boss: lord } = set;
+        floor.dungeon.grid = floor.dungeon.grid.map((column, i) => column.map((_, j) => ((i < ROOM_SIZE && j < ROOM_SIZE) || (i < ROOM_SIZE + 12 && j === 5) ? ROOM : EMPTY)));
+        floor.isSafe = (i) => i >= 20;
+        const lady = { ...lord, id: 1, type: monsterType('ladyLinen'), hp: monsterType('ladyLinen').maxHp, i: 6 };
+        floor.monsters.push(lady);
+        const hero = { i: 8, j: 5, dead: false, sight: 6, id: 1 };
+        set.run([hero], 0.1); // they wake where they sleep
+        Object.assign(lord, { i: 18, j: 5, busyUntil: 0 });
+        Object.assign(lady, { i: 17, j: 5, busyUntil: 0 });
+        return { ...set, lord, lady, hero };
+    };
+    const asleepAtHome = (m, i) => m.i === i && m.j === 5 && !m.awake && m.hp === m.type.maxHp;
+    {
+        const { lord, lady, hero, run, count } = hallway();
+        run([{ ...hero, i: 19 }], 3);
+        check(lord.i === 18 && lady.i === 17 && !lord.returning, 'they stand one behind the other');
+        lady.hp -= 20;
+        run([{ ...hero, i: 20 }], 0.2);
+        check(lord.returning && lady.returning, 'a hero in a safe room: they turn for home at once');
+        run([{ ...hero, i: 20 }], 25);
+        check(asleepAtHome(lord, 5) && asleepAtHome(lady, 6) && count('calmed') === 2, `each goes back to where it slept (${lord.i},${lord.j} and ${lady.i},${lady.j})`);
+    }
+    {
+        // Another hero still fighting them keeps them there; one far away doesn't.
+        const { lord, lady, hero, run } = hallway();
+        const safe = { ...hero, i: 20 };
+        run([safe, { ...hero, id: 2, i: 14 }], 3);
+        check(!lord.returning && !lady.returning, 'they stay for a second hero in the hallway');
+        run([safe, { ...hero, id: 2, i: 22, j: 40 }], 0.1);
+        check(lord.returning && lady.returning, 'but not for one far away');
+    }
+    {
+        // One wounded in the hallway keeps the other from giving up.
+        const { lord, lady, hero, run } = hallway();
+        const outside = { ...hero, i: 19 };
+        for (let n = 0; n < 4; n++) {
+            run([outside], CALM_SECONDS / 2);
+            lord.hp -= 1;
+        }
+        check(!lord.returning && !lady.returning && lady.awake, 'both stay in a fight that one of them is in');
+    }
+    {
+        // The one in front falls: it can be stepped over, by a hero or by its partner.
+        const { lord, lady, hero, floor, run, count } = hallway();
+        fallsDown(lord, floor.monsters);
+        run([{ ...hero, i: 19 }], 2);
+        check(lord.down && lady.i === 18 && monsterOn(floor.monsters, 18, 5) === lady, 'she steps over him, and is the one a blow lands on');
+        run([{ ...hero, i: 20 }], 40);
+        check(count('rise') === 1 && asleepAtHome(lord, 5) && asleepAtHome(lady, 6), 'left alone, he gets up and they both go home');
+    }
+    {
+        const { lord, lady, hero, floor, run, count } = hallway();
+        fallsDown(lord, floor.monsters);
+        lady.busyUntil = 99;
+        run([{ ...hero, i: 18 }], 10.2);
+        check(count('rise') === 1 && !lord.down && lord.i === 19, `with a hero standing on him he gets up beside them (${lord.i})`);
+    }
+    {
+        // Something asleep in the corridor shuts them out: they are not left standing there.
+        const { lord, lady, hero, floor, run } = hallway();
+        floor.monsters.push({ id: 2, type: monsterType('yellowMold'), hp: 9, i: 13, j: 5, awake: false, busyUntil: 0, attackReadyAt: 0, facing: 0, dead: false });
+        run([{ ...hero, i: 20 }], 25);
+        check(asleepAtHome(lord, 5) && asleepAtHome(lady, 6), 'shut out of their room, they are put back in it');
+    }
+    // Bolts and caltrops go over the fallen one too, unless there is nobody behind him.
+    const { lord, lady, floor } = hallway();
+    lord.down = true;
+    const aim = (range) => firstInLine(floor.dungeon, { i: 19, j: 5 }, [-1, 0], range, (i, j) => monsterOn(floor.monsters, i, j));
+    check(aim(3) === lady && aim(1) === lord, 'a throw passes over him to her');
 }
 
 // ---- The Blockage: heals in its pool until the pool is drained ----
@@ -792,6 +869,10 @@ const hero = (name) => Object.assign(rollCharacter(seededRandom(name), 'warrior'
     check(!lord.dead && lord.down && to(out, id).some((m) => m.ev === 'fell') && !out.some(([, m]) => m.t === 'prize') && room.stairsSealedFor(id), 'one down: no prize, and the stairs stay shut');
     room.woundMonster(lord, 50, id, 'bolt', out);
     check(!lord.dead && to(out, id).at(-1).why === 'down', 'blows at the fallen one are wasted');
+    const beside = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([di, dj]) => ({ i: lord.i + di, j: lord.j + dj, di, dj }))
+        .find(({ i, j, di, dj }) => canMove(room.dungeon, i, j, -di, -dj) && (i !== lady.i || j !== lady.j));
+    room.players.get(id).state.cell = { i: beside.i, j: beside.j };
+    check(!to(room.move(id, lord.i, lord.j), id).some((m) => m.t === 'correct') && room.players.get(id).state.cell.i === lord.i && room.players.get(id).state.cell.j === lord.j, 'a player may step over the fallen one');
     room.time = 50;
     room.players.get(id).state.cell = { ...lady };
     const swung = [];

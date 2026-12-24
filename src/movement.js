@@ -16,6 +16,12 @@ export const movementMethods = {
         return new THREE.Vector3(this.toWorld(i + 0.5), this.heights?.[i]?.[j] ?? 0, this.toWorld(j + 0.5));
     },
 
+    // The monster on (i, j) that bars the way, if any: one that is down can be stepped over.
+    standingAt(i, j) {
+        const monster = this.monsterAt(i, j);
+        return monster?.down ? undefined : monster;
+    },
+
     floorAt(i, j) {
         return this.heights?.[i]?.[j] ?? 0;
     },
@@ -26,8 +32,8 @@ export const movementMethods = {
         const { i, j } = this.cell;
         this.face(di, dj); // turn even when blocked, so Space can be aimed at walls' neighbours
 
-        // Walking into a monster attacks it; walking into the merchant opens the shop.
-        if (this.monsterAt(i + di, j + dj)) return this.playerAttack();
+        // Walking into a monster attacks it (one that is down is stepped over); walking into the merchant opens the shop.
+        if (this.standingAt(i + di, j + dj)) return this.playerAttack();
         // In the shared dungeon, walking into another crawler is an "oof", and pushing on is a fight.
         const crawler = this.net ? this.otherAt(i + di, j + dj) : null;
         if (crawler) return this.bumpInto(crawler);
@@ -97,7 +103,7 @@ export const movementMethods = {
         this.stepped = null;
         const to = di === undefined ? null : slideFrom(this.plan.slick, this.cell, [di, dj]);
         if (!to || this.dead || isHeld(this.me, this.time) || !canMove(this.dungeon, this.cell.i, this.cell.j, di, dj)
-            || !this.inArena(to.i, to.j) || this.monsterAt(to.i, to.j) || (this.net && this.otherAt(to.i, to.j))) return;
+            || !this.inArena(to.i, to.j) || this.standingAt(to.i, to.j) || (this.net && this.otherAt(to.i, to.j))) return;
         this.tryMove(di, dj);
         this.stepped = null; // once is enough
         if (this.move) this.move.seconds = STEP_SECONDS * 0.7;

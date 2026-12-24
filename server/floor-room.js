@@ -26,7 +26,7 @@ import { roomWater } from './room-water.js';
 import { roomBoss } from './room-boss.js';
 import { roomClimb } from './room-climb.js';
 import { SWITCH } from '../src/climb.js';
-import { BOSSES, felt, isBoss, isOpen, fallsDown, livingBoss, partnerOf } from '../src/bosses.js';
+import { BOSSES, felt, isBoss, isOpen, fallsDown, livingBoss, monsterOn, partnerOf } from '../src/bosses.js';
 import { Waters } from '../src/water.js';
 import { rollRemains, rollSearch, SEARCHABLE } from '../src/inventory.js';
 import { keyFor, spendKey, rollPick, markUnlocked, chestLock, stashedKey, PICK_SECONDS } from '../src/locks.js';
@@ -150,7 +150,7 @@ export class FloorRoom {
         const di = i - cell.i;
         const dj = j - cell.j;
         const legal = Math.abs(di) + Math.abs(dj) === 1 && canMove(this.dungeon, cell.i, cell.j, di, dj)
-            && !this.isMerchant(i, j) && !this.monsters.some((m) => !m.dead && m.i === i && m.j === j)
+            && !this.isMerchant(i, j) && !this.monsters.some((m) => !m.dead && !m.down && m.i === i && m.j === j)
             && !this.playerAt(i, j, player)
             && !(this.time < (player.state.heldUntil ?? 0));
         if (!legal) return [[id, { t: 'correct', i: cell.i, j: cell.j }]];
@@ -364,7 +364,7 @@ export class FloorRoom {
         if (player.state.dead || !this.players.has(player.id)) return;
         const { cell } = player.state;
         const at = { i: cell.i + di, j: cell.j + dj };
-        const monster = this.monsters.find((m) => !m.dead && m.i === at.i && m.j === at.j);
+        const monster = monsterOn(this.monsters, at.i, at.j);
         if (monster) {
             if (!canReach(this.dungeon, cell, monster) || this.blowWasted(monster, player, out)) return;
             monster.awake = true;

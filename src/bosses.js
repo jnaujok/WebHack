@@ -6,6 +6,7 @@ import { isWet } from './water.js';
 
 export const ARENA_SIZE = 7; // squares: the boss room is at least this wide and deep where the floor has one
 export const CALM_SECONDS = 10; // with every hero out of the arena this long, the boss gives up and goes home
+export const FIGHT_REACH = 8; // squares: a hero this near a boss is still in the fight, in its arena or not
 export const EXTRA_HERO_HEALTH = 0.6; // more health per hero in the arena beyond the first, when it wakes
 export const MIN_SLAM_DAMAGE = 3;
 
@@ -646,6 +647,12 @@ export function ambush(boss, now) {
     Object.assign(boss, { hidden: false, fightUntil: undefined, openUntil: now + hide.open, busyUntil: now + hide.open });
     return Math.round(boss.type.maxHp * hide.ambush);
 }
+
+/** The living monster on square (i, j), if any: one on its feet before one that is down, which others can step over. */
+export const monsterOn = (monsters, i, j) => {
+    const here = monsters.filter((m) => !m.dead && m.i === i && m.j === j);
+    return here.find((m) => !m.down) ?? here[0];
+};
 
 /** The partner a boss shares its fight with, alive (it may be down), or null. */
 export const partnerOf = (boss, monsters) => {

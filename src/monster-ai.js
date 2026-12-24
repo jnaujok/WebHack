@@ -71,7 +71,7 @@ import { callsOf, twistOf, twistedSlam } from './reruns.js';
 import { canMove } from './dungeon.js';
 import { canSee, canReach, stepTowards, monsterDecision } from './combat.js';
 import {
-    ALOFT, BOSSES, CALM_SECONDS, slamSquares, helpSquares, chargePath, shuffleSquares, dropSquares, partnerOf, isFurious, healingRate, floodSquares, movesOf, inTheDark, booksLeft, boltSquares, isHard, turnBelts, burnBoss, pilesLeft, feed,
+    ALOFT, BOSSES, CALM_SECONDS, FIGHT_REACH, slamSquares, helpSquares, chargePath, shuffleSquares, dropSquares, partnerOf, isFurious, healingRate, floodSquares, movesOf, inTheDark, booksLeft, boltSquares, isHard, turnBelts, burnBoss, pilesLeft, feed,
 } from './bosses.js';
 import { shiftBelts } from './belts.js';
 import { isImprovising, maulBoss, preyOf, runCages, runMirror, runWheel } from './country-bosses.js';
@@ -158,12 +158,16 @@ function swimStep(floor, monster, hero, now, isBlocked) {
     return null;
 }
 
+const STUCK_SECONDS = 5; // how long a boss on its way home waits for the way to clear
+
 // Keeps track of whether anyone is still fighting the boss: with every hero out of its arena for
-// CALM_SECONDS it turns for home, unless it is hurt again or someone comes back.
+// CALM_SECONDS it turns for home, unless it (or its partner) is hurt again or someone comes back. It
+// doesn't wait that long for one who has gone into a safe room.
 function watchArena(floor, m, living, now, act) {
     const hurt = m.hp < (m.lastHp ?? m.hp);
     m.lastHp = m.hp;
     if (!m.awake) {
+        if (floor.inArena(m.i, m.j)) m.post ??= { i: m.i, j: m.j };
         m.entered = m.returning = false;
         m.leftAt = null;
         return;
@@ -175,11 +179,27 @@ function watchArena(floor, m, living, now, act) {
         act({ type: 'entrance', monster: m });
     }
     if (hurt || m.leftAt === null || m.leftAt === undefined || living.some((h) => floor.inArena(h.i, h.j))) {
-        m.leftAt = now;
-        m.returning = false;
-    } else if (now - m.leftAt >= CALM_SECONDS) {
+        const partner = hurt && partnerOf(m, floor.monsters);
+        for (const o of partner ? [m, partner] : [m]) Object.assign(o, { leftAt: now, returning: false, stuckSince: null });
+    } else if (now - m.leftAt >= CALM_SECONDS || isShutOut(floor, m, living)) {
         m.returning = true;
     }
+}
+
+// Whether the heroes it was after are in a safe room, with nobody else near enough to fight.
+function isShutOut(floor, m, living) {
+    const near = (h) => manhattan(m, h) <= FIGHT_REACH;
+    const exposed = living.filter((h) => !floor.isSafe(h.i, h.j));
+    return living.length > exposed.length && (!exposed.length || (living.some(near) && !exposed.some(near)));
+}
+
+// Where a boss sleeps: the square it started on, or the free one nearest to it. One that is on its
+// own way home doesn't count as in the way: it will move on.
+function homeOf(floor, m, isBlocked) {
+    const post = m.post ?? floor.bossPost ?? m;
+    const isTaken = (i, j) => (i !== m.i || j !== m.j) && isBlocked(i, j) && !floor.monsters.some((o) => !o.dead && o.returning && o.i === i && o.j === j);
+    if (!isTaken(post.i, post.j)) return post;
+    return helpSquares(floor.dungeon, post, 1, (i, j) => isTaken(i, j) || !floor.inArena(i, j))[0] ?? m;
 }
 
 // A boss lying among the chests: it wakes when a hero comes into its room, and stays where it is
@@ -691,12 +711,19 @@ function waitBelow(floor, m, exposed, now, isBlocked, act) {
 // A boss that gets up again, and two fighting side by side: the fallen one gets up, and the
 // healthier one gets angry.
 // Returns true for the one that is down.
-function watchPartner(floor, m, now, act) {
+function watchPartner(floor, m, now, isBlocked, act) {
     const partner = partnerOf(m, floor.monsters);
     if (m.down) {
         const { after, share } = BOSSES[m.type.key].raise;
         m.riseAt ??= now + after;
         if (now >= m.riseAt) {
+            // Somebody may be standing on it by now: it gets up beside them.
+            const isTaken = (i, j) => isBlocked(i, j) || floor.monsters.some((o) => o !== m && !o.dead && o.i === i && o.j === j);
+            if (isTaken(m.i, m.j)) {
+                const [free] = helpSquares(floor.dungeon, m, 1, isTaken);
+                if (!free) return true;
+                step(m, free.i - m.i, free.j - m.j, now, act);
+            }
             Object.assign(m, { down: false, hp: Math.round(m.type.maxHp * share), awake: true });
             m.lastHp = m.hp;
             m.busyUntil = now + 1;
@@ -712,8 +739,8 @@ function watchPartner(floor, m, now, act) {
     return false;
 }
 
-// The boss's own moves. Returns true when it has taken its turn.
-function bossTurn(floor, m, exposed, now, isBlocked, act) {
+// The boss's own moves. Returns true when it has taken its turn. `stays`: it doesn't walk by itself.
+function bossTurn(floor, m, exposed, now, isBlocked, act, stays) {
     if (!m.awake && !m.hidden) return false;
     const { dungeon } = floor;
     const { rounds } = BOSSES[m.type.key];
@@ -722,14 +749,19 @@ function bossTurn(floor, m, exposed, now, isBlocked, act) {
     const { slam: hasSlam, charge, hide, coffins, webs, climb, bath, frost, flood, anger, snuff, flit, bolt, hurl, spores, shards, stomp, larder } = movesOf(m);
     const slam = hasSlam && twistedSlam(m);
     if (m.returning) {
-        const home = (!hide && floor.bossPost) || m; // one that hides lies down wherever it is
+        const settles = hide || (stays && !m.aloft && floor.inArena(m.i, m.j)); // it lies down wherever it is
+        const home = settles ? m : homeOf(floor, m, isBlocked);
         if (m.aloft) Object.assign(m, { i: home.i, j: home.j, aloft: false });
         const atHome = m.i === home.i && m.j === home.j;
         const way = atHome || isBlocked(home.i, home.j) ? null : stepTowards(dungeon, m, home, isBlocked);
         if (way) {
+            m.stuckSince = null;
             step(m, way[0], way[1], now, act);
-        } else { // home, or as near as it can get
-            Object.assign(m, { awake: false, returning: false, entered: false, leftAt: null, hp: m.type.maxHp, lastHp: m.type.maxHp, bouncing: false, fightUntil: undefined, climbAt: undefined, prying: undefined, furious: false,
+        } else if (!atHome && now - (m.stuckSince ??= now) < STUCK_SECONDS) {
+            m.busyUntil = now + 0.25; // something is in the way, perhaps its partner: let it pass
+        } else { // home, or shut out of it for so long that it is put there
+            if (!atHome && !isBlocked(home.i, home.j)) Object.assign(m, { i: home.i, j: home.j });
+            Object.assign(m, { stuckSince: null, awake: false, returning: false, entered: false, leftAt: null, hp: m.type.maxHp, lastHp: m.type.maxHp, bouncing: false, fightUntil: undefined, climbAt: undefined, prying: undefined, furious: false,
                 bathAt: undefined, bathUntil: undefined, frostAt: undefined, floodAt: undefined, angered: false,
                 snuffAt: undefined, snuffing: undefined, flitAt: undefined, round: 0, inDark: false,
                 feedUntil: undefined, riding: false, turnAt: undefined, beltAt: undefined, embers: undefined, hurlAt: undefined, softUntil: undefined, bursting: false, burst: false,
@@ -814,14 +846,14 @@ export function runMonsters(floor, heroes, now, dt, act) {
     const { dungeon, monsters } = floor;
     const living = heroes.filter((h) => !h.dead);
     const exposed = living.filter((h) => !floor.isSafe(h.i, h.j)); // heroes in a safe room can't be reached
-    const monsterAt = (i, j) => monsters.some((m) => !m.dead && m.i === i && m.j === j);
+    const monsterAt = (i, j) => monsters.some((m) => !m.dead && !m.down && m.i === i && m.j === j); // one that is down can be stepped over
     const isBlocked = (i, j) => living.some((h) => h.i === i && h.j === j) || floor.isMerchant(i, j) || monsterAt(i, j) || floor.isSafe(i, j);
 
     for (const m of monsters) {
         if (m.dead) continue;
         if (m.type.regen && m.hp < m.type.maxHp) m.hp = Math.min(m.type.maxHp, m.hp + m.type.regen * dt);
         const boss = floor.inArena && movesOf(m);
-        if (boss?.raise && watchPartner(floor, m, now, act)) continue;
+        if (boss?.raise && watchPartner(floor, m, now, isBlocked, act)) continue;
         if (boss) watchArena(floor, m, living, now, act);
         if (boss) m.inDark = m.awake && inTheDark(m, monsters);
         if (boss?.hard && !boss.megaphone) m.hard = isHard(m, monsters, now);
@@ -853,7 +885,7 @@ export function runMonsters(floor, heroes, now, dt, act) {
         const stranded = m.type.waterbound && !isWater(m.i, m.j);
         if (m.cracks?.length) isShut = (i, j) => isCracked(m, i, j) || isBlocked(i, j); // it knows what it has done to the floor
         if (m.type.waterbound) isShut = (i, j) => stranded || !isWater(i, j) || isBlocked(i, j);
-        if (boss && bossTurn(floor, m, exposed, now, isShut, act)) continue;
+        if (boss && bossTurn(floor, m, exposed, now, isShut, act, stays)) continue;
 
         if (now < (m.fleeUntil ?? 0)) {
             fleeStep(floor, m, nearest(m, living), now, isShut, act, isWater); // turned by prayer: run from the hero

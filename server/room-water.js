@@ -4,6 +4,7 @@
 // ('shock'). FloorRoom (floor-room.js) gets these as methods.
 import { shockDamage, SHOCK_RANGE } from '../src/ability-rules.js';
 import { isWet, lineSquares, SHOCK_STUN_SECONDS, FROZEN_FEET_SECONDS } from '../src/water.js';
+import { monsterOn } from '../src/bosses.js';
 import { paralyse } from '../src/hero-state.js';
 
 export const roomWater = {
@@ -52,9 +53,9 @@ export const roomWater = {
     shock(player, [di, dj], out) {
         const now = this.time;
         const { cell } = player.state;
-        const monsterAt = (i, j) => this.monsters.find((m) => !m.dead && m.i === i && m.j === j);
+        const standingAt = (i, j) => [monsterOn(this.monsters, i, j)].find((m) => m && !m.down); // it passes over one that is down
         const exposed = (p) => !p.state.dead && !this.isSafe(p.state.cell.i, p.state.cell.j);
-        const creatureAt = (i, j) => monsterAt(i, j) ?? [...this.players.values()].find((p) => p !== player && exposed(p) && p.state.cell.i === i && p.state.cell.j === j);
+        const creatureAt = (i, j) => standingAt(i, j) ?? [...this.players.values()].find((p) => p !== player && exposed(p) && p.state.cell.i === i && p.state.cell.j === j);
         const strike = this.waters.shockStrike(cell, [di, dj], SHOCK_RANGE, creatureAt, now);
         const message = { t: 'shock', by: player.id, from: [cell.i, cell.j], di, dj, squares: [], monsters: [], players: [] };
         out.push(['all', message]);

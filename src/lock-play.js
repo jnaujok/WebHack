@@ -2,6 +2,7 @@
 // pops up over a lock when it is tried, opening locks with a key or the Rogue's picks, and what the
 // shared dungeon's server says about them (the rules are in locks.js). These are FloorMap methods (app.js adds them to the class), so `this` is the game.
 import * as THREE from 'three';
+import { lambert as matte } from './render/surfaces.js';
 import { edgeKey } from './dungeon.js';
 import { markUse } from './character.js';
 import { GOODS, SEARCHABLE } from './inventory.js';
@@ -82,7 +83,7 @@ export const lockMethods = {
             const group = new THREE.Group();
             group.position.set(this.toWorld(x), this.baseOf([[i1, j1], [i2, j2]]), this.toWorld(z));
             group.rotation.y = alongZ ? Math.PI / 2 : 0;
-            const iron = new THREE.MeshLambertMaterial({ color: look.band });
+            const iron = matte({ metalness: 0.85, roughness: 0.55, color: look.band });
             for (const y of [0.55, 1.45]) {
                 const band = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.12, 0.2), iron);
                 band.position.y = y;

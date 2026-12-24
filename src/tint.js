@@ -9,6 +9,7 @@
 // (models.js calls registerTintMask) and kept against the base-colour texture, which clones of a
 // character share; tintCharacter patches a character's own (cloned) materials.
 import * as THREE from 'three';
+import { patchSurface, surfaceKey, surfacesInstalled } from './render/surfaces.js';
 
 export const TINT_REGIONS = ['skin', 'hair', 'cloth', 'cloth2'];
 const LUMA = new THREE.Vector3(0.2126, 0.7152, 0.0722);
@@ -49,6 +50,7 @@ function patch(material, { mask, info }) {
         bhTintAmount: { value: TINT_REGIONS.map(() => 0) },
     };
     material.onBeforeCompile = (shader) => {
+        if (surfacesInstalled()) patchSurface(material, shader); // this replaces the material's own hook, so the surface code is added here
         Object.assign(shader.uniforms, uniforms);
         shader.fragmentShader = shader.fragmentShader
             .replace('#include <common>', `#include <common>
@@ -68,7 +70,7 @@ uniform float bhTintAmount[4];`)
   diffuseColor.rgb = bhC;
 }`);
     };
-    material.customProgramCacheKey = () => 'bh_tint_v1'; // every tinted character shares one program
+    material.customProgramCacheKey = () => `bh_tint_v1|${surfaceKey(material)}`; // every tinted character shares one program
     material.needsUpdate = true;
     return { material, info, uniforms };
 }

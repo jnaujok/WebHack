@@ -7,6 +7,7 @@
 import { BOSSES } from './bosses.js';
 import { bossOf, rerunFor } from './reruns.js';
 import * as THREE from 'three';
+import { phong, lambert as matte } from './render/surfaces.js';
 import { getModel, isLoaded, characterClips, attachSkinned, trimToBones, ANIMATION_LIBRARY } from './models.js';
 import {
     generatedMonsterPaths, generatedBarePath, hasGeneratedModel, createGeneratedRig, holdInHand, swingPose, bitePose, insectBitePose, scorpionStingPose, wormStrikePose, tentacleLashPose, flinchPose, applyTurns, FALLEN_TURNS,
@@ -19,7 +20,7 @@ import { deepBuilders } from './deep-models.js';
 
 const CHEST = 'fantasy-props/Chest_Wood.gltf'; // the large mimic's disguise (1.28 m wide)
 
-const lambert = (color, extra = {}) => new THREE.MeshLambertMaterial({ color, ...extra });
+const lambert = (color, extra = {}) => matte({ color, ...extra });
 const UP = new THREE.Vector3(0, 1, 0);
 const HURT_GLOW = new THREE.Color().setRGB(0.9, 0, 0);
 const glow = (color) => new THREE.MeshBasicMaterial({ color }); // eyes that shine in the dark
@@ -112,7 +113,7 @@ const BUILDERS = {
     },
 
     slime(body) {
-        const jelly = new THREE.MeshPhongMaterial({
+        const jelly = phong({
             color: 0x40c060,
             transparent: true,
             opacity: 0.75,
@@ -246,7 +247,7 @@ function flier(body, { span, hide, wing: wingColor, eyes, beak = null }) {
     });
     const wings = [-1, 1].map((side) => {
         const shoulder = joint(bat, side * 0.08 * k, 0.02 * k, 0);
-        const wing = part(shoulder, new THREE.PlaneGeometry(0.45 * k, 0.28 * k).translate(side * 0.22 * k, 0, 0), new THREE.MeshLambertMaterial({ color: wingColor, side: THREE.DoubleSide }));
+        const wing = part(shoulder, new THREE.PlaneGeometry(0.45 * k, 0.28 * k).translate(side * 0.22 * k, 0, 0), matte({ color: wingColor, side: THREE.DoubleSide }));
         wing.rotation.x = -Math.PI / 2;
         return { shoulder, side };
     });
@@ -265,7 +266,7 @@ function flier(body, { span, hide, wing: wingColor, eyes, beak = null }) {
 
 // A six-legged insect (ants) or a beetle: body segments, legs that scuttle, mandibles.
 function insect(body, { height, length, shell, legs: legColor = shell, shiny = 40, segments = 3, mandibles = 0x2a1a10, legPairs = 3, antennae = true }) {
-    const carapace = new THREE.MeshPhongMaterial({ color: shell, shininess: shiny, specular: 0x333333 });
+    const carapace = phong({ color: shell, shininess: shiny, specular: 0x333333 });
     const h = height;
     const pieces = segments === 3 ? [[0.42, 0.2], [0, 0.16], [-0.42, 0.3]] : [[0.38, 0.22], [-0.12, 0.42]];
     pieces.forEach(([z, r]) => part(body, new THREE.SphereGeometry(r * length, 12, 10), carapace, 0, h * 0.55, z * length).scale.set(0.85, 0.75, 1.15));
@@ -314,7 +315,7 @@ Object.assign(BUILDERS, {
     giantBeetle: (body) => insect(body, { height: 0.7, length: 1.5, shell: 0x1c2a3c, legs: 0x101418, shiny: 120, segments: 2 }),
 
     acidBlob(body) {
-        const goo = new THREE.MeshPhongMaterial({ color: 0xb8d040, transparent: true, opacity: 0.8, shininess: 90, specular: 0xeeff99, emissive: 0x1a2200 });
+        const goo = phong({ color: 0xb8d040, transparent: true, opacity: 0.8, shininess: 90, specular: 0xeeff99, emissive: 0x1a2200 });
         const blob = part(body, new THREE.SphereGeometry(0.28, 16, 12), goo, 0, 0.18, 0);
         const bubbles = [0, 1, 2].map((k) => part(blob, new THREE.SphereGeometry(0.05, 8, 6), lambert(0xe8ff80), Math.sin(k * 2) * 0.1, 0, Math.cos(k * 2) * 0.1));
         return {
@@ -330,7 +331,7 @@ Object.assign(BUILDERS, {
 
     floatingEye(body) {
         const eye = joint(body, 0, 1.2, 0); // hovers at head height
-        part(eye, new THREE.SphereGeometry(0.3, 20, 16), new THREE.MeshPhongMaterial({ color: 0xe8eef8, shininess: 80, specular: 0xffffff }));
+        part(eye, new THREE.SphereGeometry(0.3, 20, 16), phong({ color: 0xe8eef8, shininess: 80, specular: 0xffffff }));
         part(eye, new THREE.SphereGeometry(0.14, 16, 12), lambert(0x2860c8, { emissive: 0x0a1a40 }), 0, 0, 0.25).scale.z = 0.5; // stands just proud of the white
         part(eye, new THREE.SphereGeometry(0.07, 12, 8), new THREE.MeshBasicMaterial({ color: 0x050505 }), 0, 0, 0.305).scale.z = 0.4;
         return {
@@ -414,7 +415,7 @@ Object.assign(BUILDERS, {
 // ---- Deeper NetHack creatures ----
 
 function blob(body, { radius, color, specular = 0xffffff, emissive = 0x000000, opacity = 0.8 }) {
-    const goo = new THREE.MeshPhongMaterial({ color, transparent: true, opacity, shininess: 90, specular, emissive });
+    const goo = phong({ color, transparent: true, opacity, shininess: 90, specular, emissive });
     const mass = part(body, new THREE.SphereGeometry(radius, 18, 12), goo, 0, radius * 0.65, 0);
     return {
         height: radius * 1.6,
@@ -458,7 +459,7 @@ Object.assign(BUILDERS, {
     vampireBat: (body) => flier(body, { span: 1, hide: 0x2a1a22, wing: 0x3a2028, eyes: 0xff2030 }),
     // Gelatinous cube: nearly fills a 2 m corridor, with an unlucky adventurer's leftovers inside.
     gelatinousCube(body) {
-        const jelly = new THREE.MeshPhongMaterial({ color: 0x70e0c0, transparent: true, opacity: 0.45, shininess: 100, specular: 0xffffff, depthWrite: false });
+        const jelly = phong({ color: 0x70e0c0, transparent: true, opacity: 0.45, shininess: 100, specular: 0xffffff, depthWrite: false });
         const cube = part(body, new THREE.BoxGeometry(1.7, 1.7, 1.7), jelly, 0, 0.85, 0);
         cube.renderOrder = 2;
         part(body, new THREE.SphereGeometry(0.12, 10, 8), lambert(0xe8e2cf), 0.2, 0.6, 0.1); // a skull
@@ -562,7 +563,7 @@ BUILDERS.openCoffin = (body) => {
 
 // A drain lever on its iron stand: up, with a red light, or pulled down, with a green one.
 BUILDERS.drainLever = (body) => {
-    const iron = lambert(0x4a5058);
+    const iron = lambert(0x4a5058, { metalness: 0.85, roughness: 0.55 });
     part(body, new THREE.BoxGeometry(0.7, 0.12, 0.7), iron, 0, 0.06, 0);
     part(body, new THREE.BoxGeometry(0.36, 0.8, 0.3), iron, 0, 0.5, 0);
     part(body, new THREE.TorusGeometry(0.24, 0.05, 8, 18), lambert(0x8a5a30), 0, 0.62, 0.17); // a rusty valve wheel
@@ -586,7 +587,7 @@ BUILDERS.drainLever = (body) => {
 
 // The Vicar's candle stand: lit, or out.
 BUILDERS.vigilCandle = (body) => {
-    const iron = lambert(0x3a3632);
+    const iron = lambert(0x3a3632, { metalness: 0.85, roughness: 0.55 });
     part(body, new THREE.CylinderGeometry(0.28, 0.34, 0.08, 12), iron, 0, 0.04, 0);
     part(body, new THREE.CylinderGeometry(0.035, 0.05, 1.2, 8), iron, 0, 0.66, 0);
     part(body, new THREE.BoxGeometry(0.62, 0.05, 0.07), iron, 0, 1.22, 0);
@@ -646,7 +647,7 @@ BUILDERS.beltLever = (body) => {
 // A small brick forge: dead coals, or a fire with sparks.
 BUILDERS.coldForge = (body) => {
     const brick = lambert(0x6a3a2c);
-    const iron = lambert(0x34343a);
+    const iron = lambert(0x34343a, { metalness: 0.85, roughness: 0.55 });
     part(body, new THREE.BoxGeometry(1.3, 0.75, 1.3), brick, 0, 0.375, 0);
     [-1, 1].forEach((side) => {
         part(body, new THREE.BoxGeometry(0.12, 0.2, 1.3), iron, side * 0.6, 0.83, 0);
@@ -673,7 +674,7 @@ BUILDERS.coldForge = (body) => {
 
 // One of Bertha's vents: a grating that leaks steam, or one with an iron plug in it.
 BUILDERS.steamVent = (body) => {
-    const brass = lambert(0xa87c34);
+    const brass = lambert(0xa87c34, { metalness: 0.85, roughness: 0.55 });
     part(body, new THREE.CylinderGeometry(0.55, 0.62, 0.3, 16), lambert(0x44464c), 0, 0.15, 0);
     part(body, new THREE.TorusGeometry(0.5, 0.07, 8, 20).rotateX(Math.PI / 2), brass, 0, 0.31, 0);
     [-0.24, 0, 0.24].forEach((x) => part(body, new THREE.BoxGeometry(0.07, 0.05, 0.86), brass, x, 0.31, 0));
@@ -701,7 +702,7 @@ BUILDERS.steamVent = (body) => {
 
 // The Unfinished: an iron statue 2.4 m tall, with a hammer, square shoulders and no face.
 BUILDERS.unfinished = (body) => {
-    const iron = () => new THREE.MeshPhongMaterial({ color: 0x5a5e66, shininess: 40, specular: 0x8a8e96 });
+    const iron = () => phong({ metalness: 0.85, color: 0x5a5e66, shininess: 40, specular: 0x8a8e96 });
     const rough = iron();
     const legs = [-1, 1].map((side) => {
         const hip = joint(body, side * 0.27, 0.95, 0);
@@ -739,8 +740,8 @@ BUILDERS.unfinished = (body) => {
 // Brass Bertha: a beetle the size of a cart, under a riveted shell with a funnel on it. Without the
 // shell she is a boiler on six legs.
 BUILDERS.brassBertha = (body) => {
-    const brass = new THREE.MeshPhongMaterial({ color: 0xc08a34, shininess: 90, specular: 0xffe0a0 });
-    const dark = new THREE.MeshPhongMaterial({ color: 0x4a4440, shininess: 40, specular: 0x8a8480 });
+    const brass = phong({ metalness: 0.85, color: 0xc08a34, shininess: 90, specular: 0xffe0a0 });
+    const dark = phong({ color: 0x4a4440, shininess: 40, specular: 0x8a8480 });
     const boiler = part(body, new THREE.CapsuleGeometry(0.42, 0.9, 6, 14).rotateX(Math.PI / 2), dark, 0, 0.72, -0.1);
     const core = [-0.4, 0, 0.4].map((z) => part(body, new THREE.TorusGeometry(0.43, 0.035, 6, 18), glow(0xff7a20), 0, 0.72, z - 0.1)); // the fire inside
     const legs = [-1, 1].flatMap((side) => [-0.6, 0, 0.6].map((z, n) => {
@@ -806,7 +807,7 @@ BUILDERS.crumbPile = (body) => {
 
 // Mother Mildew: a heap of yellow mold taller than a man, with folds, fruiting stalks and a slow, wet mouth.
 BUILDERS.motherMildew = (body) => {
-    const flesh = new THREE.MeshPhongMaterial({ color: 0xc8a830, shininess: 25, specular: 0x6a5a20 });
+    const flesh = phong({ color: 0xc8a830, shininess: 25, specular: 0x6a5a20 });
     const pale = lambert(0xe8d878);
     const dark = lambert(0x5a4818);
     const lumps = Array.from({ length: 15 }, (_, k) => {
@@ -850,7 +851,7 @@ BUILDERS.rootKnot = (body) => {
         arch.scale.y = 1 + (k % 3) * 0.35;
         return arch;
     });
-    const bulb = part(body, new THREE.SphereGeometry(0.34, 14, 10), new THREE.MeshLambertMaterial({ color: 0xe0c848, emissive: 0x806010 }), 0, 0.62, 0);
+    const bulb = part(body, new THREE.SphereGeometry(0.34, 14, 10), matte({ color: 0xe0c848, emissive: 0x806010 }), 0, 0.62, 0);
     let cut = false;
     return {
         height: 1.2,
@@ -868,7 +869,7 @@ BUILDERS.rootKnot = (body) => {
 
 // The Foreman's hard hat, to sit on a head of about 0.3 m.
 function createHardHat() {
-    const yellow = new THREE.MeshPhongMaterial({ color: 0xf0b818, shininess: 60 });
+    const yellow = phong({ color: 0xf0b818, shininess: 60 });
     const hat = new THREE.Group();
     part(hat, new THREE.SphereGeometry(0.2, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), yellow);
     part(hat, new THREE.CylinderGeometry(0.25, 0.25, 0.02, 18), yellow, 0, 0, 0.03);
@@ -878,7 +879,7 @@ function createHardHat() {
 
 // The Ringmaster's top hat, and the Croupier's green eyeshade.
 function createTopHat() {
-    const silk = new THREE.MeshPhongMaterial({ color: 0x1a1418, shininess: 70, specular: 0x6a6470 });
+    const silk = phong({ color: 0x1a1418, shininess: 70, specular: 0x6a6470 });
     const hat = new THREE.Group();
     part(hat, new THREE.CylinderGeometry(0.3, 0.3, 0.02, 20), silk);
     part(hat, new THREE.CylinderGeometry(0.2, 0.17, 0.34, 18), silk, 0, 0.17, 0);
@@ -888,17 +889,17 @@ function createTopHat() {
 function createVisor() {
     const hat = new THREE.Group();
     part(hat, new THREE.TorusGeometry(0.15, 0.022, 6, 20).rotateX(Math.PI / 2), lambert(0x203028));
-    part(hat, new THREE.CylinderGeometry(0.25, 0.25, 0.012, 18, 1, false, -Math.PI / 2, Math.PI), new THREE.MeshPhongMaterial({ color: 0x28b060, transparent: true, opacity: 0.75, side: THREE.DoubleSide }), 0, 0, 0.03);
+    part(hat, new THREE.CylinderGeometry(0.25, 0.25, 0.012, 18, 1, false, -Math.PI / 2, Math.PI), phong({ color: 0x28b060, transparent: true, opacity: 0.75, side: THREE.DoubleSide }), 0, 0, 0.03);
     return hat;
 }
 // The Warden's peaked cap.
 function createPeakedCap() {
-    const navy = new THREE.MeshPhongMaterial({ color: 0x1c2848, shininess: 40 });
-    const brass = new THREE.MeshPhongMaterial({ color: 0xe0b040, shininess: 90, emissive: 0x4a3208 });
+    const navy = phong({ color: 0x1c2848, shininess: 40 });
+    const brass = phong({ metalness: 0.85, color: 0xe0b040, shininess: 90, emissive: 0x4a3208 });
     const hat = new THREE.Group();
     part(hat, new THREE.CylinderGeometry(0.29, 0.19, 0.12, 20), navy, 0, 0.12, 0);
     part(hat, new THREE.CylinderGeometry(0.195, 0.195, 0.07, 20), brass, 0, 0.04, 0);
-    part(hat, new THREE.CylinderGeometry(0.24, 0.24, 0.02, 20, 1, false, -Math.PI / 2, Math.PI), new THREE.MeshPhongMaterial({ color: 0x101014, shininess: 120 }), 0, 0.01, 0.05);
+    part(hat, new THREE.CylinderGeometry(0.24, 0.24, 0.02, 20, 1, false, -Math.PI / 2, Math.PI), phong({ color: 0x101014, shininess: 120 }), 0, 0.01, 0.05);
     part(hat, new THREE.OctahedronGeometry(0.06), brass, 0, 0.13, 0.24);
     return hat;
 }
@@ -907,7 +908,7 @@ const HATS = { hard: createHardHat, top: createTopHat, visor: createVisor, cap: 
 
 // The Understudy where there is no hero to copy (the monster gallery): a faceless figure of silvered glass.
 BUILDERS.understudy = (body) => {
-    const glass = new THREE.MeshPhongMaterial({ color: 0x9ab8d8, shininess: 160, specular: 0xffffff });
+    const glass = phong({ color: 0x9ab8d8, shininess: 160, specular: 0xffffff });
     const legs = [-1, 1].map((side) => {
         const hip = joint(body, side * 0.12, 0.88, 0);
         part(hip, new THREE.CapsuleGeometry(0.09, 0.66, 4, 10), glass, 0, -0.42, 0);
@@ -1010,8 +1011,8 @@ BUILDERS.sceneryFlat = (body) => {
 BUILDERS.eyeInTheRafters = (body) => {
     const eye = joint(body, 0, 2.05, 0);
     const R = 0.95;
-    part(eye, new THREE.SphereGeometry(R, 32, 24), new THREE.MeshPhongMaterial({ color: 0xf0ece4, shininess: 110, specular: 0xffffff }));
-    const iris = new THREE.MeshPhongMaterial({ color: 0x38c8e8, emissive: 0x106080, shininess: 90 });
+    part(eye, new THREE.SphereGeometry(R, 32, 24), phong({ color: 0xf0ece4, shininess: 110, specular: 0xffffff }));
+    const iris = phong({ color: 0x38c8e8, emissive: 0x106080, shininess: 90 });
     part(eye, new THREE.SphereGeometry(0.46, 24, 16), iris, 0, 0, R * 0.72).scale.z = 0.7;
     part(eye, new THREE.SphereGeometry(0.22, 18, 12), new THREE.MeshBasicMaterial({ color: 0x050508 }), 0, 0, R * 0.98).scale.z = 0.5;
     const vein = lambert(0xc03040);
@@ -1019,13 +1020,13 @@ BUILDERS.eyeInTheRafters = (body) => {
         const string = part(eye, new THREE.TorusGeometry(R * 1.002, 0.012, 5, 14, 0.7), vein);
         string.rotation.set(k * 1.3, Math.PI / 2 + k * 0.7, k * 2.1);
     }
-    const skin = new THREE.MeshPhongMaterial({ color: 0x8a5a78, shininess: 30, side: THREE.DoubleSide });
+    const skin = phong({ color: 0x8a5a78, shininess: 30, side: THREE.DoubleSide });
     const lids = [1, -1].map((side) => {
         const lid = joint(eye, 0, 0, 0);
         part(lid, new THREE.SphereGeometry(R * 1.05, 28, 14, 0, Math.PI * 2, 0, Math.PI / 2), skin).scale.y = side;
         return lid;
     });
-    const iron = lambert(0x3a3a40);
+    const iron = lambert(0x3a3a40, { metalness: 0.85, roughness: 0.55 });
     for (const x of [-0.5, 0.5]) for (let k = 0; k < 9; k++) part(eye, new THREE.TorusGeometry(0.09, 0.025, 6, 10), iron, x, 0.9 + k * 0.15, 0).rotation.y = (k % 2) * (Math.PI / 2);
     let shut = 1;
     let shutting = true;
@@ -1044,9 +1045,9 @@ BUILDERS.eyeInTheRafters = (body) => {
 
 // One of the Ringmaster's cages: iron bars on a painted cart, with a haunch of meat on the door.
 BUILDERS.beastCage = (body) => {
-    const iron = lambert(0x4a4c52);
+    const iron = lambert(0x4a4c52, { metalness: 0.85, roughness: 0.55 });
     const red = lambert(0xa82028);
-    const gold = lambert(0xd8a830);
+    const gold = lambert(0xd8a830, { metalness: 0.85, roughness: 0.55 });
     part(body, new THREE.BoxGeometry(1.5, 0.22, 1.5), red, 0, 0.22, 0);
     part(body, new THREE.BoxGeometry(1.6, 0.2, 1.6), red, 0, 1.75, 0);
     for (const y of [0.36, 1.62]) part(body, new THREE.BoxGeometry(1.56, 0.05, 1.56), gold, 0, y, 0);
@@ -1182,7 +1183,7 @@ Object.assign(BUILDERS, {
         });
         const wings = [-1, 1].map((side) => {
             const root = joint(hornet, side * 0.1, 0.15, -0.05);
-            const film = new THREE.MeshLambertMaterial({ color: 0xf0e8d0, transparent: true, opacity: 0.5, side: THREE.DoubleSide });
+            const film = matte({ color: 0xf0e8d0, transparent: true, opacity: 0.5, side: THREE.DoubleSide });
             part(root, new THREE.PlaneGeometry(0.75, 0.25).translate(side * 0.38, 0, 0), film).rotation.x = -Math.PI / 2;
             return { root, side };
         });

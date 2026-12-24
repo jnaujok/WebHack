@@ -2,6 +2,7 @@
 // the healing light of a devotion. Each effect is { group, update(dt) -> stillAlive }. They glow
 // with additive sprites rather than lights, so the number of lights in the scene never changes.
 import * as THREE from 'three';
+import { phong } from './render/surfaces.js';
 
 let glowTexture = null;
 function getGlowTexture() {
@@ -406,7 +407,7 @@ export function createFlood(spots, size, seconds) {
     const RISE = 0.25;
     const RUN_OFF = 1;
     const DEPTH = 0.3;
-    const material = new THREE.MeshPhongMaterial({ color: 0x2f6078, transparent: true, opacity: 0.7, shininess: 140, specular: 0xaaccdd, emissive: 0x0a1c26, depthWrite: false });
+    const material = phong({ color: 0x2f6078, transparent: true, opacity: 0.7, shininess: 140, specular: 0xaaccdd, emissive: 0x0a1c26, depthWrite: false });
     const water = new THREE.InstancedMesh(new THREE.PlaneGeometry(size, size).rotateX(-Math.PI / 2), material, spots.length);
     spots.forEach((at, n) => water.setMatrixAt(n, new THREE.Matrix4().makeTranslation(at.x, at.y, at.z)));
     water.frustumCulled = false; // its bounds are those of a single square

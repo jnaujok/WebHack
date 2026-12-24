@@ -172,6 +172,25 @@ On a touch screen the game shows an on-screen movement pad and action buttons.
   Saved games live with the copy you play: the home-screen app has its own saves, separate from
   Safari's.
 
+## Graphics
+
+The dungeon is drawn in high dynamic range and finished like film: image-based lighting from a
+torch-lit chamber, stone, wood, metal and cloth surfaces with generated normal and roughness maps,
+ambient occlusion and contact shadows, haze that gathers around the torch, screen-space reflections
+on water, glass and polished things, temporal anti-aliasing, motion blur, bloom and a filmic tone
+curve. Press **G**, or use **Graphics** in the menu, to step through the levels:
+
+| Level | What it draws |
+| --- | --- |
+| Low | The film finish and bloom only. Phones start here. |
+| Medium | Adds surface detail, occlusion, contact shadows, temporal anti-aliasing and motion blur. |
+| High | Adds reflections and a sharper picture. Computers start here. |
+| Ultra | More samples of everything, at up to twice the screen's resolution. |
+
+On **Automatic** (the default) the game watches the frame rate and lowers the resolution, then the
+level, if the machine struggles. Add `?graphics=low` (or `medium`, `high`, `ultra`) to the address
+to force a level. The code is in `src/render/`.
+
 ## Controls
 
 | Key | Action |
@@ -191,6 +210,7 @@ On a touch screen the game shows an on-screen movement pad and action buttons.
 | X | Cast Flame Spurt (needs the Fire Control skill) |
 | H | Healing prayer (needs the Divine Healing skill) |
 | M | Mute or unmute sound |
+| G | Change the graphics level (Automatic, Low, Medium, High, Ultra) |
 | Esc | Menu (save, load) |
 
 While creating a hero, press **R** to reroll and **Enter** to begin. After dying, press **R** to
@@ -234,6 +254,7 @@ src/                Game code (ES modules loaded directly by the browser)
   inventory.js      Inventory and hotbar
   touch-controls.js On-screen controls for phones and tablets
   models.js         Model loading and animation helpers
+  render/           The drawing pipeline: surfaces, lighting, shadows and the film finish
   ...
 server/             The shared dungeon's server: one room per floor (WebSockets at /play)
 docs/               The shared dungeon's message protocol

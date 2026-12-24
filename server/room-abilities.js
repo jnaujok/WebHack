@@ -2,7 +2,7 @@
 // no browser decides how hard its own Mystic Bolt hits. FloorRoom (floor-room.js) gets these as
 // methods. The browser asks ('cast', 'caltrop', 'trap', 'pray'), draws what it is told, and keeps
 // the parts that only touch its own hero (fatigue, healing itself).
-import { felt } from '../src/bosses.js';
+import { felt, monsterOn } from '../src/bosses.js';
 import { SPELLS, mysticBolts, flameSpurt, skillLevel, trapFor, isUnholy, lightRadius, markUse } from '../src/character.js';
 import {
     castSpell, tooTiredFor, boltDamage, burnDamage, caltropHit, springTrap, trapLimit, firstInLine, prayToTurn,
@@ -94,7 +94,7 @@ export const roomAbilities = {
         for (const flame of this.fires) {
             if (this.time < flame.nextBurn) continue;
             flame.nextBurn += 1;
-            const monster = this.monsters.find((m) => !m.dead && m.i === flame.i && m.j === flame.j);
+            const monster = monsterOn(this.monsters, flame.i, flame.j);
             const player = this.players.get(flame.by);
             if (monster && player) this.strike(player, monster, burnDamage(flame.fire, monster.type), 'flame', out);
         }
@@ -107,7 +107,7 @@ export const roomAbilities = {
         if (!player || !UNIT.has(`${di},${dj}`)) return [];
         const { hero, state } = player;
         const monster = this.livingMonster(target);
-        const inLine = firstInLine(this.dungeon, state.cell, [di, dj], CALTROP_RANGE, (i, j) => this.monsters.find((m) => !m.dead && m.i === i && m.j === j));
+        const inLine = firstInLine(this.dungeon, state.cell, [di, dj], CALTROP_RANGE, (i, j) => monsterOn(this.monsters, i, j));
         if (!monster || inLine !== monster || !(hero.caltrops > 0) || this.time < (state.caltropReadyAt ?? 0)) return [[id, { t: 'struck', by: id, monster: target, hit: false, source: 'caltrop', refused: true }]];
         hero.caltrops--;
         markUse(hero, 'caltrops');

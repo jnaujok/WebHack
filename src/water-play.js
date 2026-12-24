@@ -137,7 +137,7 @@ export const waterMethods = {
         if (this.net) return this.askToCast('shock', { di, dj });
         if (!this.castSucceeds('shock')) return;
         const now = this.time;
-        const strike = this.waters.shockStrike(this.cell, [di, dj], SHOCK_RANGE, (i, j) => this.monsterAt(i, j), now);
+        const strike = this.waters.shockStrike(this.cell, [di, dj], SHOCK_RANGE, (i, j) => this.standingAt(i, j), now);
         if (!strike) {
             this.drawShock(this.player.position, this.lineEnd(this.cell, [di, dj], SHOCK_RANGE), [], []);
             this.log('Your Shock crackles off into the dark.');

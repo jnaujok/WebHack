@@ -21,18 +21,20 @@ export const TURN_UNDEAD_TARGET = 12; // d20 + divine bonus needed to turn the u
 
 /**
  * The first monster along `dir` from `from` within `range` squares, stopping at walls.
- * `monsterAt(i, j)` finds a living monster. Returns it, or null.
+ * `monsterAt(i, j)` finds a living monster. Returns it, or null. One that is down is passed over for one behind it.
  */
 export function firstInLine(dungeon, from, [di, dj], range, monsterAt) {
     let { i, j } = from;
+    let fallen = null;
     for (let step = 0; step < range; step++) {
         const monster = monsterAt(i + di, j + dj);
-        if (monster) return monster;
-        if (!canMove(dungeon, i, j, di, dj)) return null;
+        if (monster && !monster.down) return monster;
+        fallen ??= monster ?? null;
+        if (!canMove(dungeon, i, j, di, dj)) return fallen;
         i += di;
         j += dj;
     }
-    return null;
+    return fallen;
 }
 
 /** A thrown caltrop: Caltrops skill adds to hit and to its d2. Returns { hit, damage? }. */

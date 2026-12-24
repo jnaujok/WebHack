@@ -7,7 +7,7 @@ import { createWarrior } from './player.js';
 import { createFlameJet, createExplosion, createSparks, createHitSpray } from './effects.js';
 import { ACHIEVEMENTS } from './achievements.js';
 import { lostInTheDark, twistedType } from './reruns.js';
-import { BOSSES, felt, hardWords, isBoss, fallsDown, livingBoss, partnerOf } from './bosses.js';
+import { BOSSES, felt, hardWords, isBoss, fallsDown, livingBoss, monsterOn, partnerOf } from './bosses.js';
 import { hitResponse, sprayCount } from './hit-responses.js';
 import { itemBonus, useRevive } from './loot.js';
 import { randomPotionType } from './potions.js';
@@ -72,7 +72,7 @@ export const fightingMethods = {
     },
 
     monsterAt(i, j) {
-        return this.monsters.find((m) => !m.dead && m.i === i && m.j === j);
+        return monsterOn(this.monsters, i, j);
     },
 
     schedule(delay, run) {

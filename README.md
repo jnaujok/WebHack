@@ -157,6 +157,7 @@ The server saves it in `data/leaderboard.json` (beside the program in a release,
 
 **Rogues' Gallery** on the title screen (`/gallery.html`) shows every monster, alive and moving, in a
 grid by the first floor it appears on. Click one for a closer look: drag to turn it, scroll to zoom.
+Heights there are real; in the dungeon the smallest monsters are drawn bigger, so you can see them.
 
 ## Playing on a phone
 
@@ -212,6 +213,9 @@ to force a level. The code is in `src/render/`.
 | M | Mute or unmute sound |
 | G | Change the graphics level (Automatic, Low, Medium, High, Ultra) |
 | Esc | Menu (save, load) |
+
+The camera keeps its distance except in close combat: with a monster right beside you it moves in, and it goes back
+afterwards. Zooming during a fight overrides it, and it stays back in boss fights so you can see the whole room.
 
 While creating a hero, press **R** to reroll and **Enter** to begin. After dying, press **R** to
 start again.

@@ -459,7 +459,11 @@ export function createSparks(at) {
 const beadGeometry = new THREE.SphereGeometry(1, 6, 4);
 const splatGeometry = new THREE.CircleGeometry(1, 10).rotateX(-Math.PI / 2);
 const chipGeometry = new THREE.TetrahedronGeometry(1, 0);
-const SPLAT_SECONDS = 8; // stains fade away by then
+const SPLAT_SECONDS = 3; // stains fade away by then
+const STAIN_OPACITY = 0.55;
+// These are unlit, so in a dark room their plain colours would glow like neon.
+const BEAD_SHADE = 0.6;
+const STAIN_SHADE = 0.35;
 
 /**
  * What flies out of a wounded monster (hit-responses.js gives `kind` and `colors`): `count` beads,
@@ -470,8 +474,8 @@ const SPLAT_SECONDS = 8; // stains fade away by then
 export function createHitSpray(at, floorY, { kind, colors }, dir, count) {
     const group = new THREE.Group();
     const pick = (k) => colors[Math.min(colors.length - 1, k)];
-    const materials = colors.map((color) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 1 }));
-    const stainMaterials = colors.slice(0, 2).map((color) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.85, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
+    const materials = colors.map((color) => new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(BEAD_SHADE), transparent: true, opacity: 1 }));
+    const stainMaterials = colors.slice(0, 2).map((color) => new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(STAIN_SHADE), transparent: true, opacity: STAIN_OPACITY, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
     const bits = [];
     const stains = [];
     const slime = kind === 'slime';
@@ -482,15 +486,15 @@ export function createHitSpray(at, floorY, { kind, colors }, dir, count) {
         v.z += (Math.random() - 0.5) * 2.2;
         v.y = (slime ? 0.8 : 1.2) + Math.random() * 2;
         if (kind === 'dust') {
-            const s = glowSprite(pick(n % 3), 0.5, 0);
+            const s = glowSprite(pick(n % 3), 0.3, 0);
             s.material.blending = THREE.NormalBlending;
             s.position.copy(at).add(new THREE.Vector3((Math.random() - 0.5) * 0.3, (Math.random() - 0.5) * 0.4, (Math.random() - 0.5) * 0.3));
             group.add(s);
             bits.push({ mesh: s, v: v.multiplyScalar(0.25), dust: true });
             continue;
         }
-        // Sized to read from the game camera, some 20 m up.
-        const size = kind === 'chips' ? 0.06 + Math.random() * 0.06 : slime ? 0.1 + Math.random() * 0.08 : 0.06 + Math.random() * 0.06;
+        // Small enough not to hide the monster: the camera is close in a fight (close-up.js).
+        const size = kind === 'chips' ? 0.035 + Math.random() * 0.035 : slime ? 0.06 + Math.random() * 0.04 : 0.03 + Math.random() * 0.03;
         const mesh = new THREE.Mesh(kind === 'chips' ? chipGeometry : beadGeometry, materials[n % 3 === 0 ? 0 : n % 3 === 1 ? 1 : 2]);
         mesh.scale.setScalar(size);
         mesh.position.copy(at);
@@ -508,8 +512,8 @@ export function createHitSpray(at, floorY, { kind, colors }, dir, count) {
                 if (bit.dust) {
                     mesh.position.addScaledVector(v, dt);
                     v.multiplyScalar(Math.max(0, 1 - dt * 2));
-                    mesh.scale.setScalar(0.5 + age * 1.2);
-                    mesh.material.opacity = 0.7 * Math.max(0, 1 - age / 1.6);
+                    mesh.scale.setScalar(0.3 + age * 0.6);
+                    mesh.material.opacity = 0.4 * Math.max(0, 1 - age / 1.2);
                     continue;
                 }
                 if (bit.landed) {
@@ -540,15 +544,15 @@ export function createHitSpray(at, floorY, { kind, colors }, dir, count) {
                 // A stain where it fell, stretched the way it was going.
                 mesh.visible = false;
                 const stain = new THREE.Mesh(splatGeometry, stainMaterials[Math.random() < 0.6 ? 0 : 1]);
-                const r = bit.size * (slime ? 2.4 : 2.6);
-                stain.scale.set(r, 1, r * (1 + Math.min(1.5, Math.hypot(v.x, v.z) * 0.3)));
+                const r = bit.size * (slime ? 1.8 : 2);
+                stain.scale.set(r, 1, r * (1 + Math.min(0.8, Math.hypot(v.x, v.z) * 0.2)));
                 stain.rotation.y = Math.atan2(v.x, v.z);
                 stain.position.set(mesh.position.x, floorY + 0.012 + stains.length * 0.0005, mesh.position.z);
                 group.add(stain);
                 stains.push(stain);
             }
             const fade = Math.max(0, 1 - (age - SPLAT_SECONDS / 2) / (SPLAT_SECONDS / 2));
-            for (const m of stainMaterials) m.opacity = 0.85 * fade;
+            for (const m of stainMaterials) m.opacity = STAIN_OPACITY * fade;
             if (age >= SPLAT_SECONDS) {
                 for (const m of [...materials, ...stainMaterials]) m.dispose();
                 return false;

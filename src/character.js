@@ -599,6 +599,11 @@ export function missingPrerequisites(skill, level, scores, hero = null) {
     return missing;
 }
 
+/** How many points in all the scores fall short of a level's prerequisites (0: they meet them). */
+export function scoreShortfall(skill, level, scores) {
+    return skill.prerequisites.reduce((sum, p) => sum + Math.max(0, requirement(p, level) - scores[p[0]]), 0);
+}
+
 /** Whether a hero meets everything a skill level needs (scores, and any required skill). */
 export function canLearn(hero, key, level) {
     return missingPrerequisites(SKILLS[key], level, hero.scores, hero).length === 0;
@@ -608,10 +613,13 @@ export function canLearn(hero, key, level) {
  * Advancement (Chapter 21): after an adventure, floor(check marks / level^2) is compared with a
  * d20; a roll lower than that value means the character is ready to train for the next level.
  * An untrained (level 0) skill uses a divisor of 1.
+ * Adaptation: a floor is a shorter adventure than the book's, so each check mark counts
+ * PRACTICE_RATE times.
  */
+export const PRACTICE_RATE = 2;
 export function advancementRoll(skillState, random = Math.random) {
     const divisor = Math.max(1, skillState.level) ** 2;
-    const value = Math.floor(skillState.checks / divisor);
+    const value = Math.floor((skillState.checks * PRACTICE_RATE) / divisor);
     const roll = d(20, random);
     return { value, roll, ready: roll < value };
 }
@@ -619,9 +627,13 @@ export function advancementRoll(skillState, random = Math.random) {
 /**
  * Training cost: the base rate of ten standard brass pieces per month, times the skill's monetary
  * multiplier, times the months of study (months per level x the level being trained for).
+ * Adaptation: scores hardly ever rise in play, so the book's prerequisites would shut a hero out of
+ * a skill's higher levels for good. Scores still decide who can learn a skill, but once it is known
+ * each point they fall `short` of a level (scoreShortfall) only adds half the price again.
  */
-export function trainingCost(skill, targetLevel) {
-    return Math.round(10 * COIN.SBP * skill.costMultiplier * skill.monthsPerLevel * targetLevel);
+export const SHORTFALL_SURCHARGE = 0.5;
+export function trainingCost(skill, targetLevel, short = 0) {
+    return Math.round(10 * COIN.SBP * skill.costMultiplier * skill.monthsPerLevel * targetLevel * (1 + SHORTFALL_SURCHARGE * short));
 }
 
 // ---- Derived combat numbers (Chapter 20) ----

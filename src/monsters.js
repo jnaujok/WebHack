@@ -1444,7 +1444,10 @@ const GENERATED_GEAR = {
     skeleton: { weapon: { path: 'fantasy-props/Sword_Bronze.gltf' } }, // its rusty sword
     tombGuard: { weapon: { path: 'fantasy-props/Sword_Bronze.gltf' } }, // still holding its sword
     // Floaters (the harness's floater body) are modelled on the floor; `float` lifts them (metres).
-    floatingEye: { float: 0.85 }, // its middle at about head height, as the built-in eye
+    floatingEye: { float: 0.85 },
+    // The ball's middle (its Hips bone) is 1.35 m above the file's origin: 0.7 m more hangs it at 2.05 m,
+    // as the built-in eye. Its chains run on up out of sight, so the health bar goes just over the ball.
+    eyeInTheRafters: { float: 0.7, bar: 3.3, eyelids: { bone: 'Hips', radius: 0.95 } }, // its middle at about head height, as the built-in eye
     gasSpore: { float: 0.55 },
     flyingSkull: { float: 1.1 }, // a skull at head height
     windingSheet: { float: 0.05 }, // a shroud whose hem just clears the floor
@@ -1642,6 +1645,27 @@ function createRiggedMonster(spec, stepSeconds) {
 
 // ---- Generated monsters (blender-harness) ----
 
+// Two lids round a great eye, on the bone the ball moves with: rolled back over the top and under the
+// bottom when open, met across the iris when shut (as the built-in Eye in the Rafters). Starts shut.
+function fitEyelids(bone, radius) {
+    const skin = phong({ color: 0x8a5a78, shininess: 30, side: THREE.DoubleSide });
+    const lids = [1, -1].map((side) => {
+        const lid = joint(bone, 0, 0, 0);
+        part(lid, new THREE.SphereGeometry(radius * 1.06, 28, 14, 0, Math.PI * 2, 0, Math.PI / 2), skin).scale.y = side;
+        return lid;
+    });
+    let shut = 1;
+    let shutting = true;
+    return {
+        set: (value) => (shutting = value),
+        update: () => {
+            shut += ((shutting ? 1 : 0) - shut) * 0.15;
+            lids[0].rotation.x = -1.15 + shut * 1.1;
+            lids[1].rotation.x = 1.15 - shut * 1.1;
+        },
+    };
+}
+
 /**
  * A monster from a blender-harness GLB: its own Idle, Walk and Run clips, with the attack, flinch
  * and death added by turning bones (the harness makes no other clips). It keeps the weapon its
@@ -1661,7 +1685,7 @@ function createGeneratedMonster(path, spec, stepSeconds) {
         o.material = [o.material].flat().map((m) => {
             const copy = m.clone();
             copy.userData.shared = false;
-            if (copy.emissive) flashMaterials.push(copy);
+            if (copy.emissive) flashMaterials.push({ material: copy, own: copy.emissive.clone() }); // its own glow (a lava or iris map) comes back after a flash
             return copy;
         });
         if (o.material.length === 1) o.material = o.material[0];
@@ -1680,7 +1704,9 @@ function createGeneratedMonster(path, spec, stepSeconds) {
     // A body with tentacles drifts a little above the floor, its tips hanging clear.
     // A floater hangs at its own height (its clips bob it about that height).
     const flight = rig.winged ? FLIGHT_HEIGHT - rig.height / 2 : rig.tentacled ? TENTACLE_FLOAT : spec?.float ?? 0;
-    const { bar, set: setHealth } = healthBar(group, rig.height + flight);
+    const { bar, set: setHealth } = healthBar(group, spec?.bar ?? rig.height + flight);
+    // A great eye (the harness makes no moving parts on a floater): two lids of our own round the ball.
+    const lids = spec?.eyelids ? fitEyelids(rig.bones[spec.eyelids.bone], spec.eyelids.radius) : null;
     let flown = Math.random() * 10;
 
     // Match the clips' ground speed to this monster's pace (time per square), so feet don't slide.
@@ -1755,6 +1781,7 @@ function createGeneratedMonster(path, spec, stepSeconds) {
                 flown += dt;
                 fall.position.y = flight + Math.sin(flown * 2) * 0.06; // a slow bob
             }
+            lids?.update();
             if (!rig.tentacled && !rig.winged) fall.position.y = flight; // a floater hangs at its height; its clips bob it
             if (rig.winged) {
                 // Hover and bob; a bite swoops down toward the foe's head.
@@ -1783,10 +1810,10 @@ function createGeneratedMonster(path, spec, stepSeconds) {
         if (hurtTime >= 0) {
             hurtTime += dt;
             const strength = Math.max(0, 1 - hurtTime / HURT_SECONDS);
-            for (const m of flashMaterials) m.emissive.setRGB(strength * 0.9, 0, 0);
+            for (const { material, own } of flashMaterials) material.emissive.copy(own).lerp(HURT_GLOW, strength);
             if (strength === 0) hurtTime = -1;
         }
-        if (heat > 0 && hurtTime < 0) for (const m of flashMaterials) m.emissive.setRGB(0.6 * heat, 0.13 * heat, 0.01 * heat);
+        if (heat > 0 && hurtTime < 0) for (const { material } of flashMaterials) material.emissive.setRGB(0.6 * heat, 0.13 * heat, 0.01 * heat);
         bar.quaternion.copy(group.getWorldQuaternion(_facing).invert()).multiply(camera.quaternion); // the world turn: it may sit in a turned group (withBareModel)
     }
 
@@ -1813,6 +1840,7 @@ function createGeneratedMonster(path, spec, stepSeconds) {
             rig.openAction?.stop();
             if (!rig.creature && !rig.insect && !rig.worm && !rig.tentacled && !rig.blob && !rig.mimic) applyTurns(rig, FALLEN_TURNS); // the pose then stays as it is while it falls
         },
+        setLid: lids?.set,
         // A mimic is shut until it is found out (fighting.js), then opens and stays open.
         setRevealed: rig.mimic
             ? (value) => {
@@ -1828,7 +1856,7 @@ function createGeneratedMonster(path, spec, stepSeconds) {
               }
             : undefined,
         setHeat: (value) => {
-            if (heat > 0 && value <= 0) for (const m of flashMaterials) m.emissive.setRGB(0, 0, 0);
+            if (heat > 0 && value <= 0) for (const { material, own } of flashMaterials) material.emissive.copy(own);
             heat = value;
         },
         isGone: () => deadTime >= FALL_SECONDS + LIE_SECONDS + SINK_SECONDS,

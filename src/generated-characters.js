@@ -91,6 +91,8 @@ export function bodyPlan(has) {
     if (has('Tentacle1_1')) return { plan: 'tentacled', bones: TENTACLED_BONES };
     if (has('FrontSide')) return { plan: 'blob', bones: BLOB_BONES };
     if (has('Tail3') && !has('LeftArm')) return { plan: 'worm', bones: WORM_BONES };
+    // A body on its one Hips bone and nothing else (the harness's hanging eye, which sways on its chains).
+    if (!has('Spine') && !has('LeftUpLeg')) return { plan: 'hanging', bones: ['Hips'] };
     return { plan: 'skeleton', bones: GENERATED_BONES };
 }
 const NEEDED_CLIPS = ['Idle', 'Walk']; // Run is used when present
@@ -349,7 +351,7 @@ export function createGeneratedRig(path) {
     const mimic = plan === 'mimic';
     const worm = plan === 'worm';
     const tentacled = plan === 'tentacled';
-    const blob = plan === 'blob';
+    const blob = plan === 'blob' || plan === 'hanging'; // a hanging body has no limbs either: it slumps when it dies
     const bones = Object.fromEntries(boneNames.map((name) => [name, character.getObjectByName(name)]));
     const turnable = boneNames.map((name) => bones[name]); // the bones the game may turn on top of the clips
     // A humanoid has grip points, even with a tail or wings of its own (guide 2.8 extras).

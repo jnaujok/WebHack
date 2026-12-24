@@ -5,7 +5,7 @@
 // generated-characters.js) replaces the kit look when its file is there. Units are metres; the model
 // stands on y = 0 and faces +z.
 import * as THREE from 'three';
-import { phong, lambert as matte } from './render/surfaces.js';
+import { phong, lambert as matte, softDot } from './render/surfaces.js';
 import { getModel, isLoaded, attachSkinned, attachAtRest, trimToBones, characterClips, ANIMATION_LIBRARY } from './models.js';
 import {
     generatedHeroPaths, hasGeneratedModel, createGeneratedRig, restPosition, holdInHand, swingPose, staffPose, flinchPose, applyTurns, FALLEN_TURNS, AXIS_X, AXIS_Z,
@@ -194,7 +194,8 @@ export function createTorch({ radius }) {
         emberGeometry,
         new THREE.PointsMaterial({
             color: 0xffaa33,
-            size: 0.035,
+            map: softDot(),
+            size: 0.05,
             transparent: true,
             blending: THREE.AdditiveBlending,
             depthWrite: false,

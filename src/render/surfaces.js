@@ -449,3 +449,22 @@ export function aglow(material, gain = 2.5) {
     material.color.multiplyScalar(gain);
     return material;
 }
+
+let dot = null;
+/** A soft round speck for point clouds (dust, embers), which three.js otherwise draws as hard squares. */
+export function softDot() {
+    if (dot) return dot;
+    const size = 32;
+    const data = new Uint8Array(size * size * 4);
+    for (let y = 0; y < size; y++) {
+        for (let x = 0; x < size; x++) {
+            const d = Math.hypot(x + 0.5 - size / 2, y + 0.5 - size / 2) / (size / 2);
+            const v = Math.round(255 * Math.max(0, 1 - d) ** 2);
+            data.fill(v, (y * size + x) * 4, (y * size + x) * 4 + 4);
+        }
+    }
+    dot = new DataTexture(data, size, size);
+    dot.magFilter = dot.minFilter = LinearFilter;
+    dot.needsUpdate = true;
+    return dot;
+}

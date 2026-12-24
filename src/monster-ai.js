@@ -193,11 +193,13 @@ function isShutOut(floor, m, living) {
     return living.length > exposed.length && (!exposed.length || (living.some(near) && !exposed.some(near)));
 }
 
-// Where a boss sleeps: the square it started on, or the free one nearest to it. One that is on its
-// own way home doesn't count as in the way: it will move on.
+// Whether something on (i, j) will move on by itself: a boss on its own way home.
+const isPassing = (floor, i, j) => floor.monsters.some((o) => !o.dead && !o.down && o.returning && o.i === i && o.j === j);
+
+// Where a boss sleeps: the square it started on, or the free one nearest to it.
 function homeOf(floor, m, isBlocked) {
     const post = m.post ?? floor.bossPost ?? m;
-    const isTaken = (i, j) => (i !== m.i || j !== m.j) && isBlocked(i, j) && !floor.monsters.some((o) => !o.dead && o.returning && o.i === i && o.j === j);
+    const isTaken = (i, j) => (i !== m.i || j !== m.j) && isBlocked(i, j) && !isPassing(floor, i, j);
     if (!isTaken(post.i, post.j)) return post;
     return helpSquares(floor.dungeon, post, 1, (i, j) => isTaken(i, j) || !floor.inArena(i, j))[0] ?? m;
 }
@@ -753,8 +755,8 @@ function bossTurn(floor, m, exposed, now, isBlocked, act, stays) {
         const home = settles ? m : homeOf(floor, m, isBlocked);
         if (m.aloft) Object.assign(m, { i: home.i, j: home.j, aloft: false });
         const atHome = m.i === home.i && m.j === home.j;
-        const way = atHome || isBlocked(home.i, home.j) ? null : stepTowards(dungeon, m, home, isBlocked);
-        if (way) {
+        const way = atHome ? null : stepTowards(dungeon, m, home, (i, j) => isBlocked(i, j) && !isPassing(floor, i, j));
+        if (way && !isBlocked(m.i + way[0], m.j + way[1])) { // it follows its partner down a narrow way
             m.stuckSince = null;
             step(m, way[0], way[1], now, act);
         } else if (!atHome && now - (m.stuckSince ??= now) < STUCK_SECONDS) {

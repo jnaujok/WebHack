@@ -358,13 +358,15 @@ const arena = (key = 'grubb') => {
     };
     const asleepAtHome = (m, i) => m.i === i && m.j === 5 && !m.awake && m.hp === m.type.maxHp;
     {
-        const { lord, lady, hero, run, count } = hallway();
+        const { lord, lady, hero, run, count, events } = hallway();
         run([{ ...hero, i: 19 }], 3);
         check(lord.i === 18 && lady.i === 17 && !lord.returning, 'they stand one behind the other');
         lady.hp -= 20;
         run([{ ...hero, i: 20 }], 0.2);
         check(lord.returning && lady.returning, 'a hero in a safe room: they turn for home at once');
         run([{ ...hero, i: 20 }], 25);
+        const steps = (m) => events.filter((e) => e.type === 'step' && e.monster === m).length;
+        check(steps(lord) >= 13 && steps(lady) >= 11, 'on foot, one behind the other');
         check(asleepAtHome(lord, 5) && asleepAtHome(lady, 6) && count('calmed') === 2, `each goes back to where it slept (${lord.i},${lord.j} and ${lady.i},${lady.j})`);
     }
     {

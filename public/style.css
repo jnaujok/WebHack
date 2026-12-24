@@ -1076,6 +1076,11 @@ li.with-icon {
     color: #ff8a7a;
 }
 
+/* Making a character: nothing to use yet, and the bar would cover the panel's buttons. */
+body:has(#creation:not([hidden])) #hotbar {
+    display: none;
+}
+
 /* While the inventory is open the hot list takes assignments. */
 #hotbar.assigning {
     outline: 2px solid #f0c850;

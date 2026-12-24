@@ -561,11 +561,11 @@ export const MONSTER_TYPES = {
     },
     croupier: { // the boss of floor 20: a leprechaun who runs a wheel
         name: 'croupier', maxHp: 420, dodge: 4, attack: 15, damage: { count: 2, sides: 6, bonus: 3 }, pierce: 1, armor: 6,
-        money: [2400, 6400], potionChance: 1, stepSeconds: 0.36, windup: 0.5, attackCooldown: 2.4, weight: 0, minDepth: 20, look: 'leprechaun', size: 1.5, hat: 'visor',
+        money: [2400, 6400], potionChance: 1, stepSeconds: 0.36, windup: 0.5, attackCooldown: 2.4, weight: 0, minDepth: 20, look: 'leprechaun', size: 1.5,
     },
     ringmaster: { // the boss of floor 21: an orc in a top hat, with beasts
         name: 'ringmaster', maxHp: 340, dodge: 3, attack: 15, damage: { count: 2, sides: 6, bonus: 3 }, pierce: 1, armor: 6,
-        money: [2100, 5400], potionChance: 1, stepSeconds: 0.46, windup: 0.55, attackCooldown: 2.8, weight: 0, minDepth: 21, look: 'hillOrc', size: 1.3, hat: 'top',
+        money: [2100, 5400], potionChance: 1, stepSeconds: 0.46, windup: 0.55, attackCooldown: 2.8, weight: 0, minDepth: 21, look: 'hillOrc', size: 1.3,
     },
     circusTiger: { // his beasts: `hungry` ones go for whoever is nearest to the meat, him included
         name: 'circus tiger', maxHp: 60, dodge: 4, attack: 13, damage: { sides: 6, bonus: 3 }, pierce: 1, armor: 3, hungry: true, fleeting: true,
@@ -609,7 +609,7 @@ export const MONSTER_TYPES = {
     },
     warden: { // the boss of floor 25, with the keys to all the others
         name: 'warden', maxHp: 420, dodge: 3, attack: 15, damage: { count: 2, sides: 6, bonus: 4 }, pierce: 1, armor: 7,
-        money: [3000, 9000], potionChance: 1, stepSeconds: 0.45, windup: 0.6, attackCooldown: 3, weight: 0, minDepth: 25, look: 'turnkey', hat: 'cap', size: 1.3, warden: true,
+        money: [3000, 9000], potionChance: 1, stepSeconds: 0.45, windup: 0.6, attackCooldown: 3, weight: 0, minDepth: 25, look: 'turnkey', size: 1.3, warden: true,
     },
     // The guest stars of a rerun (reruns.js): relatives of old bosses, who come in at half health.
     guestSteward: {

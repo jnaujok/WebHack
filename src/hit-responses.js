@@ -202,7 +202,7 @@ export function hitResponse(key) {
  * blow's damage as a share of the monster's full health.
  */
 export function sprayCount(kind, share, killing) {
-    const base = kind === 'slime' ? 5 : kind === 'dust' ? 10 : kind === 'chips' ? 7 : 7;
-    const extra = Math.round(Math.min(1, Math.max(0, share)) * (kind === 'slime' ? 6 : 10));
+    const base = kind === 'slime' ? 3 : 4;
+    const extra = Math.round(Math.min(1, Math.max(0, share)) * (kind === 'slime' ? 3 : 5));
     return base + extra + (killing ? base : 0);
 }

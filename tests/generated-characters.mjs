@@ -37,7 +37,13 @@ globalThis.fetch = async (input) => {
 
 const { preloadModels, getModel, getAnimations } = await import('../src/models.js');
 const gen = await import('../src/generated-characters.js');
-const { createMonsterModel } = await import('../src/monsters.js');
+const { createMonsterModel, growthFor } = await import('../src/monsters.js');
+
+// Small monsters are drawn bigger than life, and keep their order of size.
+const across = [0.3, 0.6, 0.9, 1.2, 1.6, 2.5];
+const drawn = across.map((size) => size * growthFor(size));
+check('small monsters grow, big ones do not', growthFor(0.6) > 1.5 && growthFor(0.3) <= 1.8 && growthFor(1.6) === 1 && growthFor(2.5) === 1);
+check('a bigger kind is still drawn bigger', drawn.every((size, k) => k === 0 || size > drawn[k - 1]));
 
 // Which files count as generated models.
 const paths = gen.generatedModelPaths({

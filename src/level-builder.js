@@ -237,6 +237,7 @@ export const levelMethods = {
         this.player.position.copy(this.cellToWorld(this.cell.i, this.cell.j));
         this.controls.target.copy(this.player.position);
         this.camera.position.copy(this.player.position).add(CAMERA_OFFSET);
+        this.closeUp.reset();
         this.revealAround(this.cell.i, this.cell.j);
         this.refreshView();
     },

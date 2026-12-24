@@ -17,7 +17,7 @@ import { createAudio } from './audio.js';
 import { newSeed, seedFromSearch, dailySeed } from './random.js';
 import { wantsOnline } from './net.js';
 import { createHeroState, HERO_STATE_FIELDS } from './hero-state.js';
-import { KIT, TORCH_LIGHTS, AMBIENT_DARK, STEP_SECONDS, DIRECTIONS, isFinitePoint } from './shared.js';
+import { KIT, SQUARE_SIZE, TORCH_LIGHTS, AMBIENT_DARK, STEP_SECONDS, DIRECTIONS, isFinitePoint } from './shared.js';
 import { heroSheetMethods } from './hero-sheet.js';
 import { levelMethods } from './level-builder.js';
 import { placeMethods } from './places.js';
@@ -38,6 +38,8 @@ import { atmosphereMethods } from './atmosphere.js';
 import { targetBannerMethods } from './target-banner.js';
 import { wardenMethods } from './warden-fight.js';
 import { climbMethods } from './climb-play.js';
+import { isBoss } from './bosses.js';
+import { closeUpDistance, createCloseUp } from './close-up.js';
 import { lockMethods } from './lock-play.js';
 import { setupTouchControls, wantsTouchControls } from './touch-controls.js';
 import { canGoFullscreen, enterFullscreen, isFullscreen, isInstalledApp, wantsFullscreenOnEnter } from './fullscreen.js';
@@ -116,6 +118,7 @@ class FloorMap {
         this.controls.enablePan = false; // the camera follows the player instead
         this.controls.minDistance = 4;
         this.controls.maxDistance = 70;
+        this.closeUp = createCloseUp();
 
         // Only a faint ambient glow; the player's torch (a shadow-casting point light) does the rest.
         this.renderer.shadowMap.enabled = true;
@@ -353,6 +356,17 @@ class FloorMap {
         if (!this.move) this.tryMove(...DIRECTIONS[e.code]); // respond to quick taps too
     }
 
+    // Closes the camera in on a fight beside the hero, and puts it back afterwards (close-up.js).
+    updateCloseUp(dt) {
+        const foes = this.dead || this.watching ? [] : this.monsters
+            .filter((m) => m.awake && !m.dead && !m.type.prop && !(m.type.disguise && !m.revealed) && (m.entered || this.heroSees(m)))
+            .map((m) => ({ di: m.i - this.cell.i, dj: m.j - this.cell.j, boss: !!m.entered || isBoss(m.type) }));
+        const arm = this.camera.position.clone().sub(this.controls.target);
+        const distance = arm.length();
+        const wanted = this.closeUp.update(distance, closeUpDistance(foes, SQUARE_SIZE, this.camera.aspect), this.time, dt);
+        if (wanted !== distance && distance > 0) this.camera.position.copy(this.controls.target).addScaledVector(arm, wanted / distance);
+    }
+
     // G, or the menu's Graphics button: automatic, low, medium, high, ultra.
     cycleGraphics() {
         const name = this.pipeline.cycle();
@@ -426,6 +440,7 @@ class FloorMap {
             const shift = followed.position.clone().sub(this.controls.target);
             this.controls.target.add(shift);
             this.camera.position.add(shift);
+            this.updateCloseUp(dt);
         }
 
         this.controls.update();

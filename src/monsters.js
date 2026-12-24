@@ -4,7 +4,7 @@
 // rigged Quaternius characters at their authored (real-world) size, animated with the Universal
 // Animation Library; skeletons and slimes, which the kits don't have, are built from primitives.
 // Rigged models fall back to primitives if not loaded.
-import { BOSSES } from './bosses.js';
+import { BOSSES, isBoss } from './bosses.js';
 import { bossOf, rerunFor } from './reruns.js';
 import * as THREE from 'three';
 import { phong, lambert as matte } from './render/surfaces.js';
@@ -1466,8 +1466,10 @@ function createClub() {
     return club;
 }
 
+const HEALTH_BAR = 'health-bar';
 function healthBar(group, height) {
     const bar = joint(group, 0, height + 0.25, 0);
+    bar.name = HEALTH_BAR;
     bar.visible = false;
     const back = part(bar, new THREE.PlaneGeometry(0.8, 0.09), new THREE.MeshBasicMaterial({ color: 0x400000 }));
     const fill = part(
@@ -1871,6 +1873,53 @@ export function createTypeModel(type, body = 'male') {
     if (load) {
         model.group.add(load);
         model.setLaden = (laden) => (load.visible = laden);
+    }
+    return model;
+}
+
+/** The space a posed monster takes up, without its hidden health bar: a THREE.Box3 in world space. */
+export function boundsOf(object) {
+    const bounds = new THREE.Box3();
+    const box = new THREE.Box3();
+    object.updateMatrixWorld(true);
+    object.traverseVisible((o) => {
+        if (!o.isMesh) return;
+        if (o.isSkinnedMesh) {
+            o.computeBoundingBox(); // as posed now
+            box.copy(o.boundingBox);
+        } else {
+            if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+            box.copy(o.geometry.boundingBox);
+        }
+        bounds.union(box.applyMatrix4(o.matrixWorld));
+    });
+    return bounds;
+}
+
+// From the game's camera a life-sized rat is a few specks, so small monsters are drawn bigger than
+// life in the dungeon (the gallery shows their real size): one shorter and narrower than this grows,
+// the smallest the most, but never past a bigger kind.
+const EASY_TO_SEE = 1.6; // metres, the longest way across
+const MOST_GROWTH = 1.8;
+
+/** How many times its real size a monster `across` metres at its longest is drawn. */
+export const growthFor = (across) => Math.min(MOST_GROWTH, Math.max(1, (EASY_TO_SEE / across) ** 0.6));
+
+const growths = new Map(); // type and body -> growth, measured once
+
+/** Makes a monster's model (createTypeModel) as big as the game draws it. Bosses, furniture and things that pass for a chest stay as they are. */
+export function growSmall(model, type, body) {
+    if (isBoss(type) || type.prop || type.disguise || type.double || type.look === 'largeMimic') return model;
+    const id = `${type.key}|${body}`;
+    if (!growths.has(id)) {
+        const size = boundsOf(model.group).getSize(new THREE.Vector3());
+        growths.set(id, growthFor(Math.max(size.x, size.y, size.z, 0.1)));
+    }
+    const growth = growths.get(id);
+    if (growth === 1) return model;
+    for (const part of model.group.children) {
+        part.position.multiplyScalar(growth);
+        if (part.name !== HEALTH_BAR) part.scale.multiplyScalar(growth);
     }
     return model;
 }

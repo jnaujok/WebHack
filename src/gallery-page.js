@@ -12,7 +12,7 @@ import { bandFor, startsBand } from './depth-bands.js';
 import { generatedModelPaths, generatedMonsterPaths } from './generated-characters.js';
 import { preloadModels } from './models.js';
 /* global showProblem */ // gallery.html
-import { createTypeModel, ownModelPaths, MONSTER_MODEL_PATHS, setHeadFit, HEAD_FIT_PATH } from './monsters.js';
+import { createTypeModel, boundsOf, ownModelPaths, MONSTER_MODEL_PATHS, setHeadFit, HEAD_FIT_PATH } from './monsters.js';
 
 const TURN_SPEED = 0.45; // radians a second
 const REPEAT_EVERY = 2.2; // seconds between blows, or flinches, when that is what they are all doing
@@ -73,25 +73,6 @@ for (const { depth, monsters } of monstersByFloor()) {
 }
 
 // ---- The monsters ----
-
-/** The space a posed monster takes up, without its hidden health bar: a THREE.Box3 in world space. */
-function boundsOf(object) {
-    const bounds = new THREE.Box3();
-    const box = new THREE.Box3();
-    object.updateMatrixWorld(true);
-    object.traverseVisible((o) => {
-        if (!o.isMesh) return;
-        if (o.isSkinnedMesh) {
-            o.computeBoundingBox(); // as posed now
-            box.copy(o.boundingBox);
-        } else {
-            if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
-            box.copy(o.geometry.boundingBox);
-        }
-        bounds.union(box.applyMatrix4(o.matrixWorld));
-    });
-    return bounds;
-}
 
 function makeModel(type, body) {
     const model = createTypeModel(type, body);

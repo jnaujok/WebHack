@@ -329,7 +329,7 @@ export const heroSheetMethods = {
             else if (state.ready) next = 'Ready — train at the Training Guild';
             else next = `Practise (${skill.use})`;
             const missing = missingPrerequisites(skill, state.level + 1, hero.scores, hero);
-            if (state.level < skill.maxLevel && missing.length) next += ` · needs ${missing.join(', ')}`;
+            if (state.level < skill.maxLevel && missing.length) next += state.level ? ` · costs more without ${missing.join(', ')}` : ` · needs ${missing.join(', ')}`;
             row.append(el('td', '', skill.name), el('td', '', String(state.level)), el('td', '', String(state.checks)), el('td', state.ready ? 'ready' : '', next));
             skills.append(row);
         }

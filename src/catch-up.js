@@ -19,7 +19,7 @@ export function catchUp(hero, depth) {
     const summary = { floors, skills: [], armor: null, light: null, money: 0, potions: 0, vigor: 0, boxes: 0 };
 
     // Training: the weapon and dodging come on fastest (a level every two floors), anything else
-    // the hero knows a level every three, as far as their scores allow (the Training Guild's rule).
+    // the hero knows a level every three, as far as their scores allow without the Training Guild's dearer lessons.
     const weaponSkill = weaponOf(hero).skill;
     if (!hero.skills.dodging && floors >= 2 && canLearn(hero, 'dodging', 1)) hero.skills.dodging = { level: 0, checks: 0, ready: false };
     for (const [key, state] of Object.entries(hero.skills)) {

@@ -8,6 +8,7 @@ import {
     CALTROPS_BAG,
     ROPE,
     trainingCost,
+    scoreShortfall,
     missingPrerequisites,
     skillState,
     skillSlots,
@@ -226,7 +227,7 @@ export function shopOffers(hero, depth = 1, stall = 'all') {
     }
 
     // Skills: learning a new one (level 1) costs skill slots; raising one needs readiness (by use).
-    // Both need the next level's prerequisites and the price of the months of instruction.
+    // Learning needs the skill's prerequisites; raising costs more when the scores fall short of them.
     const freeSlots = skillSlots(hero.scores) - slotsUsed(hero);
     // Weapon skills are only taught for the weapon the hero carries.
     const weaponSkills = new Set(['longSword', ...Object.keys(SKILLS).filter((k) => SKILLS[k].weaponSkill)]);
@@ -236,12 +237,12 @@ export function shopOffers(hero, depth = 1, stall = 'all') {
         if (target > skill.maxLevel) continue;
         if (weaponSkills.has(key) && state.level === 0 && weaponOf(hero).skill !== key) continue;
         const learning = state.level === 0;
-        const price = trainingCost(skill, target);
         const missing = missingPrerequisites(skill, target, hero.scores, hero);
+        const price = trainingCost(skill, target, learning ? 0 : scoreShortfall(skill, target, hero.scores));
         let reason = null;
         if (learning && freeSlots < skill.slots) reason = `Needs ${skill.slots} free skill slots (you have ${freeSlots})`;
         else if (!learning && !state.ready) reason = `Not ready — keep practising (${state.checks} uses so far)`;
-        else if (missing.length) reason = `Requires ${missing.join(', ')}`;
+        else if (learning && missing.length) reason = `Requires ${missing.join(', ')}`;
         else if (!affordable(price)) reason = 'Not enough money';
         const months = skill.monthsPerLevel * target;
         const study = months < 1 ? `${Math.round(months * 4)} weeks` : `${months} months`;
@@ -250,7 +251,7 @@ export function shopOffers(hero, depth = 1, stall = 'all') {
             name: learning ? `Learn ${skill.short}` : `Train ${skill.short} to level ${target}`,
             description: learning
                 ? `${skill.summary ?? skill.name} (${skill.slots} skill slot${skill.slots > 1 ? 's' : ''}, ${study} of instruction.)`
-                : `${study} of instruction in ${skill.name}.`,
+                : `${study} of instruction in ${skill.name}.${missing.length ? ` Dearer for you: it suits ${missing.join(', ')}.` : ''}`,
             price,
             available: reason === null,
             reason,

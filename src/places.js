@@ -222,7 +222,7 @@ export const placeMethods = {
         this.updateHud();
     },
 
-    // Chapter 21: compare floor(uses / level^2) with a d20 for every skill not yet ready.
+    // Chapter 21: compare the uses (advancementRoll) with a d20 for every skill not yet ready.
     rollAdvancement() {
         for (const [key, skill] of Object.entries(SKILLS)) {
             const state = this.hero.skills[key]; // undefined for skills not yet learned

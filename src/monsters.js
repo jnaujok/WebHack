@@ -1449,6 +1449,11 @@ const GENERATED_GEAR = {
     flyingSkull: { float: 1.1 }, // a skull at head height
     windingSheet: { float: 0.05 }, // a shroud whose hem just clears the floor
     corpseCandle: { float: 0.25 },
+    wailingShade: { float: 0.1 },
+    staticGhost: { float: 0.1 },
+    shardling: { float: 0.2 },
+    lanternFish: { float: 0.3 },
+    snowWisp: { float: 0.4 },
 };
 const SWORD_IMPACT = 0.45; // seconds into Sword_Attack when the blade comes down (measured from the hand's path)
 const WALK_SPEED = 1.5; // m/s the Walk_Loop clip covers for a human-sized character

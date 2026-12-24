@@ -2,6 +2,7 @@
 // themed-monsters.js until generated ones arrive. The reflection, stagehand, turnkey, old lag and
 // ice troll are kit characters instead (RIGGED in monsters.js).
 import * as THREE from 'three';
+import { phong } from './render/surfaces.js';
 import { modelKit } from './themed-monsters.js';
 
 export function deepBuilders(tools) {
@@ -220,7 +221,7 @@ export function deepBuilders(tools) {
 
         // ---- The Hall of Mirrors ----
         shardling(body) {
-            const glass = new THREE.MeshPhongMaterial({ color: 0xc8dcf8, emissive: 0x405878, transparent: true, opacity: 0.85, shininess: 160, specular: 0xffffff, flatShading: true });
+            const glass = phong({ color: 0xc8dcf8, emissive: 0x405878, transparent: true, opacity: 0.85, shininess: 160, specular: 0xffffff, flatShading: true });
             const swarm = joint(body, 0, 0.75, 0);
             const shards = Array.from({ length: 12 }, (_, k) => {
                 const shard = part(swarm, new THREE.OctahedronGeometry(0.09 + (k % 4) * 0.035, 0), glass);

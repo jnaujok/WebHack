@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { installSurfaces, lambert as matte } from './render/surfaces.js';
+import { Pipeline } from './render/pipeline.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { HERO_MODEL_PATHS } from './player.js';
 import { MONSTER_MODEL_PATHS, floorMonsterModelPaths, setHeadFit, HEAD_FIT_PATH } from './monsters.js';
@@ -85,7 +87,8 @@ class FloorMap {
         this.audio = audio ?? createAudio(); // the loading screen may have started it already
         this.scene = new THREE.Scene();
         this.camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
-        this.renderer = new THREE.WebGLRenderer({ antialias: true });
+        // No anti-aliasing on the canvas itself: the pipeline (render/pipeline.js) draws the scene off screen and does its own.
+        this.renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
 
         this.heldKeys = [];
         this.lastFrame = performance.now();
@@ -105,8 +108,6 @@ class FloorMap {
     }
 
     init(container) {
-        this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-        this.renderer.setSize(window.innerWidth, window.innerHeight);
         container.appendChild(this.renderer.domElement);
 
         this.controls = new OrbitControls(this.camera, this.renderer.domElement);
@@ -122,15 +123,20 @@ class FloorMap {
         this.ambient = new THREE.HemisphereLight(AMBIENT_DARK.sky, AMBIENT_DARK.ground, AMBIENT_DARK.intensity);
         this.ambientLit = 0; // 0 = dark, 1 = inside a torch-lit room (eased)
         this.scene.add(this.ambient);
+        // The frame is drawn by the pipeline: high dynamic range, lit by an environment image in the
+        // ambient light's colours, then anti-aliased, blurred by motion, bloomed and tone mapped.
+        this.pipeline = new Pipeline(this.renderer, this.scene, this.camera, { ambient: this.ambient, search: location.search });
+        this.pipeline.rebuild();
+        this.pipeline.onLevel = () => this.updateGraphicsLabel();
         // Seen from outside, a torch-lit room glows: a fill light hangs over the nearest one in view.
         this.roomFill = new THREE.PointLight(0xffb070, 0, 1, 0);
         this.scene.add(this.roomFill);
 
         // Map materials are shared by every level.
         this.materials = {
-            floor: new THREE.MeshLambertMaterial({ map: this.loadTexture('/floor-texture.jpg') }),
-            wall: new THREE.MeshLambertMaterial({ map: this.loadTexture('/wall-texture.jpg') }),
-            door: new THREE.MeshLambertMaterial({ map: this.loadTexture('/door-texture.jpg') }),
+            floor: matte({ map: this.loadTexture('/floor-texture.jpg') }),
+            wall: matte({ map: this.loadTexture('/wall-texture.jpg') }),
+            door: matte({ map: this.loadTexture('/door-texture.jpg') }),
         };
 
         // The merchant's lantern: a permanent light (so the light count never changes and shaders
@@ -147,7 +153,7 @@ class FloorMap {
         window.addEventListener('resize', () => {
             this.camera.aspect = window.innerWidth / window.innerHeight;
             this.camera.updateProjectionMatrix();
-            this.renderer.setSize(window.innerWidth, window.innerHeight);
+            this.pipeline.rebuild();
         });
 
         window.addEventListener('keydown', (e) => this.onKeyDown(e));
@@ -245,6 +251,8 @@ class FloorMap {
         document.getElementById('creation-load').addEventListener('click', () => this.toggleMenu(true));
         document.getElementById('menu-resume').addEventListener('click', () => this.toggleMenu(false));
         document.getElementById('menu-new').addEventListener('click', () => this.newGame());
+        document.getElementById('menu-graphics')?.addEventListener('click', () => this.cycleGraphics());
+        this.updateGraphicsLabel();
         this.dom.menuSlots.addEventListener('click', (e) => {
             const button = e.target.closest('button[data-slot]');
             if (!button) return;
@@ -275,6 +283,7 @@ class FloorMap {
             this.updateSoundLabel();
             return;
         }
+        if (e.code === 'KeyG' && !e.ctrlKey && !e.metaKey && !e.altKey && !e.target?.closest?.('input, textarea, select')) return this.cycleGraphics();
         if (this.menuOpen) {
             if (e.code === 'Escape') this.toggleMenu(false);
             return;
@@ -344,6 +353,18 @@ class FloorMap {
         if (!this.move) this.tryMove(...DIRECTIONS[e.code]); // respond to quick taps too
     }
 
+    // G, or the menu's Graphics button: automatic, low, medium, high, ultra.
+    cycleGraphics() {
+        const name = this.pipeline.cycle();
+        this.updateGraphicsLabel();
+        this.showToast(`Graphics: ${name}`, this.pipeline.governor.choice === 'auto' ? 'Lowers itself if the game runs slowly.' : 'Press G to change.');
+    }
+
+    updateGraphicsLabel() {
+        const button = document.getElementById('menu-graphics');
+        if (button) button.textContent = `Graphics: ${this.pipeline.levelName}`;
+    }
+
     loadTexture(url) {
         const texture = new THREE.TextureLoader().load(url);
         texture.colorSpace = THREE.SRGBColorSpace;
@@ -355,6 +376,7 @@ class FloorMap {
         const now = performance.now();
         const dt = Math.min((now - this.lastFrame) / 1000, 0.1);
         this.lastFrame = now;
+        this.pipeline.tick();
 
         // The world stands still while trading or moving between levels. Not in the shared dungeon:
         // nobody can pause it for everyone, so only the stairs and making a character stop the clock.
@@ -410,7 +432,7 @@ class FloorMap {
         this.updateSeeThrough();
         this.updateHint();
         this.warmUpStep();
-        this.renderer.render(this.scene, this.camera);
+        this.pipeline.render(dt);
     }
 }
 
@@ -443,6 +465,7 @@ for (const name of HERO_STATE_FIELDS) {
 // where the browser allows autoplay; otherwise the browser holds it until the first touch, click or key
 // press, which the Enter button usually is. iOS only counts the end of a touch (or a click) as
 // permission, so listen for those as well as pointerdown.
+installSurfaces(); // before any model loads: from here on every material is a physically based surface
 const audio = createAudio();
 audio.setLoadingTheme(true);
 const titleScreen = document.getElementById('loading');
@@ -489,7 +512,8 @@ function startGame() {
     for (const type of UNLOCK_EVENTS) window.removeEventListener(type, startLoadingMusic);
     clearInterval(loadingSoundTimer);
     audio.setLoadingTheme(false); // fades out; the dungeon's own music takes over
-    new FloorMap(document.getElementById('container'), audio);
+    const game = new FloorMap(document.getElementById('container'), audio);
+    if (new URLSearchParams(location.search).has('debug')) window.webhack = game; // for looking around from the console
     titleScreen?.classList.add('leaving');
     setTimeout(() => titleScreen?.remove(), 700);
 }

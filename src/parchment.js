@@ -307,6 +307,7 @@ export function createParchmentMap({ dungeon, plan, squareSize, pixelsPerSquare 
     );
     mesh.position.y = 0.01;
     mesh.renderOrder = -1;
+    mesh.userData.solid = true; // in the renderer's depth and velocity pass, so the map stays sharp while the camera moves
 
     const drawn = new Set(); // squares already on the map (floor and the rock around it)
     const itemsDrawn = new Map(); // "i,j" -> what was drawn there, to notice items picked up

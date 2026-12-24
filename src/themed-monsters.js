@@ -3,11 +3,12 @@
 // monsters.js, which hands over its building blocks, and returns { height, weapon?, idle(time, body, walk) }.
 // Water creatures are built round the bottom of their pool (y = 0): the surface is about 0.3 m up.
 import * as THREE from 'three';
+import { phong, lambert as matte } from './render/surfaces.js';
 
 /** The shapes shared by the themed monsters here and in deep-models.js, made from monsters.js's building blocks. */
 export function modelKit({ part, joint, lambert, glow }) {
-    const shine = (color, extra = {}) => new THREE.MeshPhongMaterial({ color, shininess: 90, specular: 0x888888, ...extra });
-    const ghostly = (color, opacity) => new THREE.MeshLambertMaterial({ color, emissive: color, emissiveIntensity: 0.35, transparent: true, opacity, depthWrite: false, side: THREE.DoubleSide });
+    const shine = (color, extra = {}) => phong({ color, shininess: 90, specular: 0x888888, ...extra });
+    const ghostly = (color, opacity) => matte({ color, emissive: color, emissiveIntensity: 0.35, transparent: true, opacity, depthWrite: false, side: THREE.DoubleSide });
     const eyes = (parent, color, { x, y, z, r }) => [-1, 1].map((side) => part(parent, new THREE.SphereGeometry(r, 8, 6), glow(color), side * x, y, z));
 
     /**
@@ -390,7 +391,7 @@ export function themedBuilders(tools) {
         // Jellyfish: a bell a metre across, riding high in the water, trailing threads.
         jellyfish(body) {
             const bell = joint(body, 0, 0.75, 0);
-            const skin = new THREE.MeshPhongMaterial({ color: 0xc090f0, emissive: 0x4a2070, transparent: true, opacity: 0.6, shininess: 100, specular: 0xffffff, side: THREE.DoubleSide, depthWrite: false });
+            const skin = phong({ color: 0xc090f0, emissive: 0x4a2070, transparent: true, opacity: 0.6, shininess: 100, specular: 0xffffff, side: THREE.DoubleSide, depthWrite: false });
             part(bell, new THREE.SphereGeometry(0.42, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2), skin).scale.y = 0.8;
             part(bell, new THREE.SphereGeometry(0.17, 12, 8), glow(0xf0b0ff), 0, 0.1, 0).scale.y = 0.6;
             const threads = Array.from({ length: 12 }, (_, k) => {
@@ -553,7 +554,7 @@ export function themedBuilders(tools) {
         // Stained glass golem: a saint out of a window, leaded panes and all, lit from inside.
         glassGolem(body) {
             const lead = lambert(0x24242a);
-            const pane = (color) => new THREE.MeshPhongMaterial({ color, emissive: color, emissiveIntensity: 0.45, transparent: true, opacity: 0.85, shininess: 120, specular: 0xffffff, flatShading: true });
+            const pane = (color) => phong({ color, emissive: color, emissiveIntensity: 0.45, transparent: true, opacity: 0.85, shininess: 120, specular: 0xffffff, flatShading: true });
             const [blue, red, gold, green, white] = [0x2858d0, 0xc82840, 0xf0b830, 0x20905a, 0xe8e0d0].map(pane);
             // A block of glass with lead along its edges.
             const glass = (parent, [w, h, d], material, x, y, z) => {

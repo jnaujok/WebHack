@@ -3,6 +3,7 @@
 // Merchants, their wares and the guild doorway use Quaternius models at their authored
 // (real-world) size when loaded; the stairs, traps and fallbacks are built from primitives.
 import * as THREE from 'three';
+import { phong, lambert as matte } from './render/surfaces.js';
 import { THEME_PIECES } from './theme-pieces.js';
 import { getModel, getAnimations, attachSkinned, trimToBones, isLoaded, characterClips, ANIMATION_LIBRARY } from './models.js';
 
@@ -58,7 +59,7 @@ export const PROP_MODEL_PATHS = [
     ]),
 ];
 
-const lambert = (color, extra = {}) => new THREE.MeshLambertMaterial({ color, ...extra });
+const lambert = (color, extra = {}) => matte({ color, ...extra });
 
 function part(parent, geometry, material, x = 0, y = 0, z = 0) {
     const mesh = new THREE.Mesh(geometry, material);
@@ -70,7 +71,7 @@ function part(parent, geometry, material, x = 0, y = 0, z = 0) {
 /** Iron bars over the stairwell with a red glow: the way down is shut while the boss lives. */
 export function createStairsSeal(squareSize) {
     const group = new THREE.Group();
-    const iron = lambert(0x3a3d44);
+    const iron = lambert(0x3a3d44, { metalness: 0.85, roughness: 0.55 });
     const half = squareSize / 2;
     for (let k = 0; k < 5; k++) {
         const at = -half + ((k + 0.5) * squareSize) / 5;
@@ -252,7 +253,7 @@ function createProceduralMerchant() {
     const robe = lambert(0x2c3e8c);
     const skin = lambert(0xd9a07a);
     const leather = lambert(0x6b4423);
-    const gold = new THREE.MeshPhongMaterial({ color: 0xe0b030, emissive: 0x3a2800, shininess: 80 });
+    const gold = phong({ metalness: 0.85, color: 0xe0b030, emissive: 0x3a2800, shininess: 80 });
 
     // Rug and chest of wares
     part(group, new THREE.PlaneGeometry(1.7, 1.3).rotateX(-Math.PI / 2), lambert(0x6a1a1a), 0, 0.01, 0.1);
@@ -363,7 +364,7 @@ export function createTrapModel() {
 /** A small four-pointed caltrop, used for the thrown projectile. */
 export function createCaltropModel() {
     const group = new THREE.Group();
-    const metal = new THREE.MeshPhongMaterial({ color: 0x9aa0a8, shininess: 80 });
+    const metal = phong({ metalness: 0.85, color: 0x9aa0a8, shininess: 80 });
     for (const axis of [[0, 0, 0], [Math.PI / 2, 0, 0], [0, 0, Math.PI / 2]]) {
         const spike = part(group, new THREE.CylinderGeometry(0.005, 0.03, 0.24, 6), metal);
         spike.rotation.set(...axis);
@@ -374,7 +375,7 @@ export function createCaltropModel() {
 
 // ---- Room dressing (see decor.js) ----
 
-const stone = (color = 0x8a8680) => new THREE.MeshLambertMaterial({ color });
+const stone = (color = 0x8a8680) => matte({ color });
 
 /** Small dressing pieces built from primitives, at real sizes. Returns { group, update? }. */
 function createProcPiece(kind) {
@@ -390,7 +391,7 @@ function createProcPiece(kind) {
         [-0.18, 0, 0.18].forEach((x) => part(group, new THREE.BoxGeometry(0.05, 0.54, 0.05), lambert(0x2c2c30), x, 0.45, 0.54));
         update = (dt, time) => coals.color.setHSL(0.05, 1, 0.42 + 0.07 * Math.sin(time * 4));
     } else if (kind === 'ingots') {
-        const metal = new THREE.MeshPhongMaterial({ color: 0x9a6a3a, shininess: 70, specular: 0xffd0a0 });
+        const metal = phong({ metalness: 0.85, color: 0x9a6a3a, shininess: 70, specular: 0xffd0a0 });
         [[-0.22, 0.07, 0], [0, 0.07, 0], [0.22, 0.07, 0], [-0.11, 0.2, 0], [0.11, 0.2, 0], [0, 0.33, 0]].forEach(([x, y, z]) => part(group, new THREE.BoxGeometry(0.19, 0.12, 0.5), metal, x, y, z));
     } else if (kind === 'coffin') {
         const wood = lambert(0x3a2418);
@@ -421,7 +422,7 @@ function createProcPiece(kind) {
             r.rotation.set(k, k * 2, 0);
         }
     } else if (kind === 'puddle') {
-        const water = new THREE.MeshPhongMaterial({ color: 0x1a2630, shininess: 120, specular: 0x8899aa, transparent: true, opacity: 0.85 });
+        const water = phong({ color: 0x1a2630, shininess: 120, specular: 0x8899aa, transparent: true, opacity: 0.85 });
         const puddle = part(group, new THREE.CircleGeometry(0.5, 20).rotateX(-Math.PI / 2), water, 0, 0.015, 0);
         puddle.scale.set(1, 1, 0.7);
     } else if (kind === 'fountain') {
@@ -434,7 +435,7 @@ function createProcPiece(kind) {
         part(group, new THREE.CylinderGeometry(0.95, 0.95, 0.05, 8), carved, 0, 0.03, 0);
         part(group, new THREE.CylinderGeometry(0.14, 0.2, 1.1, 8), carved, 0, 0.55, 0);
         part(group, new THREE.CylinderGeometry(0.42, 0.3, 0.14, 8), carved, 0, 1.1, 0);
-        const waterMaterial = new THREE.MeshPhongMaterial({ color: 0x3a6a8a, transparent: true, opacity: 0.8, shininess: 120, specular: 0xffffff, emissive: 0x0a1820 });
+        const waterMaterial = phong({ color: 0x3a6a8a, transparent: true, opacity: 0.8, shininess: 120, specular: 0xffffff, emissive: 0x0a1820 });
         const pool = part(group, new THREE.CircleGeometry(0.86, 24).rotateX(-Math.PI / 2), waterMaterial, 0, 0.42, 0);
         const top = part(group, new THREE.CircleGeometry(0.38, 16).rotateX(-Math.PI / 2), waterMaterial, 0, 1.18, 0);
         const spray = Array.from({ length: 28 }, (_, k) => {
@@ -474,7 +475,7 @@ export function createDecorProp(piece) {
 export function createBelt(squares) {
     const group = new THREE.Group();
     const length = squares * 2;
-    const iron = lambert(0x3a3c42);
+    const iron = lambert(0x3a3c42, { metalness: 0.85, roughness: 0.55 });
     part(group, new THREE.BoxGeometry(1.7, 0.05, length), lambert(0x1c1c20), 0, 0.03, length / 2 - 1);
     [-1, 1].forEach((side) => part(group, new THREE.BoxGeometry(0.12, 0.14, length), lambert(0xc89020), side * 0.9, 0.07, length / 2 - 1));
     const count = squares * 4;
@@ -519,7 +520,7 @@ export function createPoolWater() {
     const group = new THREE.Group();
     const water = new THREE.Mesh(
         new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2),
-        new THREE.MeshPhongMaterial({ color: 0x24485a, transparent: true, opacity: 0.72, shininess: 140, specular: 0xaaccdd, emissive: 0x061218, depthWrite: false })
+        phong({ color: 0x24485a, transparent: true, opacity: 0.72, shininess: 140, specular: 0xaaccdd, emissive: 0x061218, depthWrite: false })
     );
     group.add(water);
     let time = Math.random() * 10;
@@ -582,8 +583,8 @@ export function createMoldPatches(size) {
     const MOST = 400;
     const TUFTS = 5;
     const group = new THREE.Group();
-    const mats = new THREE.InstancedMesh(new THREE.CircleGeometry(size * 0.72, 9).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color: 0x6e6a34, transparent: true, opacity: 0.8, depthWrite: false }), MOST);
-    const tufts = new THREE.InstancedMesh(new THREE.SphereGeometry(0.15, 7, 5), new THREE.MeshLambertMaterial({ color: 0xa8a050, emissive: 0x1c1a08 }), MOST * TUFTS);
+    const mats = new THREE.InstancedMesh(new THREE.CircleGeometry(size * 0.72, 9).rotateX(-Math.PI / 2), matte({ color: 0x6e6a34, transparent: true, opacity: 0.8, depthWrite: false }), MOST);
+    const tufts = new THREE.InstancedMesh(new THREE.SphereGeometry(0.15, 7, 5), matte({ color: 0xa8a050, emissive: 0x1c1a08 }), MOST * TUFTS);
     mats.frustumCulled = tufts.frustumCulled = false; // their bounds are those of a single square
     group.add(mats, tufts);
     group.show = (spots) => {
@@ -610,14 +611,14 @@ export function createMoldPatches(size) {
 /** A plate of spikes in the floor. raise(up) puts them up or flat, and update(dt) moves them there. */
 export function createSpikePlate(size) {
     const group = new THREE.Group();
-    const iron = lambert(0x2c2e34);
+    const iron = lambert(0x2c2e34, { metalness: 0.85, roughness: 0.55 });
     part(group, new THREE.BoxGeometry(size * 0.86, 0.04, size * 0.86), iron, 0, 0.03, 0);
-    const rim = new THREE.MeshLambertMaterial({ color: 0x8a2420, emissive: 0x3a0804 });
+    const rim = matte({ color: 0x8a2420, emissive: 0x3a0804 });
     for (const [x, z, w, d] of [[0, 1, 1, 0], [0, -1, 1, 0], [1, 0, 0, 1], [-1, 0, 0, 1]]) {
         part(group, new THREE.BoxGeometry(w ? size * 0.9 : 0.07, 0.06, d ? size * 0.9 : 0.07), rim, x * size * 0.43, 0.04, z * size * 0.43);
     }
     const spikes = new THREE.Group();
-    const steel = new THREE.MeshPhongMaterial({ color: 0xc8d0dc, shininess: 90, specular: 0xffffff });
+    const steel = phong({ metalness: 0.85, color: 0xc8d0dc, shininess: 90, specular: 0xffffff });
     for (let k = 0; k < 16; k++) part(spikes, new THREE.ConeGeometry(0.085, 0.55, 6).translate(0, 0.27, 0), steel, ((k % 4) - 1.5) * size * 0.2, 0.04, (Math.floor(k / 4) - 1.5) * size * 0.2);
     group.add(spikes);
     let up = false;
@@ -648,7 +649,7 @@ export function createIce(size) {
 export function createFelt(size, color) {
     const group = new THREE.Group();
     part(group, new THREE.PlaneGeometry(size, size).rotateX(-Math.PI / 2), lambert(0x8a6a28), 0, 0.012, 0);
-    const cloth = new THREE.MeshLambertMaterial({ color: FELT_COLORS[color] });
+    const cloth = matte({ color: FELT_COLORS[color] });
     part(group, new THREE.PlaneGeometry(size * 0.93, size * 0.93).rotateX(-Math.PI / 2), cloth, 0, 0.022, 0);
     // Once a color is called the winning squares shine and the others go dark.
     group.light = (state) => {
@@ -661,7 +662,7 @@ export function createFelt(size, color) {
 /** A haunch of meat with the bone still in it, lying on its side. */
 export function createHaunch() {
     const group = new THREE.Group();
-    const meat = part(group, new THREE.SphereGeometry(0.24, 14, 10), new THREE.MeshPhongMaterial({ color: 0xc0483a, shininess: 40, specular: 0x6a3028, emissive: 0x300806 }), 0.06, 0, 0);
+    const meat = part(group, new THREE.SphereGeometry(0.24, 14, 10), phong({ color: 0xc0483a, shininess: 40, specular: 0x6a3028, emissive: 0x300806 }), 0.06, 0, 0);
     meat.scale.set(1.35, 0.85, 0.95);
     part(group, new THREE.SphereGeometry(0.15, 10, 8), lambert(0xf0d8c0), 0.32, 0, 0).scale.set(0.5, 0.9, 1);
     const bone = lambert(0xf4ecd8);
@@ -723,8 +724,8 @@ export function createCracks(size) {
 /** The union's megaphone, pointing forward, with a ring of light around it so that it can be found. */
 export function createMegaphone() {
     const group = new THREE.Group();
-    const red = new THREE.MeshPhongMaterial({ color: 0xe03828, shininess: 60, emissive: 0x501008 });
-    const white = new THREE.MeshPhongMaterial({ color: 0xf4f0e8, shininess: 60, emissive: 0x3a3834, side: THREE.DoubleSide });
+    const red = phong({ color: 0xe03828, shininess: 60, emissive: 0x501008 });
+    const white = phong({ color: 0xf4f0e8, shininess: 60, emissive: 0x3a3834, side: THREE.DoubleSide });
     part(group, new THREE.CylinderGeometry(0.07, 0.26, 0.55, 18, 1, true).rotateX(-Math.PI / 2), white, 0, 0, 0.15);
     part(group, new THREE.CylinderGeometry(0.09, 0.09, 0.22, 14).rotateX(Math.PI / 2), red, 0, 0, -0.2);
     part(group, new THREE.TorusGeometry(0.26, 0.03, 8, 24), red, 0, 0, 0.42);

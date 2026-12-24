@@ -3,11 +3,12 @@
 // wall has its back to -z and faces +z into the room; its origin is on the floor, or at the height
 // decor.js hangs it.
 import * as THREE from 'three';
+import { phong, lambert as matte } from './render/surfaces.js';
 
-const matt = (color, extra = {}) => new THREE.MeshLambertMaterial({ color, ...extra });
-const shiny = (color, extra = {}) => new THREE.MeshPhongMaterial({ color, shininess: 90, specular: 0x999999, ...extra });
+const matt = (color, extra = {}) => matte({ color, ...extra });
+const shiny = (color, extra = {}) => phong({ color, shininess: 90, specular: 0x999999, ...extra });
 const bright = (color, extra = {}) => new THREE.MeshBasicMaterial({ color, ...extra });
-const clear = (color, opacity, extra = {}) => new THREE.MeshPhongMaterial({ color, transparent: true, opacity, shininess: 110, specular: 0xffffff, ...extra });
+const clear = (color, opacity, extra = {}) => phong({ color, transparent: true, opacity, shininess: 110, specular: 0xffffff, ...extra });
 const BOTH = { side: THREE.DoubleSide };
 
 function part(parent, geometry, material, x = 0, y = 0, z = 0) {

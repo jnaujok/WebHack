@@ -4,6 +4,7 @@
 // nothing sparkles over the unexplored dark. Cosmetic: uses Math.random, never the floor's seed.
 import * as THREE from 'three';
 import { SQUARE_SIZE, WALL_HEIGHT } from './shared.js';
+import { softDot } from './render/surfaces.js';
 
 const REACH = 8; // metres from the hero, each way, that the motes fill
 const HIDDEN_Y = -1000;
@@ -17,7 +18,8 @@ export const atmosphereMethods = {
         geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
         const points = new THREE.Points(
             geometry,
-            new THREE.PointsMaterial({ color: motes.color, size: motes.size, transparent: true, opacity: motes.opacity, blending: THREE.AdditiveBlending, depthWrite: false })
+            // Soft round specks, a little larger and fainter than the hard squares they replace.
+            new THREE.PointsMaterial({ color: motes.color, map: softDot(), size: motes.size * 1.5, transparent: true, opacity: motes.opacity * 0.6, blending: THREE.AdditiveBlending, depthWrite: false })
         );
         points.frustumCulled = false; // they move every frame; the box always surrounds the camera's target
         points.renderOrder = 2;

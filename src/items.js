@@ -4,6 +4,7 @@
 // camera, so instead of enlarging them they glow: their own colours lit up, a soft halo and a pool
 // of light on the floor, gently pulsing.
 import * as THREE from 'three';
+import { phong, lambert as matte } from './render/surfaces.js';
 import { getModel, isLoaded } from './models.js';
 import { POTIONS, POTION_MODEL_PATHS } from './potions.js';
 
@@ -15,7 +16,7 @@ const LARGE_PILE = 100; // copper pieces and up show the bigger pile
 /** The files pick-ups need, for preloading. */
 export const ITEM_MODEL_PATHS = [...new Set([POTION_MODEL, SMALL_PILE_MODEL, LARGE_PILE_MODEL, ...POTION_MODEL_PATHS])];
 
-const glass = new THREE.MeshPhongMaterial({
+const glass = phong({
     color: 0xcfe8ff,
     transparent: true,
     opacity: 0.35,
@@ -23,9 +24,10 @@ const glass = new THREE.MeshPhongMaterial({
     specular: 0xffffff,
     depthWrite: false,
 });
-const potionLiquid = new THREE.MeshLambertMaterial({ color: 0xd01818, emissive: 0x700808 });
-const cork = new THREE.MeshLambertMaterial({ color: 0x8a6a40 });
-const goldMaterial = new THREE.MeshPhongMaterial({
+const potionLiquid = matte({ color: 0xd01818, emissive: 0x700808 });
+const cork = matte({ color: 0x8a6a40 });
+const goldMaterial = phong({
+    metalness: 0.9,
     color: 0xe0b030,
     emissive: 0x4a3200,
     shininess: 90,
@@ -171,9 +173,9 @@ export function createSwitchModel() {
         content.add(mesh);
         return mesh;
     };
-    add(new THREE.BoxGeometry(0.34, 0.46, 0.06), new THREE.MeshPhongMaterial({ color: 0xc89a40, shininess: 80, emissive: 0x3a2808 }), 0.25);
-    add(new THREE.BoxGeometry(0.14, 0.24, 0.05), new THREE.MeshPhongMaterial({ color: 0x18181c, shininess: 30 }), 0.25, 0.04);
-    add(new THREE.CylinderGeometry(0.035, 0.045, 0.2, 12), new THREE.MeshPhongMaterial({ color: 0xe02818, shininess: 90, emissive: 0x801008 }), 0.33, 0.13).rotation.x = Math.PI / 4;
+    add(new THREE.BoxGeometry(0.34, 0.46, 0.06), phong({ color: 0xc89a40, shininess: 80, emissive: 0x3a2808 }), 0.25);
+    add(new THREE.BoxGeometry(0.14, 0.24, 0.05), phong({ color: 0x18181c, shininess: 30 }), 0.25, 0.04);
+    add(new THREE.CylinderGeometry(0.035, 0.045, 0.2, 12), phong({ color: 0xe02818, shininess: 90, emissive: 0x801008 }), 0.33, 0.13).rotation.x = Math.PI / 4;
     return animatedItem(content, { spin: 1, bob: 0.05, baseY: 0.45, scale: 1.5, glow: { color: 0xdfe8ff, halo: 2.2, height: 0.9, pool: 2.4 } });
 }
 

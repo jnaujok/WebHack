@@ -14,6 +14,7 @@ import { MTLLoader } from 'three/addons/loaders/MTLLoader.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { cappedTexturesPlugin } from './textures.js';
 import { registerGltfTints } from './tint.js';
+import { finishFor, fromKit, surfacesInstalled } from './render/surfaces.js';
 
 export const MODEL_ROOT = '/assets/models/';
 export const ANIMATION_LIBRARY = 'animations/UAL1_Standard.glb';
@@ -37,22 +38,27 @@ async function loadObj(url, onProgress) {
     const scene = await new OBJLoader().setMaterials(materials).setPath(base).loadAsync(`${name}.obj`, onProgress);
     // Blender writes linear colours into .mtl files, but MTLLoader reads them as sRGB, which makes
     // every surface darker than the artist set it. Undo that conversion.
-    scene.traverse((o) => {
-        if (!o.isMesh) return;
-        for (const m of [o.material].flat()) {
+    // The .mtl files hold only a colour per material (Ks 0.5 is just Blender's default export, not a
+    // real shine), so each becomes a physically based material by its name: Wood, Metal, Gold, Wall...
+    const converted = new Map();
+    const convert = (m) => {
+        if (!converted.has(m)) {
             for (const key of ['color', 'emissive']) m[key]?.convertLinearToSRGB();
-            // Ks 0.5 is just Blender's default export, not a real shine; as Phong specular it turns
-            // floors and walls into mirrors with bright highlights. These kits are matte flat colour.
-            m.specular?.setScalar(0.03);
+            converted.set(m, fromKit(m));
         }
+        return converted.get(m);
+    };
+    scene.traverse((o) => {
+        if (o.isMesh) o.material = Array.isArray(o.material) ? o.material.map(convert) : convert(o.material);
     });
     return { scene, animations: [] };
 }
 
-// The dungeon has no environment map (light comes only from torches), and fully metallic PBR surfaces
-// show nothing but reflections, so they would render near-black. Metalness is toned down to keep
-// the kits' metal and gold readable under torchlight.
-const MAX_METALNESS = 0.35;
+// Fully metallic surfaces show nothing but reflections. The game lights them with an environment
+// image (render/environment.js), which is dim, as a dungeon is, so metalness is held a little short
+// of full to keep the kits' metal and gold readable under torchlight. Pages without that image (the
+// Rogues' Gallery, the icon studio) have nothing to reflect at all and tone it down much further.
+const maxMetalness = () => (surfacesInstalled() ? 0.9 : 0.35);
 
 // Textures built from the same decoded image share one Source, so the GPU holds that image once.
 const sourceByImage = new WeakMap();
@@ -64,7 +70,16 @@ function shareSource(texture) {
     else if (source !== texture.source) texture.source = source;
 }
 
-function markShared(scene) {
+// What a model's materials are made of, for their generated surface maps: by the material's name,
+// and failing that by its kit (characters are cloth and skin, the dungeon's own pieces are stone).
+function fallbackFinish(path) {
+    if (path.startsWith('modular-dungeon/')) return 'stone';
+    if (path.startsWith('fantasy-props/') || path.startsWith('rpg-items/')) return 'wood';
+    return 'soft';
+}
+
+function markShared(scene, path = '') {
+    const limit = maxMetalness();
     scene.traverse((object) => {
         if (!object.isMesh) return;
         for (const m of [object.material].flat()) {
@@ -73,7 +88,10 @@ function markShared(scene) {
         object.geometry.userData.shared = true;
         for (const m of [object.material].flat()) {
             m.userData.shared = true;
-            if (m.metalness !== undefined) m.metalness = Math.min(m.metalness, MAX_METALNESS);
+            if (m.metalness === undefined) continue;
+            m.metalness = Math.min(m.metalness, limit);
+            // A material that brings its own normal map keeps it; the rest get a generated one.
+            m.userData.finish ??= m.normalMap ? 'smooth' : finishFor(m.name, { metalness: m.metalness, transparent: m.transparent, fallback: fallbackFinish(path) });
         }
     });
 }
@@ -82,7 +100,7 @@ function loadShared(path, onProgress) {
     if (!pending.has(path)) {
         const url = MODEL_ROOT + path;
         const promise = (path.endsWith('.obj') ? loadObj(url, onProgress) : loadGltf(url, onProgress)).then((model) => {
-            markShared(model.scene);
+            markShared(model.scene, path);
             loaded.set(path, model);
             return model;
         });

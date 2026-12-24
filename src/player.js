@@ -5,6 +5,7 @@
 // generated-characters.js) replaces the kit look when its file is there. Units are metres; the model
 // stands on y = 0 and faces +z.
 import * as THREE from 'three';
+import { phong, lambert as matte, softDot } from './render/surfaces.js';
 import { getModel, isLoaded, attachSkinned, attachAtRest, trimToBones, characterClips, ANIMATION_LIBRARY } from './models.js';
 import {
     generatedHeroPaths, hasGeneratedModel, createGeneratedRig, restPosition, holdInHand, swingPose, staffPose, flinchPose, applyTurns, FALLEN_TURNS, AXIS_X, AXIS_Z,
@@ -72,11 +73,11 @@ export const HERO_MODEL_PATHS = [
 // Both are made with the grip at the origin and the business end along +y, like the sword.
 export function createStaff() {
     const group = new THREE.Group();
-    const wood = new THREE.MeshLambertMaterial({ color: 0x6b4a2a });
+    const wood = matte({ color: 0x6b4a2a });
     const staff = new THREE.Mesh(new THREE.CylinderGeometry(0.019, 0.022, 1.83, 8), wood);
     staff.position.y = 0.45; // held a little below the middle
     group.add(staff);
-    const cap = new THREE.Mesh(new THREE.SphereGeometry(0.035, 10, 8), new THREE.MeshLambertMaterial({ color: 0x8aa0c8, emissive: 0x1a2a50 }));
+    const cap = new THREE.Mesh(new THREE.SphereGeometry(0.035, 10, 8), matte({ color: 0x8aa0c8, emissive: 0x1a2a50 }));
     cap.position.y = 1.36;
     group.add(cap);
     return group;
@@ -108,16 +109,16 @@ function createWarHammer() {
     }
     // A stand-in built to the same measurements, if the model didn't load.
     const group = new THREE.Group();
-    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.018, 0.76, 8), new THREE.MeshLambertMaterial({ color: 0x5a3a1e }));
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.018, 0.76, 8), matte({ color: 0x5a3a1e }));
     shaft.position.y = 0.28;
-    const iron = new THREE.MeshPhongMaterial({ color: 0x7a7f88, shininess: 40, specular: 0x333333 });
+    const iron = phong({ metalness: 0.85, color: 0x7a7f88, shininess: 40, specular: 0x333333 });
     const head = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.11, 0.26), iron); // double-headed
     head.position.y = 0.6;
     group.add(shaft, head);
     return group;
 }
 
-const lambert = (color) => new THREE.MeshLambertMaterial({ color });
+const lambert = (color) => matte({ color });
 const MATERIALS = {
     skin: lambert(0xd9a07a),
     tunic: lambert(0x7a2222),
@@ -126,8 +127,8 @@ const MATERIALS = {
     wood: lambert(0x6b4423),
     beard: lambert(0x5b3a1a),
     eye: lambert(0x1a1a1a),
-    gold: new THREE.MeshPhongMaterial({ color: 0xc9a227, shininess: 60, specular: 0x886622 }),
-    steel: new THREE.MeshPhongMaterial({ color: 0xa0a8b0, shininess: 90, specular: 0x777777 }),
+    gold: phong({ metalness: 0.85, color: 0xc9a227, shininess: 60, specular: 0x886622 }),
+    steel: phong({ metalness: 0.85, color: 0xa0a8b0, shininess: 90, specular: 0x777777 }),
 };
 
 // Shown only where something (a wall) is in front of the player, so they never get lost behind it.
@@ -193,7 +194,8 @@ export function createTorch({ radius }) {
         emberGeometry,
         new THREE.PointsMaterial({
             color: 0xffaa33,
-            size: 0.035,
+            map: softDot(),
+            size: 0.05,
             transparent: true,
             blending: THREE.AdditiveBlending,
             depthWrite: false,

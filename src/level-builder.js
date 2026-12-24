@@ -150,7 +150,7 @@ export const levelMethods = {
                 object.visible = true;
             }
         });
-        this.renderer.compile(this.scene, this.camera);
+        this.pipeline.warm(() => this.renderer.compile(this.scene, this.camera));
         for (const object of hidden) object.visible = false;
         this.queueWarmUp();
     },
@@ -201,7 +201,7 @@ export const levelMethods = {
             object.frustumCulled = false;
             if (count === 0) object.count = 1;
             object.layers.enable(WARM_LAYER);
-            renderer.render(this.scene, this.warmCamera);
+            this.pipeline.warm(() => renderer.render(this.scene, this.warmCamera));
             object.layers.disable(WARM_LAYER);
             object.frustumCulled = culled;
             if (count === 0) object.count = 0;

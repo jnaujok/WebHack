@@ -66,6 +66,8 @@ export const SCORPION_BONES = [
     ...['Left', 'Right'].flatMap((side) => ['', '1', '2', 'Finger'].map((part) => `${side}Claw${part}`)),
     ...legs(4),
 ];
+/** A crab: the scorpion's eight legs and two claws, with no tail. */
+export const CRAB_BONES = SCORPION_BONES.filter((name) => !name.startsWith('Tail'));
 /** A winged insect (guide 4.4): the insect with two three-bone wings. */
 export const WINGED_INSECT_BONES = [...INSECT_BONES, ...['Left', 'Right'].flatMap((side) => ['', '1', '2'].map((n) => `${side}Wing${n}`))];
 /** A mimic (guide 4.4): the bottom's corners, belly and body, a two-piece lid and a six-bone tongue. */
@@ -81,7 +83,7 @@ export const TENTACLED_BONES = ['Hips', 'Head', ...[1, 2, 3, 4, 5, 6, 7, 8].flat
 export const BLOB_BONES = ['Hips', 'Top', 'Bottom', 'LeftSide', 'RightSide', 'FrontSide', 'BackSide'];
 /** Which body plan a skeleton's bone names belong to, and the bones that plan must have. */
 export function bodyPlan(has) {
-    if (has('LeftClaw')) return { plan: 'scorpion', bones: SCORPION_BONES };
+    if (has('LeftClaw')) return has('Tail') ? { plan: 'scorpion', bones: SCORPION_BONES } : { plan: 'crab', bones: CRAB_BONES };
     if (has('LeftLeg4Upper')) return { plan: 'spider', bones: SPIDER_BONES };
     if (has('LeftLeg1Upper') && has('LeftWing')) return { plan: 'wingedInsect', bones: WINGED_INSECT_BONES };
     if (has('LeftLeg1Upper')) return { plan: 'insect', bones: INSECT_BONES };
@@ -341,8 +343,9 @@ export function createGeneratedRig(path) {
     // An insect bites with its jaws; a worm rears and strikes; a tentacled body floats and lashes.
     const { plan, bones: boneNames } = bodyPlan((name) => !!character.getObjectByName(name));
     // Spiders, scorpions and winged insects bite (or sting) and fall over as insects do.
-    const insect = ['insect', 'spider', 'scorpion', 'wingedInsect'].includes(plan);
-    const scorpion = plan === 'scorpion';
+    const insect = ['insect', 'spider', 'scorpion', 'crab', 'wingedInsect'].includes(plan);
+    const scorpion = plan === 'scorpion' || plan === 'crab'; // a crab's claws snap the same way; it has no tail to sting with
+    const crab = plan === 'crab';
     const mimic = plan === 'mimic';
     const worm = plan === 'worm';
     const tentacled = plan === 'tentacled';
@@ -420,6 +423,7 @@ export function createGeneratedRig(path) {
         tentacled,
         blob,
         scorpion,
+        crab,
         mimic,
         // A blob's own Attack clip (it rears up and falls forward), or a mimic's Bite, played once per attack.
         attackAction: once((blob && clip('Attack')) || (mimic && clip('Bite'))),

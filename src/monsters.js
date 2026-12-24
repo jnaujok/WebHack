@@ -1442,9 +1442,13 @@ const RIGGED = {
 // primitive weapon is part of the primitive body).
 const GENERATED_GEAR = {
     skeleton: { weapon: { path: 'fantasy-props/Sword_Bronze.gltf' } }, // its rusty sword
+    tombGuard: { weapon: { path: 'fantasy-props/Sword_Bronze.gltf' } }, // still holding its sword
     // Floaters (the harness's floater body) are modelled on the floor; `float` lifts them (metres).
     floatingEye: { float: 0.85 }, // its middle at about head height, as the built-in eye
     gasSpore: { float: 0.55 },
+    flyingSkull: { float: 1.1 }, // a skull at head height
+    windingSheet: { float: 0.05 }, // a shroud whose hem just clears the floor
+    corpseCandle: { float: 0.25 },
 };
 const SWORD_IMPACT = 0.45; // seconds into Sword_Attack when the blade comes down (measured from the hand's path)
 const WALK_SPEED = 1.5; // m/s the Walk_Loop clip covers for a human-sized character

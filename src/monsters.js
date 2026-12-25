@@ -7,6 +7,7 @@
 import { BOSSES, isBoss } from './bosses.js';
 import { bossOf, rerunFor } from './reruns.js';
 import * as THREE from 'three';
+import { fleshy, rimmed } from './render/living.js';
 import { aglow, phong, lambert as matte } from './render/surfaces.js';
 import { getModel, isLoaded, characterClips, attachSkinned, trimToBones, ANIMATION_LIBRARY } from './models.js';
 import {
@@ -315,7 +316,7 @@ Object.assign(BUILDERS, {
     giantBeetle: (body) => insect(body, { height: 0.7, length: 1.5, shell: 0x1c2a3c, legs: 0x101418, shiny: 120, segments: 2 }),
 
     acidBlob(body) {
-        const goo = phong({ color: 0xb8d040, transparent: true, opacity: 0.8, shininess: 90, specular: 0xeeff99, emissive: 0x1a2200 });
+        const goo = fleshy(phong({ color: 0xb8d040, transparent: true, opacity: 0.8, shininess: 90, specular: 0xeeff99, emissive: 0x1a2200 }), 0xb8d040, 0.25);
         const blob = part(body, new THREE.SphereGeometry(0.28, 16, 12), goo, 0, 0.18, 0);
         const bubbles = [0, 1, 2].map((k) => part(blob, new THREE.SphereGeometry(0.05, 8, 6), lambert(0xe8ff80), Math.sin(k * 2) * 0.1, 0, Math.cos(k * 2) * 0.1));
         return {
@@ -415,7 +416,7 @@ Object.assign(BUILDERS, {
 // ---- Deeper NetHack creatures ----
 
 function blob(body, { radius, color, specular = 0xffffff, emissive = 0x000000, opacity = 0.8 }) {
-    const goo = phong({ color, transparent: true, opacity, shininess: 90, specular, emissive });
+    const goo = fleshy(phong({ color, transparent: true, opacity, shininess: 90, specular, emissive }), color, radius);
     const mass = part(body, new THREE.SphereGeometry(radius, 18, 12), goo, 0, radius * 0.65, 0);
     return {
         height: radius * 1.6,
@@ -1688,6 +1689,8 @@ function createGeneratedMonster(path, spec, stepSeconds) {
             if (copy.emissive) flashMaterials.push({ material: copy, own: copy.emissive.clone() }); // its own glow (a lava or iris map) comes back after a flash
             return copy;
         });
+        // Slimes, grubs and tentacled things are soft right through.
+        if (rig.blob || rig.worm || rig.tentacled) for (const m of o.material) fleshy(m, 0xffb090, 0.2);
         if (o.material.length === 1) o.material = o.material[0];
         o.frustumCulled = false; // skinned bounds don't follow the animation
     });
@@ -1904,6 +1907,8 @@ export function createTypeModel(type, body = 'male') {
     const bare = made && hasGeneratedModel(generatedBarePath(own)) ? createGeneratedMonster(generatedBarePath(own), null, type.stepSeconds) : null;
     const model = bare ? withBareModel(dressed, bare) : dressed;
     if (type.hat && !made) wearHat(model.group, type.hat, headOf(look, body));
+    // An edge of light would give away a thing that passes for furniture.
+    if (!type.prop && !type.disguise && look !== 'largeMimic') rimmed(model.group);
     const load = type.carries ? createLoad() : type.shifts && createFlatLoad();
     const size = made ? (type.kin ? type.size / (MONSTER_TYPES[type.kin].size ?? 1) : 1) : type.size ?? 1;
     if (size !== 1) for (const part of model.group.children) part.scale.multiplyScalar(size), part.position.multiplyScalar(size);

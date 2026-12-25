@@ -12,6 +12,7 @@ import {
     WebGLRenderTarget,
 } from 'three';
 import { NOISE } from './glsl.js';
+import { LIVING, livingFrame, livingKey, livingParts, THICKNESS } from './living.js';
 import { Pass } from './screen.js';
 import { shadowFrame, softShadowCode } from './shadows.js';
 import { CAUSTICS, SURFACE as WATER_SURFACE, waterFrame, waveOf } from './water.js';
@@ -222,6 +223,8 @@ const FRAGMENT_HEAD = /* glsl */ `
   #endif
   vec3 whWorldAt(vec3 viewAt) { return cameraPosition + (vec4(viewAt, 0.0) * viewMatrix).xyz; }
 
+  ${LIVING}
+
   // The air of the dungeon: thicker the further the eye looks through it, lit by the hero's torch.
   vec3 whAir(vec3 color, vec3 viewAt) {
     vec3 ray = (vec4(viewAt, 0.0) * viewMatrix).xyz;
@@ -366,16 +369,19 @@ const POINT_SHADOW = 'directLight.color *= ( directLight.visible && receiveShado
  */
 export function patchSurface(material, shader) {
     const finish = maps[material.userData.finish] ?? maps.soft;
-    Object.assign(shader.uniforms, frame, waterFrame, shadowFrame, finish);
+    Object.assign(shader.uniforms, frame, waterFrame, shadowFrame, livingFrame, finish);
     shader.vertexShader = swap(swap(shader.vertexShader, '#include <common>', `#include <common>\n${VERTEX_HEAD}`), '#include <defaultnormal_vertex>', VERTEX_BODY);
     let f = shader.fragmentShader;
     if (material.userData.shiny) f = `#define WH_SHINY\n${f}`;
+    const living = livingParts(material);
+    Object.assign(shader.uniforms, living.uniforms);
+    f = living.defines + f;
     if (material.userData.water) {
         f = `#define WH_WATER\n${f}`;
         shader.uniforms.whWave = waveOf(material);
     }
     f = swap(f, '#include <common>', `#include <common>\n${FRAGMENT_HEAD}`);
-    f = swap(f, '#include <shadowmap_pars_fragment>', softShadowCode(swap));
+    f = swap(f, '#include <shadowmap_pars_fragment>', `${softShadowCode(swap)}\n${THICKNESS}`);
     f = swap(f, '#include <color_fragment>', FRAGMENT_SURFACE);
     f = swap(f, '#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
       roughnessFactor = clamp(roughnessFactor * whRelief.b * 2.0 * (1.0 - 0.45 * whTint.a), 0.045, 1.0);`);
@@ -389,10 +395,28 @@ export function patchSurface(material, shader) {
         diffuseColor.a = mix(diffuseColor.a, 1.0, pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 4.0));
       #endif`);
     // The hero's torch is the one light with a shadow map: its shadow also gets the fine contact shadow.
-    f = swap(f, '#include <lights_fragment_begin>', swap(ShaderChunk.lights_fragment_begin, POINT_SHADOW, `directLight.color *= whContact * whCaustic(whWorld);\n\t\t${POINT_SHADOW}`));
+    let lamps = swap(ShaderChunk.lights_fragment_begin, POINT_SHADOW, `
+        #ifdef WH_FLESH
+          whThick = whThickness(pointShadowMap[ i ], pointLightShadow.shadowMapSize, vPointShadowCoord[ i ], pointLightShadow.shadowCameraNear, pointLightShadow.shadowCameraFar);
+        #endif
+        #ifdef WH_RIM
+          whTorchLight = directLight.color; whTorchTo = directLight.direction;
+        #endif
+        directLight.color *= whContact * whCaustic(whWorld);\n\t\t${POINT_SHADOW}`);
+    lamps = swap(lamps, 'getPointLightInfo( pointLight, geometryPosition, directLight );', `getPointLightInfo( pointLight, geometryPosition, directLight );
+        whThick = -1.0; whLamp = directLight.color;`);
+    // The first of the RE_Direct calls is the point lights'.
+    lamps = swap(lamps, 'RE_Direct( directLight,', `#ifdef WH_FLESH
+          reflectedLight.directDiffuse += whThrough(whLamp, directLight.direction, geometryNormal, geometryViewDir, whThick) * RECIPROCAL_PI * diffuseColor.rgb;
+        #endif
+        RE_Direct( directLight,`);
+    f = swap(f, '#include <lights_fragment_begin>', `float whThick = -1.0; vec3 whLamp = vec3(0.0), whTorchLight = vec3(0.0), whTorchTo = vec3(0.0, 1.0, 0.0);\n${lamps}`);
     f = swap(f, '#include <lights_fragment_maps>', FRAGMENT_LIGHT);
     f = swap(f, '#include <aomap_fragment>', FRAGMENT_OCCLUDE);
-    f = swap(f, '#include <opaque_fragment>', `outgoingLight = whAir(outgoingLight, -vViewPosition);
+    f = swap(f, '#include <opaque_fragment>', `#ifdef WH_RIM
+        outgoingLight += whEdge(normal, normalize(vViewPosition), mix(whEnvGround, whEnvSky, 0.7) * RECIPROCAL_PI, whTorchLight * RECIPROCAL_PI, whTorchTo) * mix(vec3(0.35), diffuseColor.rgb, 0.6);
+      #endif
+      outgoingLight = whAir(outgoingLight, -vViewPosition);
       if (whView == 1) outgoingLight = normal * 0.5 + 0.5;
       if (whView == 2) outgoingLight = vec3(roughnessFactor);
       #include <opaque_fragment>`);
@@ -400,7 +424,7 @@ export function patchSurface(material, shader) {
 }
 
 /** Materials with the same key share one compiled shader. */
-export const surfaceKey = (material) => `wh-surface:${material.userData.shiny ? 'shiny' : 'plain'}${material.userData.water ? '-water' : ''}`;
+export const surfaceKey = (material) => `wh-surface:${material.userData.shiny ? 'shiny' : 'plain'}${material.userData.water ? '-water' : ''}${livingKey(material)}`;
 
 let installed = false;
 export const surfacesInstalled = () => installed;

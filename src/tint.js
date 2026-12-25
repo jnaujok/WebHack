@@ -68,6 +68,9 @@ uniform float bhTintAmount[4];`)
     bhC = mix(bhC, min(t, vec3(1.0)), bhM[i] * bhTintAmount[i]);
   }
   diffuseColor.rgb = bhC;
+  #ifdef WH_FLESH
+    whFleshShare = bhM.x; // only the skin, not the clothes
+  #endif
 }`);
     };
     material.customProgramCacheKey = () => `bh_tint_v1|${surfaceKey(material)}`; // every tinted character shares one program

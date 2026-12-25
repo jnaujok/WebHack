@@ -11,6 +11,7 @@ import { DebugView, SURFACE_VIEWS } from './debug.js';
 import { Environment, ENVIRONMENT_MEAN } from './environment.js';
 import { Features, viewFromSearch } from './features.js';
 import { Governor, LEVEL_NAMES, CHOICES, choiceFromSearch, guessLevel, savedChoice } from './quality.js';
+import { livingFrame } from './living.js';
 import { Pass } from './screen.js';
 import { shadowFrame } from './shadows.js';
 import { Shafts } from './shafts.js';
@@ -521,6 +522,8 @@ export class Pipeline {
         frame.whSteps.value = on.reflections ? q.reflectionSteps : 0;
         frame.whGlow.value = on.glow ? glow.strength : 0;
         shadowFrame.whFlame.value = on.softShadows && q.temporal ? this.features.softShadows.flame : 0;
+        livingFrame.whLiving.value.x = on.subsurface ? this.features.subsurface.strength : 0;
+        livingFrame.whLiving.value.y = on.rim ? this.features.rim.strength : 0;
         waterFrame.whRipple.value = on.ripples ? this.features.ripples.strength : 0;
         frame.whView.value = SURFACE_VIEWS[this.view] ?? 0;
     }

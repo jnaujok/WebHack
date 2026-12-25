@@ -6,7 +6,7 @@ import { Pass } from './screen.js';
 const DOWN = /* glsl */ `
   uniform sampler2D source; uniform vec2 texel; uniform bool first; uniform vec3 cut; // threshold, knee, exposure
   vec4 tap(vec2 o) {
-    vec3 c = min(textureLod(source, uv0 + o * texel, 0.0).rgb, vec3(60.0));
+    vec3 c = min(textureLod(source, uv0 + o * texel, 0.0).rgb, vec3(12.0));
     if (!first) return vec4(c, 1.0);
     // The strongest channel decides, or a deep red eye would never count as bright.
     float peak = max(c.r, max(c.g, c.b)) * cut.z;

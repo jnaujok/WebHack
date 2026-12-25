@@ -3,6 +3,7 @@
 // wall has its back to -z and faces +z into the room; its origin is on the floor, or at the height
 // decor.js hangs it.
 import * as THREE from 'three';
+import { fleshy } from './render/living.js';
 import { aglow, phong, lambert as matte } from './render/surfaces.js';
 
 const matt = (color, extra = {}) => matte({ color, ...extra });
@@ -71,7 +72,7 @@ export const THEME_PIECES = {
 
     // ---- The Hive ----
     comb: piece((g) => {
-        const [wax, honey] = [matt(0xd89a28), bright(0xf0a820)];
+        const [wax, honey] = [fleshy(matt(0xd89a28), 0xffd890, 0.08), bright(0xf0a820)];
         for (let row = 0; row < 6; row++) {
             for (let k = 0; k < 5; k++) {
                 if ((row * 7 + k * 3) % 8 === 0) continue; // a broken cell here and there
@@ -82,7 +83,7 @@ export const THEME_PIECES = {
         }
     }),
     honeyPot: piece((g) => {
-        const wax = matt(0xc88a24);
+        const wax = fleshy(matt(0xc88a24), 0xffd890, 0.08);
         [[0.45, 0.35], [0.42, 0.75], [0.3, 1.08]].forEach(([r, y]) => (part(g, ball(r), wax, 0, y, 0).scale.y = 0.6));
         part(g, new THREE.CircleGeometry(0.2, 14).rotateX(-Math.PI / 2), aglow(bright(0xffc030)), 0, 1.27, 0);
         [0.4, 2.2, 4.1].forEach((a) => part(g, new THREE.CapsuleGeometry(0.035, 0.3, 4, 6), clear(0xffb020, 0.85), Math.cos(a) * 0.38, 0.95, Math.sin(a) * 0.38));
@@ -93,7 +94,7 @@ export const THEME_PIECES = {
 
     // ---- The Overgrowth ----
     vines: piece((g) => {
-        const [stem, leaf] = [matt(0x2e5a24), matt(0x4a9a38, BOTH)];
+        const [stem, leaf] = [matt(0x2e5a24), fleshy(matt(0x4a9a38, BOTH), 0x9adc40, 0.03)];
         for (let k = 0; k < 6; k++) {
             const x = (k - 2.5) * 0.31;
             const drop = 1.4 + ((k * 5) % 4) * 0.42;
@@ -111,7 +112,7 @@ export const THEME_PIECES = {
         }
     }),
     ferns: piece((g) => {
-        const leaf = matt(0x4c8c3c, BOTH);
+        const leaf = fleshy(matt(0x4c8c3c, BOTH), 0x9adc40, 0.03);
         for (let k = 0; k < 9; k++) {
             const frond = new THREE.Group();
             frond.rotation.y = k * 0.7;
@@ -291,7 +292,7 @@ export const THEME_PIECES = {
         });
     }),
     kelp: piece((g) => {
-        const leaf = matt(0x2c7058, BOTH);
+        const leaf = fleshy(matt(0x2c7058, BOTH), 0x50d0a0, 0.03);
         const fronds = Array.from({ length: 5 }, (_, k) => {
             const root = new THREE.Group();
             root.position.set(Math.cos(k * 1.3) * 0.2, 0, Math.sin(k * 1.3) * 0.2);

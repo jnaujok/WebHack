@@ -6,6 +6,8 @@ export const FEATURES = {
     noise: { name: 'Procedural noise', settings: { strength: 0.6 } },
     normals: { name: 'Normal maps', settings: { strength: 1 } },
     roughness: { name: 'Roughness maps', settings: {} },
+    subsurface: { name: 'Light through skin and slime', settings: { strength: 0.7 } },
+    rim: { name: 'Edge light on characters', settings: { strength: 0.6 } },
     occlusion: { name: 'Ambient occlusion', settings: { strength: 1 } },
     shadows: { name: 'Torch shadows', settings: {} },
     softShadows: { name: 'Shadows soften with distance', settings: { flame: 0.09 } }, // metres across

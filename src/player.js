@@ -6,13 +6,14 @@
 // stands on y = 0 and faces +z.
 import * as THREE from 'three';
 import { aglow, phong, lambert as matte, softDot } from './render/surfaces.js';
+import { fleshy, rimmed } from './render/living.js';
 import { getModel, isLoaded, attachSkinned, attachAtRest, trimToBones, characterClips, ANIMATION_LIBRARY } from './models.js';
 import {
     generatedHeroPaths, hasGeneratedModel, createGeneratedRig, restPosition, holdInHand, swingPose, staffPose, flinchPose, applyTurns, FALLEN_TURNS, AXIS_X, AXIS_Z,
     RUN_SPEED_PER_LEG,
 } from './generated-characters.js';
 import { defaultBody } from './character.js';
-import { tintCharacter, setTint, tintRegions } from './tint.js';
+import { hasTintMask, tintCharacter, setTint, tintRegions } from './tint.js';
 
 const MALE = 'base-characters/Superhero_Male_FullBody.gltf';
 const FEMALE = 'base-characters/Superhero_Female_FullBody.gltf';
@@ -119,8 +120,9 @@ function createWarHammer() {
 }
 
 const lambert = (color) => matte({ color });
+const SKIN_GLOW = 0xff9878; // blood under the skin
 const MATERIALS = {
-    skin: lambert(0xd9a07a),
+    skin: fleshy(lambert(0xd9a07a), SKIN_GLOW, 0.05),
     tunic: lambert(0x7a2222),
     leather: lambert(0x5a3a1e),
     darkLeather: lambert(0x3a2512),
@@ -556,6 +558,8 @@ function createGeneratedWarrior({ path, torchRadius, calling, weapon: carried, b
         o.material.userData.shared = false;
         if (o.material.emissive) flashMaterials.push(o.material);
     });
+    rimmed(character);
+    character.traverse((o) => o.isMesh && hasTintMask(o.material) && fleshy(o.material, SKIN_GLOW, 0.05));
     const tints = tintCharacter(character); // skin, hair and clothing colours (tint.js)
 
     // Gear, placed in the rest pose (the bones' own axes depend on which rigger made them).

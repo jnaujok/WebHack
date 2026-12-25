@@ -10,6 +10,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { aglow, installSurfaces, lambert, phong } from './render/surfaces.js';
 import { Pipeline } from './render/pipeline.js';
+import { fleshy, rimmed } from './render/living.js';
 import { FEATURES, VIEWS } from './render/features.js';
 import { CHOICES, LEVEL_NAMES } from './render/quality.js';
 import { createTorch } from './player.js';
@@ -59,7 +60,9 @@ rockShape.computeVertexNormals();
 add(rockShape, lambert({ color: 0x77706a, finish: 'stone' }), -3.2, 0.55, 0.6);
 add(new THREE.SphereGeometry(0.55, 48, 32), phong({ color: 0xc8ccd4, metalness: 0.9, shininess: 160, specular: 0xffffff }), -1.4, 0.55, 1.9);
 add(box(0.9, 0.9, 0.9), lambert({ color: 0x8a5a30, finish: 'wood' }), -3.6, 0.45, -2.6);
-const slime = add(new THREE.SphereGeometry(0.6, 40, 28).scale(1, 0.8, 1), lambert({ color: 0x4faa38 }), -0.6, 0.48, -0.4);
+const slime = add(new THREE.SphereGeometry(0.6, 40, 28).scale(1, 0.8, 1), fleshy(lambert({ color: 0x4faa38 }), 0x90ff50, 0.35), -0.6, 0.48, -0.4);
+rimmed(slime);
+const candle = add(new THREE.CylinderGeometry(0.13, 0.15, 0.7, 24), fleshy(lambert({ color: 0xe8d8a8 }), 0xffd8a0, 0.12), 0.5, 0.35, -1.7); // wax, near the flame
 const ember = add(new THREE.SphereGeometry(0.16, 24, 16), aglow(new THREE.MeshBasicMaterial({ color: 0xff5a18 })), 3.2, 0.16, -2, { shadow: false });
 const stepStone = add(box(0.5, 0.5, 0.5), stone, 3, -0.25, 1.6); // half under water
 
@@ -115,7 +118,7 @@ function step(dt) {
 const still = new URLSearchParams(location.search).has('still');
 panel.hidden = still;
 window.renderTest = {
-    pipeline, renderer, scene, camera, slime, ember, stepStone,
+    pipeline, renderer, scene, camera, slime, candle, ember, stepStone,
     /** Draws `frames` frames, a 60th of a second each, whatever the clock says. */
     draw(frames = 1) {
         for (let k = 0; k < frames; k++) step(STEP);

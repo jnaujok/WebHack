@@ -13,6 +13,7 @@ import {
 } from 'three';
 import { NOISE } from './glsl.js';
 import { Pass } from './screen.js';
+import { shadowFrame, softShadowCode } from './shadows.js';
 import { CAUSTICS, SURFACE as WATER_SURFACE, waterFrame, waveOf } from './water.js';
 
 // --- Texture maps ----------------------------------------------------------
@@ -211,6 +212,7 @@ const FRAGMENT_HEAD = /* glsl */ `
   uniform sampler2D whReliefMap; uniform sampler2D whTintMap; uniform vec2 whTile;
   uniform float whDetail; uniform float whScreen; uniform sampler2D whOcclusion; uniform vec2 whTexel;
   uniform vec3 whEnvSky; uniform vec3 whEnvGround; uniform vec4 whParts; uniform int whView;
+  uniform float whTick;
   uniform vec4 whHaze; uniform vec4 whTorch; uniform vec3 whTorchGlow;
   varying vec3 vTexAt; varying vec3 vTexN; varying mat3 vToView;
 
@@ -233,7 +235,7 @@ const FRAGMENT_HEAD = /* glsl */ `
 
   #ifdef WH_SHINY
     uniform sampler2D whDepth; uniform sampler2D whMotion; uniform sampler2D whHistory;
-    uniform mat4 whProject; uniform mat4 whUnproject; uniform float whTick; uniform int whSteps;
+    uniform mat4 whProject; uniform mat4 whUnproject; uniform int whSteps;
 
     float whDepthAt(vec2 uv) {
       vec4 p = whUnproject * vec4(uv * 2.0 - 1.0, textureLod(whDepth, uv, 0.0).r * 2.0 - 1.0, 1.0);
@@ -364,7 +366,7 @@ const POINT_SHADOW = 'directLight.color *= ( directLight.visible && receiveShado
  */
 export function patchSurface(material, shader) {
     const finish = maps[material.userData.finish] ?? maps.soft;
-    Object.assign(shader.uniforms, frame, waterFrame, finish);
+    Object.assign(shader.uniforms, frame, waterFrame, shadowFrame, finish);
     shader.vertexShader = swap(swap(shader.vertexShader, '#include <common>', `#include <common>\n${VERTEX_HEAD}`), '#include <defaultnormal_vertex>', VERTEX_BODY);
     let f = shader.fragmentShader;
     if (material.userData.shiny) f = `#define WH_SHINY\n${f}`;
@@ -373,6 +375,7 @@ export function patchSurface(material, shader) {
         shader.uniforms.whWave = waveOf(material);
     }
     f = swap(f, '#include <common>', `#include <common>\n${FRAGMENT_HEAD}`);
+    f = swap(f, '#include <shadowmap_pars_fragment>', softShadowCode(swap));
     f = swap(f, '#include <color_fragment>', FRAGMENT_SURFACE);
     f = swap(f, '#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
       roughnessFactor = clamp(roughnessFactor * whRelief.b * 2.0 * (1.0 - 0.45 * whTint.a), 0.045, 1.0);`);

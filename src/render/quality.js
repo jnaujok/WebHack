@@ -10,13 +10,14 @@ export const LEVEL_NAMES = { auto: 'Automatic', low: 'Low', medium: 'Medium', hi
  *   msaa: hardware anti-aliasing samples, used where there is no temporal pass
  *   mirror: size of the mirror image in water, against the picture; 0 for none
  *   caustics: the net of light on the bottom of a pool
+ *   shaftSteps: how finely the torch's light in the air is worked out; 0 for none
  *   detail: the generated normal and roughness maps on every surface
  */
 export const QUALITY = {
-    low: { level: 'low', mirror: 0, caustics: false, maxRatio: 1.5, temporal: false, msaa: 4, detail: false, aoSlices: 0, aoSteps: 0, contactSteps: 0, reflectionSteps: 0, blurSamples: 0, bloomLevels: 4, textureSize: 256, shadowMap: 512 },
-    medium: { level: 'medium', mirror: 0.4, caustics: true, maxRatio: 1, temporal: true, msaa: 0, detail: true, aoSlices: 1, aoSteps: 4, contactSteps: 8, reflectionSteps: 0, blurSamples: 6, bloomLevels: 5, textureSize: 512, shadowMap: 512 },
-    high: { level: 'high', mirror: 0.5, caustics: true, maxRatio: 1.5, temporal: true, msaa: 0, detail: true, aoSlices: 2, aoSteps: 4, contactSteps: 12, reflectionSteps: 16, blurSamples: 8, bloomLevels: 6, textureSize: 1024, shadowMap: 1024 },
-    ultra: { level: 'ultra', mirror: 1, caustics: true, maxRatio: 2, temporal: true, msaa: 0, detail: true, aoSlices: 3, aoSteps: 6, contactSteps: 16, reflectionSteps: 32, blurSamples: 14, bloomLevels: 7, textureSize: 1024, shadowMap: 1024 },
+    low: { level: 'low', shaftSteps: 0, mirror: 0, caustics: false, maxRatio: 1.5, temporal: false, msaa: 4, detail: false, aoSlices: 0, aoSteps: 0, contactSteps: 0, reflectionSteps: 0, blurSamples: 0, bloomLevels: 4, textureSize: 256, shadowMap: 512 },
+    medium: { level: 'medium', shaftSteps: 10, mirror: 0.4, caustics: true, maxRatio: 1, temporal: true, msaa: 0, detail: true, aoSlices: 1, aoSteps: 4, contactSteps: 8, reflectionSteps: 0, blurSamples: 6, bloomLevels: 5, textureSize: 512, shadowMap: 512 },
+    high: { level: 'high', shaftSteps: 16, mirror: 0.5, caustics: true, maxRatio: 1.5, temporal: true, msaa: 0, detail: true, aoSlices: 2, aoSteps: 4, contactSteps: 12, reflectionSteps: 16, blurSamples: 8, bloomLevels: 6, textureSize: 1024, shadowMap: 1024 },
+    ultra: { level: 'ultra', shaftSteps: 28, mirror: 1, caustics: true, maxRatio: 2, temporal: true, msaa: 0, detail: true, aoSlices: 3, aoSteps: 6, contactSteps: 16, reflectionSteps: 32, blurSamples: 14, bloomLevels: 7, textureSize: 1024, shadowMap: 1024 },
 };
 
 const CHOICE_KEY = 'webhack.graphics';

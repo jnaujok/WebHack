@@ -1076,8 +1076,9 @@ li.with-icon {
     color: #ff8a7a;
 }
 
-/* Making a character: nothing to use yet, and the bar would cover the panel's buttons. */
-body:has(#creation:not([hidden])) #hotbar {
+/* Dialogs hide the hot list: it does nothing while one is open and would cover the panel's text and
+   buttons. The inventory assigns to it, so that one keeps it and leaves room below itself instead. */
+body:has(:is(#creation, #menu, #shop, #sheet, #boxes):not([hidden])) #hotbar {
     display: none;
 }
 
@@ -1787,6 +1788,72 @@ body.touch.touch-paused #inventory {
 @media (orientation: landscape) {
     body.touch.touch-paused #inventory {
         max-height: calc(100dvh - 96px - var(--safe-y));
+    }
+}
+
+/* Phones and short windows: with the hot list below it the inventory is short, so the tabs become one
+   sideways-scrolling row and the item list gets the room; the list and the details scroll separately. */
+@media (max-width: 640px), (max-height: 500px) {
+    #inventory {
+        padding: 12px 14px;
+    }
+
+    #inventory-tabs {
+        flex: none;
+        flex-wrap: nowrap;
+        margin: 8px 0;
+        overflow-x: auto;
+        scrollbar-width: none;
+    }
+
+    .panel button.inv-tab {
+        flex: none;
+        white-space: nowrap;
+    }
+
+    #inventory-body {
+        flex: 0 1 auto;
+        grid-template-rows: minmax(104px, 1fr) auto;
+        gap: 8px;
+        min-height: 0;
+    }
+
+    .inv-list {
+        min-height: 0;
+        max-height: none;
+    }
+
+    .panel button.inv-item {
+        flex: none;
+    }
+
+    .inv-detail {
+        box-sizing: border-box;
+        max-height: 100%;
+        overflow-y: auto;
+    }
+
+    .inv-detail-icon,
+    .inv-footnote {
+        display: none;
+    }
+}
+
+@media (max-height: 500px) {
+    #inventory-body {
+        grid-template-rows: minmax(0, 1fr);
+        grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+    }
+
+    /* The buttons first, so they show without scrolling. */
+    .inv-detail {
+        display: flex;
+        flex-direction: column;
+    }
+
+    .inv-actions {
+        order: -1;
+        margin: 0 0 8px;
     }
 }
 

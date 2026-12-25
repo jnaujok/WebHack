@@ -244,9 +244,9 @@ export const inventoryMethods = {
     toggleInventory(open) {
         this.inventoryOpen = open;
         this.heldKeys = [];
+        this.dom.inventory.hidden = !open; // shown first: a hidden list can't be scrolled to the selected item
         if (open) this.renderInventory();
         else this.lastFrame = performance.now();
-        this.dom.inventory.hidden = !open;
         this.dom.hotbar.classList.toggle('assigning', open);
     },
 
@@ -347,7 +347,12 @@ export const inventoryMethods = {
         } else {
             detail.append(el('p', 'muted', 'Select something to see what it does.'));
         }
+        // The list is rebuilt on every change: keep its place, and keep the selected item and tab in view.
+        const scrolled = this.dom.inventoryBody.querySelector('.inv-list')?.scrollTop ?? 0;
         this.dom.inventoryBody.replaceChildren(list, detail);
+        list.scrollTop = scrolled;
+        list.querySelector('.selected')?.scrollIntoView({ block: 'nearest' });
+        this.dom.inventoryTabs.querySelector('.active').scrollIntoView({ block: 'nearest', inline: 'nearest' });
     },
 
     // The hot list along the bottom of the screen: keys 1-9 and 0.

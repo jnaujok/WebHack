@@ -178,7 +178,7 @@ On a touch screen the game shows an on-screen movement pad and action buttons.
 The dungeon is drawn in high dynamic range and finished like film: image-based lighting from a
 torch-lit chamber, stone, wood, metal and cloth surfaces with generated normal and roughness maps,
 ambient occlusion and contact shadows, haze that gathers around the torch, screen-space reflections
-on water, glass and polished things, temporal anti-aliasing, motion blur, bloom and a filmic tone
+on water, glass and polished things, light that shines through skin, slime and wax, temporal anti-aliasing, motion blur, bloom and a filmic tone
 curve. Press **G**, or use **Graphics** in the menu, to step through the levels:
 
 | Level | What it draws |
@@ -195,7 +195,9 @@ to force a level. The code is in `src/render/`.
 For checking the picture, `/render-test.html` shows one small chamber with something of every kind in it, a switch for
 each part of the pipeline, and the pictures behind the picture (normals, roughness, occlusion, shadow map, light before
 tone mapping). The game takes the same settings in its address: `?off=bloom,haze` switches parts off and `?view=normals`
-shows a debug view. The names are in `src/render/features.js`.
+shows a debug view; `?tone=aces` uses the ACES film curve in place of the game's own. The names are in `src/render/features.js`.
+
+`node tools/gpu-timing.mjs` asks a real graphics card how long each part takes. How to run it is at the top of the file.
 
 ## Controls
 

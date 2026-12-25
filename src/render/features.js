@@ -22,8 +22,14 @@ export const FEATURES = {
     motionBlur: { name: 'Motion blur', settings: { shutter: 0.35 } }, // of a 60 Hz frame
     // threshold: the brightness, after exposure, where a glow starts (1 is as bright as white paper)
     bloom: { name: 'Bloom', settings: { threshold: 1, knee: 0.4, strength: 0.6 } },
-    tone: { name: 'Tone mapping', settings: { exposure: 1.35 } },
+    tone: { name: 'Tone mapping', settings: { exposure: 1.35, curve: 'dungeon' } },
 };
+
+/**
+ * The tone curves, from light to screen: the game's own, which leaves the dark as the game painted it
+ * and rolls off only the highlights, and ACES, the film industry's, with more contrast (?tone=aces).
+ */
+export const CURVES = ['dungeon', 'aces'];
 
 /** What the picture can show instead of the finished frame: ?view=normals, for finding out what is wrong with it. */
 export const VIEWS = ['final', 'normals', 'roughness', 'occlusion', 'contact', 'shadow', 'depth', 'motion', 'hdr'];
@@ -41,6 +47,8 @@ export class Features {
             this.on[key] = !off.includes(key);
             this[key] = { ...settings };
         }
+        const curve = new URLSearchParams(search).get('tone');
+        if (CURVES.includes(curve)) this.tone.curve = curve;
     }
 
     set(key, on) {

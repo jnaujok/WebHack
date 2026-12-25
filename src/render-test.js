@@ -11,7 +11,7 @@ import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { aglow, installSurfaces, lambert, phong } from './render/surfaces.js';
 import { Pipeline } from './render/pipeline.js';
 import { fleshy, rimmed } from './render/living.js';
-import { FEATURES, VIEWS } from './render/features.js';
+import { CURVES, FEATURES, VIEWS } from './render/features.js';
 import { CHOICES, LEVEL_NAMES } from './render/quality.js';
 import { createTorch } from './player.js';
 import { createPoolWater } from './props.js';
@@ -100,6 +100,7 @@ const choose = (label, options, value, onPick) => {
 };
 choose('Graphics', CHOICES.map((c) => [c, LEVEL_NAMES[c]]), pipeline.governor.choice, (c) => pipeline.governor.choose(c));
 choose('Show', VIEWS.map((v) => [v, v]), pipeline.view, (v) => (pipeline.view = v));
+choose('Tone curve', CURVES.map((c) => [c, c === 'aces' ? 'ACES' : "the game's own"]), pipeline.features.tone.curve, (c) => (pipeline.features.tone.curve = c));
 for (const [key, { name }] of Object.entries(FEATURES)) {
     const row = document.createElement('label');
     const tick = Object.assign(document.createElement('input'), { type: 'checkbox', checked: pipeline.features.on[key] });

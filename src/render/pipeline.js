@@ -9,7 +9,7 @@ import {
 import { Bloom } from './bloom.js';
 import { DebugView, SURFACE_VIEWS } from './debug.js';
 import { Environment, ENVIRONMENT_MEAN } from './environment.js';
-import { Features, viewFromSearch } from './features.js';
+import { CURVES, Features, viewFromSearch } from './features.js';
 import { Governor, LEVEL_NAMES, CHOICES, choiceFromSearch, guessLevel, savedChoice } from './quality.js';
 import { livingFrame } from './living.js';
 import { Pass } from './screen.js';
@@ -236,7 +236,7 @@ const MOTION_BLUR = /* glsl */ `
 /** Lens and film: bloom, sharpening, vignette, filmic tone curve and a trace of grain. */
 const FINISH = /* glsl */ `
   uniform sampler2D source; uniform sampler2D bloom; uniform vec2 texel;
-  uniform float exposure; uniform float glare; uniform float sharpen; uniform float tick; uniform float aspect; uniform bool curve;
+  uniform float exposure; uniform float glare; uniform float sharpen; uniform float tick; uniform float aspect; uniform int curve; // 0: none, 1: the game's own, 2: ACES
   ${LUMA}
   // A dungeon lives in the dark, and the usual film curves crush the dark. This one leaves the
   // shadows and midtones where the game put them and rolls off only the highlights, letting them
@@ -249,6 +249,13 @@ const FINISH = /* glsl */ `
     float rolled = 1.0 - d * d / (peak + d - START);
     c *= rolled / peak;
     return mix(c, vec3(rolled), 1.0 - 1.0 / (FADE * (peak - rolled) + 1.0));
+  }
+  // The Academy's film curve (ACES), as fitted by Stephen Hill: more contrast, and darker shadows.
+  // Brightened to match the game's own curve in the middle, or the torch-lit rooms go black.
+  vec3 aces(vec3 c) {
+    c = mat3(0.59719, 0.07600, 0.02840, 0.35458, 0.90834, 0.13383, 0.04823, 0.01566, 0.83777) * (c / 0.39);
+    c = (c * (c + 0.0245786) - 0.000090537) / (c * (0.983729 * c + 0.4329510) + 0.238081);
+    return clamp(mat3(1.60475, -0.10208, -0.00327, -0.53108, 1.10813, -0.07276, -0.07367, -0.00605, 1.07602) * c, 0.0, 1.0);
   }
   // The grade: a little more contrast around the midtones, cool shadows against the warm torchlight.
   vec3 grade(vec3 c) {
@@ -271,7 +278,7 @@ const FINISH = /* glsl */ `
     c += textureLod(bloom, uv0, 0.0).rgb * glare;
     vec2 q = (uv0 - 0.5) * vec2(min(aspect, 1.6), 1.0);
     c *= exposure * (1.0 - 0.26 * smoothstep(0.15, 0.95, dot(q, q) * 1.6));
-    c = grade(curve ? filmic(c) : c);
+    c = grade(curve == 2 ? aces(c) : curve == 1 ? filmic(c) : c);
     c = mix(c * 12.92, 1.055 * pow(max(c, vec3(1e-6)), vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c));
     float grain = fract(sin(dot(gl_FragCoord.xy + fract(tick * 0.754877) * 311.0, vec2(12.9898, 78.233))) * 43758.5453) - 0.5;
     gl_FragColor = vec4(c + grain * (0.010 * (1.0 - luma(c)) + 0.003), 1.0);
@@ -374,7 +381,7 @@ export class Pipeline {
         this.debug = new DebugView();
         this.water = new Water();
         this.shafts = new Shafts(frame.whTick);
-        this.finish = new Pass({ source: tex(), bloom: tex(), texel: this.temporal.u.texel, exposure: { value: 1 }, glare: { value: 0 }, curve: { value: true }, sharpen: { value: 0 }, tick: frame.whTick, aspect: { value: 1 } }, FINISH);
+        this.finish = new Pass({ source: tex(), bloom: tex(), texel: this.temporal.u.texel, exposure: { value: 1 }, glare: { value: 0 }, curve: { value: 1 }, sharpen: { value: 0 }, tick: frame.whTick, aspect: { value: 1 } }, FINISH);
 
         this.t = null;
         this.moved = new WeakMap(); // object -> where it was last frame
@@ -697,7 +704,7 @@ export class Pipeline {
             u.bloom.value = on.bloom ? this.bloom.run(r, picture, t.down, t.up, features.bloom, exposure) : null;
             u.source.value = picture.texture;
             u.exposure.value = exposure;
-            u.curve.value = on.tone;
+            u.curve.value = on.tone ? CURVES.indexOf(features.tone.curve) + 1 : 0;
             u.sharpen.value = q.temporal ? 0.5 : 0;
             u.aspect.value = w / h;
             this.finish.run(r, null);

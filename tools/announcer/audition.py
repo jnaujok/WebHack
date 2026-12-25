@@ -20,22 +20,22 @@ import torch
 from faster_whisper import WhisperModel
 from qwen_tts import Qwen3TTSModel
 
-MANIC = (
-    " Slightly insane: delivery swings between huge showbiz excitement and sudden, sweet, "
-    "too-calm confiding, with stretched words, gleeful emphasis on the bad news, and laughter "
-    "barely held back. Crisp diction, lively pace, big pitch range."
+HOST = (
+    " Slick, crowd-working host charm that keeps slipping into unpredictable menace: silky and "
+    "chummy, then suddenly loud, then almost a whisper. Odd pauses in the middle of a thought, "
+    "abrupt swings in pitch and volume, and chuckles in the wrong places. Clear diction."
 )
 VOICES = {
-    "showman": "A middle-aged male American TV game show host with a bright, brassy baritone and a "
-               "permanent grin you can hear, working a studio audience." + MANIC,
-    "unravelling": "A male game show host in his thirties with a high, elastic tenor voice, who has not "
-                   "slept in days and is coming apart live on air, giggling and wild-eyed." + MANIC,
-    "hostess": "A glamorous middle-aged female game show host with a rich, sparkling mezzo voice, "
-               "delighted by every disaster, purring one moment and shrieking with joy the next." + MANIC,
-    "quizmaster": "An elderly male British quiz show host with a plummy, theatrical, slightly raspy "
-                  "voice, relishing every syllable like a mad uncle." + MANIC,
-    "big-voice": "A male arena announcer with a very deep, booming, resonant bass voice, rolling and "
-                 "stretching words as if every line were the grand prize." + MANIC,
+    "showman": "A middle-aged male American TV game show host with a warm, polished baritone and a "
+               "grin you can hear, thoroughly enjoying other people's misfortune." + HOST,
+    "unravelling": "A male game show host in his thirties with a wiry, elastic tenor voice, coming "
+                   "apart live on air, giggling, breath catching, dangerously cheerful." + HOST,
+    "hostess": "A glamorous middle-aged female game show host with a rich, velvety mezzo voice, "
+               "purring at the audience one moment and shrieking with delight the next." + HOST,
+    "quizmaster": "An elderly male quiz show host with a plummy, theatrical, gravelly voice, savouring "
+                  "every syllable like a mad uncle with a secret." + HOST,
+    "big-voice": "A male arena announcer with a very deep, booming, resonant bass voice, rolling his "
+                 "words as if every disaster were the grand prize." + HOST,
 }
 
 AUDITION = (

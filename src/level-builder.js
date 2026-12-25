@@ -536,6 +536,15 @@ export const levelMethods = {
         for (const d of doors) wallsByTheme.get('hall')?.push(...courses.slice(1).map((c) => tileAt(d, c))) ?? wallsByTheme.set('hall', courses.slice(1).map((c) => tileAt(d, c)));
         for (const [theme, tiles] of wallsByTheme) this.addInstanced(this.themedParts(wallParts, theme, 'wall'), tiles);
 
+        // Footings: dark stone from the foot of every wall and door down past the parchment map, or
+        // the map beyond shows under them. Thinner than the wall, whose face is uneven. They end just
+        // above a wall's foot, but just below a doorway's, where an open door would leave a sill.
+        const bases = [...walls, ...doors].map((edge) => this.baseOf(edge.cells));
+        const footingDepth = Math.max(...bases) - lowestFloor(heights) + 0.2;
+        const footing = { geometry: new THREE.BoxGeometry(SQUARE_SIZE + WALL_THICKNESS / 2, footingDepth, WALL_THICKNESS / 2), material: postMaterial };
+        const footingsUnder = (edges, top) => edges.map((edge) => tileAt(edge, 0, 0, top - footingDepth / 2));
+        this.addInstanced([footing], [...footingsUnder(walls, 0.04), ...footingsUnder(doors, -0.02)], { castShadow: false });
+
         // Corner posts close the gaps where tiles meet at outside corners. They stand a hair proud of
         // the tiles' faces so the two never share a plane (no z-fighting).
         // (Tinted like the walls they join, so they don't stand out as stripes.)
@@ -779,15 +788,15 @@ export const levelMethods = {
             entry.object.visible = entry.cells.some((c) => visible.has(c)) && entry.regions.some((r) => this.revealed.has(r));
         }
 
-        // The map shows every explored square, even those in view: the 3D floor there covers it,
-        // and this way it only changes when new squares are explored (see parchment.js).
+        // The map is drawn with every explored square, even those in view, so the drawing only changes
+        // when new squares are explored; the sheet itself is cut away under the 3D floor (parchment.js).
         const remembered = new Set();
         for (let x = 0; x < gridSize; x++) {
             for (let y = 0; y < gridSize; y++) {
                 if (grid[x][y] !== EMPTY && this.revealed.has(this.regionOf(x, y))) remembered.add(cellKey(x, y));
             }
         }
-        this.parchment.update(remembered, this.items.filter((it) => !it.collected));
+        this.parchment.update(remembered, this.items.filter((it) => !it.collected), visible);
 
         // The pooled lights go to the torches in sight nearest the hero.
         const hero = this.cellToWorld(i, j);

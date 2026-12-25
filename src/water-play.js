@@ -8,9 +8,11 @@ import { SPELLS, skillLevel } from './character.js';
 import { shockDamage, SHOCK_RANGE } from './ability-rules.js';
 import { Waters, isWet, lineSquares, SHOCK_STUN_SECONDS, FROZEN_FEET_SECONDS } from './water.js';
 import { createLightning, createSteam, createFrostFlash } from './effects.js';
-import { SPELL_COOLDOWN } from './shared.js';
+import { SPELL_COOLDOWN, SQUARE_SIZE } from './shared.js';
 import { POOL_DEPTH } from './terrain.js';
+import { Rings } from './render/water.js';
 
+const RING_STRIDE = 0.95; // metres a wading hero goes between rings
 const ICE_LOOK = { color: 0x6f9fb8, emissive: 0x16303c, opacity: 0.9 }; // pale blue, not lit to sand by the torches
 
 export const waterMethods = {
@@ -20,6 +22,8 @@ export const waterMethods = {
         this.waterLooks = new Map(); // "i,j" -> [mesh], filled as the pools and puddles are built
         this.shownSurface = new Map(); // "i,j" -> the state last drawn
         this.nextSurfaceCheck = 0;
+        this.rings = new Rings();
+        this.wakes = new WeakMap(); // a hero's model -> where it last left a ring
     },
 
     // A mesh showing the water on square (i, j) (a pool's surface or a puddle).
@@ -63,6 +67,7 @@ export const waterMethods = {
             }
             if (wasWet !== isWet(this.me, now)) this.updateHud();
         }
+        this.ripple();
         for (const m of this.monsters) if (!m.dead) this.waters.soak(m, m.i, m.j, now);
         for (const other of this.others?.values() ?? []) this.waters.soak(other, other.cell.i, other.cell.j, now);
         if (now < this.nextSurfaceCheck) return;
@@ -72,6 +77,25 @@ export const waterMethods = {
             const state = this.waters.stateAt(i, j, now);
             if (state !== shown) this.showSurface(i, j, state);
         }
+    },
+
+    // Coloured rings on the water, spreading from the legs of every hero who walks in it.
+    ripple() {
+        const heroes = [this.player, ...[...(this.others?.values() ?? [])].map((other) => other.warrior.group)];
+        for (const group of heroes) {
+            const { x, z } = group.position;
+            const i = Math.floor((x - this.toWorld(0)) / SQUARE_SIZE);
+            const j = Math.floor((z - this.toWorld(0)) / SQUARE_SIZE);
+            if (!group.visible || !this.waters.isWater(i, j, this.time)) {
+                this.wakes.delete(group);
+                continue;
+            }
+            const last = this.wakes.get(group);
+            if (last && Math.hypot(x - last.x, z - last.z) < RING_STRIDE) continue;
+            this.wakes.set(group, { x, z });
+            this.rings.add(x, z, this.time);
+        }
+        this.rings.update(this.time);
     },
 
     // Draws changes to the water ([[i, j, state]]): frost spreading, steam rising, ice melting.

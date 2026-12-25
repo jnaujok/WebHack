@@ -1,8 +1,9 @@
 // The drawing pipeline's rules that need no graphics card: the switches, the debug views and automatic mode.
-import { MeshBasicMaterial } from 'three';
+import { MeshBasicMaterial, Vector4 } from 'three';
 import { Features, FEATURES, viewFromSearch } from '../src/render/features.js';
 import { Governor, QUALITY, LEVELS } from '../src/render/quality.js';
 import { aglow } from '../src/render/surfaces.js';
+import { Rings } from '../src/render/water.js';
 
 const failures = [];
 const check = (ok, what) => ok || failures.push(what);
@@ -18,6 +19,19 @@ check(new Features('?tone=aces').tone.curve === 'aces' && new Features('?tone=x'
 check(viewFromSearch('?view=normals') === 'normals' && viewFromSearch('?view=junk') === 'final', '?view= takes only known views');
 check(LEVELS.every((level) => QUALITY[level].level === level), 'every level has its settings');
 check(aglow(new MeshBasicMaterial()).clone().userData.glow > 1, 'a copy of a glowing material still glows');
+
+// Rings around wading legs: they spread, fade and go, and the oldest makes way.
+const drawn = Array.from({ length: 12 }, () => new Vector4());
+const rings = new Rings(drawn);
+rings.add(3, 4, 10);
+rings.update(10.2);
+const early = drawn[0].clone();
+rings.update(11);
+check(early.x === 3 && early.y === 4 && early.w > 0 && drawn[0].z > early.z && drawn[0].w < early.w, 'a ring spreads and fades');
+rings.update(12);
+check(drawn.every((ring) => ring.w === 0), 'a ring is gone after a while');
+for (let k = 0; k < 13; k++) rings.add(k, 0, 20);
+check(drawn[1].x === 12 && drawn[2].x === 1, 'the oldest ring makes way for a new one');
 
 // Runs automatic mode for `seconds` on a machine where a frame takes frameTime(governor) seconds.
 function play(frameTime, seconds) {

@@ -531,6 +531,7 @@ export class Pipeline {
         shadowFrame.whFlame.value = on.softShadows && q.temporal ? this.features.softShadows.flame : 0;
         livingFrame.whLiving.value.x = on.subsurface ? this.features.subsurface.strength : 0;
         livingFrame.whLiving.value.y = on.rim ? this.features.rim.strength : 0;
+        waterFrame.whMirrorShare.value = this.features.mirror.strength;
         waterFrame.whRipple.value = on.ripples ? this.features.ripples.strength : 0;
         frame.whView.value = SURFACE_VIEWS[this.view] ?? 0;
     }

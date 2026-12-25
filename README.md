@@ -28,7 +28,8 @@ and served by a small Express server.
 - **A target banner** names the monster you're fighting and what it's doing right now (winding up a blow,
   stunned, wet).
 - **Inventory and hotbar**, eight potion types, loot drops, and a market with five traders.
-- **Character sheet, achievements and save slots** that persist in the browser.
+- **Character sheet, achievements and save slots** that persist in the browser. The achievements folder (J, or the
+  folder button) keeps every one you've earned, to read whenever you like.
 
 ## Download and play
 

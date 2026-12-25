@@ -643,3 +643,17 @@ export function claimUnseen(hero) {
 export function achievementProgress(hero) {
     return { earned: Object.keys(hero.achievements ?? {}).length, total: Object.keys(ACHIEVEMENTS).length };
 }
+
+/** The achievements the hero has, newest first; `isNew` marks those earned since the folder was last read. */
+export function earnedAchievements(hero) {
+    const read = hero.achievementsRead ?? 0;
+    return Object.keys(hero.achievements ?? {})
+        .map((id, n) => ({ id, ...ACHIEVEMENTS[id], isNew: n >= read }))
+        .filter((a) => a.title) // a save may name one that no longer exists
+        .reverse();
+}
+
+/** Marks everything earned so far as read: hero.achievementsRead counts them, in the order earned. */
+export function markAchievementsRead(hero) {
+    hero.achievementsRead = Object.keys(hero.achievements ?? {}).length;
+}

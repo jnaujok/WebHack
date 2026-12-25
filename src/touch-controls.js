@@ -202,11 +202,7 @@ export function setupTouchControls(game) {
     actions.addEventListener('pointerout', unpress);
     root.addEventListener('contextmenu', (e) => e.preventDefault());
 
-    // The achievements folder plays back what's new; tapping an announcement skips to the next.
-    game.dom.achFolder?.addEventListener('click', () => {
-        game.audio?.unlock();
-        game.playAchievements();
-    });
+    // Tapping an announcement skips to the next.
     game.dom.achievement?.addEventListener('click', () => game.skipAnnouncement());
 
     // The banner after dying can be tapped too.
@@ -225,7 +221,7 @@ export function setupTouchControls(game) {
     // Hide the controls while a panel (creation, menu, shop, sheet, inventory, loot boxes) is open:
     // those have buttons of their own. Let go of the pad if one opens mid-step.
     const watch = () => {
-        const busy = !!(game.creating || game.menuOpen || game.shopOpen || game.sheetOpen || game.inventoryOpen || game.boxesOpen);
+        const busy = !!(game.creating || game.menuOpen || game.shopOpen || game.sheetOpen || game.inventoryOpen || game.boxesOpen || game.achievementsOpen);
         if (busy !== root.classList.contains('hidden')) {
             root.classList.toggle('hidden', busy);
             document.body.classList.toggle('touch-paused', busy);

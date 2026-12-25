@@ -60,6 +60,8 @@ export const heroSheetMethods = {
         hero.fatigue ??= FATIGUE.rested;
         hero.casts ??= {};
         hero.achievements ??= {};
+        // Saves from before the achievements folder could be read: only what was still waiting is new.
+        hero.achievementsRead ??= Object.keys(hero.achievements).length - (hero.unseenAchievements?.length ?? 0);
         hero.boxes ??= [];
         hero.items ??= [];
         hero.enchant ??= 0;

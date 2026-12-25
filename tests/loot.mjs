@@ -17,6 +17,13 @@ if (A.award(phone, 'welcome', { defer: true }) || phone.unseenAchievements.lengt
 const claimed = A.claimUnseen(phone);
 if (claimed.map((a) => a.id).join() !== 'welcome,died' || phone.boxes.length !== 1 || phone.unseenAchievements.length !== 0) fail('claim unseen');
 if (A.claimUnseen(phone).length !== 0 || phone.boxes.length !== 1) fail('claim twice');
+// The folder lists everything earned, newest first, and marks what was earned since it was last read
+if (A.earnedAchievements({}).length !== 0) fail('empty folder');
+if (A.earnedAchievements(phone).map((a) => `${a.id}:${a.isNew}`).join() !== 'died:true,welcome:true') fail('folder order');
+A.markAchievementsRead(phone);
+A.award(phone, 'firstDoor');
+if (A.earnedAchievements(phone).map((a) => `${a.id}:${a.isNew}`).join() !== 'firstDoor:true,died:false,welcome:false') fail('folder new marks');
+if (A.earnedAchievements({ achievements: { retired: true, welcome: true } }).map((a) => a.id).join() !== 'welcome') fail('folder skips unknown');
 // Boxes: tiers give more, items never duplicate, never above tier+1
 let avg = []; for (let t = 0; t < 6; t++) { let m = 0, n = 0, items = 0; for (let k = 0; k < 2000; k++) { const c = L.rollBox({ type: 'adventurer', tier: t }); m += c.money; items += c.items.length; for (const i of c.items) if (L.ITEMS[i].tier > t + 1) fail('item tier too high'); if (new Set(c.items).size !== c.items.length) fail('dup in box'); } avg.push([L.TIERS[t], Math.round(m / 2000), (items / 2000).toFixed(2)]); }
 for (let t = 1; t < 6; t++) if (avg[t][1] <= avg[t - 1][1]) fail('money not increasing');

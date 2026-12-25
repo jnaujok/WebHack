@@ -34,7 +34,7 @@
         <div id="stats"></div>
         <div id="gear"></div>
         <div id="potions"></div>
-        <div class="help">Move: arrows / WASD · Attack: Space or walk into a monster · Parry: B just before a blow lands · Drink a healing draught: Q · Hot list: 1–9, 0 · Inventory: I · Search things and bodies: E · Spells: Z, X, V · Heal: H · Open loot boxes: O (in a safe room) · Trade / descend: E · Character: C · Menu, save & load: Esc · Drag to orbit, scroll to zoom</div>
+        <div class="help">Move: arrows / WASD · Attack: Space or walk into a monster · Parry: B just before a blow lands · Drink a healing draught: Q · Hot list: 1–9, 0 · Inventory: I · Search things and bodies: E · Spells: Z, X, V · Heal: H · Open loot boxes: O (in a safe room) · Trade / descend: E · Character: C · Achievements: J · Menu, save & load: Esc · Drag to orbit, scroll to zoom</div>
         <div id="sound"></div>
     </div>
     <div id="log" aria-live="polite"></div>
@@ -50,7 +50,7 @@
         <footer><span><button id="menu-fullscreen" type="button" hidden>Full screen</button> <button id="menu-graphics" type="button">Graphics</button></span><button id="menu-new">New character</button></footer>
     </div>
     <div id="toast"><strong></strong><span></span></div>
-    <button id="ach-folder" type="button" aria-label="Achievements: nothing new" title="Achievements">
+    <button id="ach-folder" type="button" aria-label="Achievements: nothing new" title="Achievements (J)">
         <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M3 6.5A1.5 1.5 0 0 1 4.5 5h4.6l2 2.2h8.4A1.5 1.5 0 0 1 21 8.7v9.8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5z" fill="currentColor"/></svg>
         <span class="ach-count">0</span>
     </button>
@@ -59,6 +59,10 @@
         <div class="ach-title"></div>
         <div class="ach-text"></div>
         <div class="ach-reward"></div>
+    </div>
+    <div id="achievements" class="panel" role="dialog" aria-labelledby="achievements-title" hidden>
+        <header><h2 id="achievements-title">Achievements</h2><span id="achievements-count"></span><button id="achievements-close">Close (J / Esc)</button></header>
+        <div id="achievements-body" tabindex="0" role="region" aria-labelledby="achievements-title"></div>
     </div>
     <div id="boxes" class="panel" role="dialog" aria-labelledby="boxes-title" hidden>
         <header><h2 id="boxes-title">Loot Boxes</h2><button id="boxes-close">Close (O / Esc)</button></header>

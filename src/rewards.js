@@ -1,13 +1,20 @@
 // Achievements and their announcements, safe rooms, and opening loot boxes.
 // These are FloorMap methods (app.js adds them to the class), so `this` is the game.
 import * as THREE from 'three';
-import { award, claimUnseen } from './achievements.js';
+import { award, claimUnseen, achievementProgress, earnedAchievements, markAchievementsRead } from './achievements.js';
 import { ITEMS, TIER_COLORS, boxName, rollBox, applyBox } from './loot.js';
 import { POTIONS } from './potions.js';
 import { ARMORS, lightRadius, armorRank, formatMoney } from './character.js';
 import { itemIcon, potionIcon, boxIcon } from './icons.js';
 import { hotbarKeyOf, autoSlot } from './inventory.js';
 import { SQUARE_SIZE, ACHIEVEMENT_SECONDS, cellKey, iconImage } from './shared.js';
+
+// Fills in an achievement's reward line, in the colour of its loot box's tier.
+function showReward(node, reward) {
+    node.textContent = reward ? `Reward: ${boxName(reward)}` : 'Reward: the satisfaction of a job done. Barely.';
+    node.className = `ach-reward${reward ? '' : ' none'}`;
+    node.style.color = reward ? TIER_COLORS[reward.tier] : '';
+}
 
 export const rewardMethods = {
     // ---- Achievements, loot boxes and safe rooms ----
@@ -21,7 +28,7 @@ export const rewardMethods = {
 
     // Awards an achievement (once per character) and queues the System AI's announcement.
     // On phones (this.touchUi) the announcement waits in the achievements folder instead, and so
-    // does its loot box, until the player taps the folder (playAchievements).
+    // does its loot box, until the player opens the folder (toggleAchievements).
     achieve(id) {
         const earned = award(this.hero, id, { defer: !!this.touchUi });
         if (!earned) return;
@@ -40,29 +47,86 @@ export const rewardMethods = {
         this.updateHud();
     },
 
-    // The folder was tapped: hand over the waiting achievements (and their boxes) and show them.
-    playAchievements() {
+    // Hands over the waiting achievements' loot boxes, and returns those achievements.
+    collectAchievements() {
         const waiting = claimUnseen(this.hero);
-        if (!waiting.length) return;
         for (const earned of waiting) {
             if (earned.reward) this.log(`${earned.title}: you receive a ${boxName(earned.reward)}.`, 'gold');
         }
+        return waiting;
+    },
+
+    // Collects the waiting achievements and announces them one after another.
+    playAchievements() {
+        const waiting = this.collectAchievements();
+        if (!waiting.length) return;
         this.announcements.push(...waiting);
         if (!this.announcing) this.nextAnnouncement();
         this.updateHud();
     },
 
-    // The achievements folder (phones): its count badge, and a flash when something new goes in.
+    // The achievements folder's button: a count of the unread ones, and a flash when something new
+    // goes in on a phone (a computer shows the announcement itself).
     updateAchievementFolder(flash = false) {
-        // A save from a phone opened on a computer (no folder): show what was waiting right away.
+        // A save from a phone opened on a computer: announce what was waiting right away.
         if (!this.touchUi && this.hero?.unseenAchievements?.length) return this.playAchievements();
         const folder = this.dom.achFolder;
         if (!folder) return;
-        const count = this.hero?.unseenAchievements?.length ?? 0;
+        const count = this.hero ? earnedAchievements(this.hero).filter((a) => a.isNew).length : 0;
         folder.querySelector('.ach-count').textContent = count > 9 ? '9+' : String(count);
         folder.classList.toggle('has-new', count > 0);
-        folder.setAttribute('aria-label', count ? `Achievements: ${count} new, tap to see` : 'Achievements: nothing new');
+        folder.setAttribute('aria-label', count ? `Achievements: ${count} new` : 'Achievements: nothing new');
         if (flash) this.pulse(folder);
+    },
+
+    // J, or the folder's button: every achievement earned so far, to read at leisure. Opening it
+    // collects any loot boxes that were waiting in it.
+    toggleAchievements(open) {
+        if (open && (this.creating || this.transitioning || this.menuOpen || this.shopOpen || this.sheetOpen || this.inventoryOpen || this.boxesOpen)) return;
+        this.achievementsOpen = open;
+        this.dom.achievements.hidden = !open;
+        if (!open) {
+            this.lastFrame = performance.now();
+            return;
+        }
+        this.heldKeys = [];
+        this.collectAchievements();
+        // Announcements still queued are in the list, marked new: don't cover it with them.
+        this.announcements = [];
+        this.skipAnnouncement();
+        this.renderAchievements();
+        markAchievementsRead(this.hero);
+        this.updateHud();
+        this.dom.achievementsBody.scrollTop = 0;
+        this.dom.achievementsBody.focus(); // so the arrow and page keys scroll it
+    },
+
+    renderAchievements() {
+        const { earned, total } = achievementProgress(this.hero);
+        this.dom.achievementsCount.textContent = `${earned} of ${total} earned`;
+        const cards = earnedAchievements(this.hero).map((achievement) => {
+            const card = document.createElement('article');
+            card.className = `ach-card${achievement.isNew ? ' new' : ''}`;
+            const line = (className, text, tag = 'div') => {
+                const node = document.createElement(tag);
+                node.className = className;
+                node.textContent = text;
+                card.append(node);
+                return node;
+            };
+            if (achievement.isNew) line('ach-kicker', 'New');
+            line('ach-title', achievement.title, 'h3');
+            line('ach-text', achievement.text);
+            showReward(line('', ''), achievement.reward);
+            return card;
+        });
+        if (!cards.length) {
+            const none = document.createElement('p');
+            none.className = 'muted';
+            none.textContent = 'None yet. The System AI is not surprised.';
+            cards.push(none);
+        }
+        this.dom.achievementsBody.replaceChildren(...cards);
     },
 
     // Tapping the announcement moves on to the next one.
@@ -83,10 +147,7 @@ export const rewardMethods = {
         this.announcing = true;
         box.querySelector('.ach-title').textContent = next.title;
         box.querySelector('.ach-text').textContent = next.text;
-        const reward = box.querySelector('.ach-reward');
-        reward.textContent = next.reward ? `Reward: ${boxName(next.reward)}` : 'Reward: the satisfaction of a job done. Barely.';
-        reward.className = `ach-reward${next.reward ? '' : ' none'}`;
-        reward.style.color = next.reward ? TIER_COLORS[next.reward.tier] : '';
+        showReward(box.querySelector('.ach-reward'), next.reward);
         box.hidden = false;
         box.style.animation = 'none';
         void box.offsetWidth; // restart the slide-in

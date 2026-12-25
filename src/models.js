@@ -78,6 +78,8 @@ function fallbackFinish(path) {
     return 'soft';
 }
 
+const LAVA_GAIN = 2.5;
+
 function markShared(scene, path = '') {
     const limit = maxMetalness();
     scene.traverse((object) => {
@@ -90,6 +92,8 @@ function markShared(scene, path = '') {
             m.userData.shared = true;
             if (m.metalness === undefined) continue;
             m.metalness = Math.min(m.metalness, limit);
+            // Lava seams and eyes painted into a model's glow map: brighter than white, so they bloom.
+            if (m.emissiveMap && m.emissiveIntensity === 1 && surfacesInstalled()) m.emissiveIntensity = LAVA_GAIN;
             // A material that brings its own normal map keeps it; the rest get a generated one.
             m.userData.finish ??= m.normalMap ? 'smooth' : finishFor(m.name, { metalness: m.metalness, transparent: m.transparent, fallback: fallbackFinish(path) });
         }

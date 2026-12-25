@@ -53,8 +53,10 @@ export function guessLevel({ coarse, userAgent }) {
 }
 
 export const SCALES = [1, 0.85, 0.7, 0.6];
-// Slower than this, on average over a couple of seconds, counts as struggling.
-const SLOW_FRAME = 1 / 48;
+// The aim is 60 frames a second: slower than this, on average over a couple of seconds, counts as struggling.
+const SLOW_FRAME = 1 / 55;
+// Between this and SLOW_FRAME it may be the screen that is slow (50 Hz), which lowering the picture cannot help.
+const POOR_FRAME = 1 / 48;
 const FAST_FRAME = 1 / 57;
 
 /**
@@ -76,6 +78,8 @@ export class Governor {
         this.wait = 3;
         this.last = 0;
         this.patience = 20;
+        this.slow = SLOW_FRAME;
+        this.before = 0; // the average frame before the resolution was last lowered
         this.level = this.resolve();
     }
 
@@ -102,6 +106,7 @@ export class Governor {
             if (choice === 'auto') store(FOUND_KEY, null);
         }
         this.level = this.resolve();
+        this.slow = SLOW_FRAME;
         this.step = 0;
         this.settle();
         this.onChange();
@@ -128,8 +133,17 @@ export class Governor {
         if (this.sum < 2) return;
         const mean = this.sum / this.frames;
         this.sum = this.frames = 0;
-        if (mean > SLOW_FRAME) {
+        if (mean > this.slow) {
             this.calm = 0;
+            if (this.step > 0 && mean < POOR_FRAME && this.before < POOR_FRAME && mean > this.before * 0.985) {
+                // Fewer pixels made no difference, so the pixels are not what holds it up: put them back and be content.
+                this.slow = POOR_FRAME;
+                this.step = 0;
+                this.settle(1.5);
+                this.onChange();
+                return;
+            }
+            this.before = mean;
             if (this.step < SCALES.length - 1) {
                 this.step++;
                 // Each time a rise in resolution fails, wait longer before the next try.

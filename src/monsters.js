@@ -7,7 +7,7 @@
 import { BOSSES, isBoss } from './bosses.js';
 import { bossOf, rerunFor } from './reruns.js';
 import * as THREE from 'three';
-import { phong, lambert as matte } from './render/surfaces.js';
+import { aglow, phong, lambert as matte } from './render/surfaces.js';
 import { getModel, isLoaded, characterClips, attachSkinned, trimToBones, ANIMATION_LIBRARY } from './models.js';
 import {
     generatedMonsterPaths, generatedBarePath, hasGeneratedModel, createGeneratedRig, holdInHand, swingPose, bitePose, insectBitePose, scorpionStingPose, wormStrikePose, tentacleLashPose, flinchPose, applyTurns, FALLEN_TURNS,
@@ -23,7 +23,7 @@ const CHEST = 'fantasy-props/Chest_Wood.gltf'; // the large mimic's disguise (1.
 const lambert = (color, extra = {}) => matte({ color, ...extra });
 const UP = new THREE.Vector3(0, 1, 0);
 const HURT_GLOW = new THREE.Color().setRGB(0.9, 0, 0);
-const glow = (color) => new THREE.MeshBasicMaterial({ color }); // eyes that shine in the dark
+const glow = (color, gain) => aglow(new THREE.MeshBasicMaterial({ color }), gain); // eyes that shine in the dark
 
 function part(parent, geometry, material, x = 0, y = 0, z = 0) {
     const mesh = new THREE.Mesh(geometry, material);

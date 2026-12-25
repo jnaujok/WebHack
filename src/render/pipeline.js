@@ -6,7 +6,10 @@ import {
     Color, DepthTexture, DoubleSide, FloatType, HalfFloatType, LinearFilter, Matrix4, NearestFilter, NoToneMapping, NormalBlending, RGFormat,
     ShaderMaterial, Vector2, Vector3, Vector4, WebGLRenderTarget,
 } from 'three';
+import { Bloom } from './bloom.js';
+import { DebugView, SURFACE_VIEWS } from './debug.js';
 import { Environment, ENVIRONMENT_MEAN } from './environment.js';
+import { Features, viewFromSearch } from './features.js';
 import { Governor, LEVEL_NAMES, CHOICES, choiceFromSearch, guessLevel, savedChoice } from './quality.js';
 import { Pass } from './screen.js';
 import { bakeSurfaces, frame, installSurfaces, WHITE_PIXEL } from './surfaces.js';
@@ -26,7 +29,7 @@ const POSITIONS = /* glsl */ `
 /** Ground truth ambient occlusion in R, and screen space shadows of the hero's torch, for fine contact, in G. */
 const OCCLUSION = /* glsl */ `
   ${POSITIONS}
-  uniform sampler2D motion; uniform mat4 project; uniform vec4 torchView; uniform vec2 texel; uniform float tick;
+  uniform sampler2D motion; uniform mat4 project; uniform vec4 torchView; uniform vec2 parts; uniform vec2 texel; uniform float tick;
 
   float noise(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
 
@@ -98,7 +101,7 @@ const OCCLUSION = /* glsl */ `
     if (textureLod(depth, uv0, 0.0).r >= 1.0) { gl_FragColor = vec4(1.0); return; }
     vec3 at = positionAt(uv0), n = normalAt(uv0);
     float a = noise(gl_FragCoord.xy + tick * 5.588238), b = fract(a * 7.0 + noise(gl_FragCoord.yx + 17.0));
-    gl_FragColor = vec4(ambient(at, n, a, b), contact(at, n, a), 0.0, 1.0);
+    gl_FragColor = vec4(parts.x > 0.5 ? ambient(at, n, a, b) : 1.0, parts.y > 0.5 ? contact(at, n, a) : 1.0, 0.0, 1.0);
   }`;
 
 /** Smooths the noise out of the pass above without bleeding over edges. */
@@ -226,42 +229,16 @@ const MOTION_BLUR = /* glsl */ `
     gl_FragColor = vec4(sum / weight, 1.0);
   }`;
 
-const BLOOM_DOWN = /* glsl */ `
-  uniform sampler2D source; uniform vec2 texel; uniform bool first;
-  ${LUMA}
-  vec4 tap(vec2 o) {
-    vec3 c = min(textureLod(source, uv0 + o * texel, 0.0).rgb, vec3(60.0));
-    return vec4(c, 1.0) / (first ? 1.0 + luma(c) : 1.0);
-  }
-  void main() {
-    vec4 s = (tap(vec2(-1.0, -1.0)) + tap(vec2(1.0, -1.0)) + tap(vec2(-1.0, 1.0)) + tap(vec2(1.0, 1.0))) * 0.125;
-    s += tap(vec2(0.0)) * 0.125;
-    s += (tap(vec2(-2.0, 0.0)) + tap(vec2(2.0, 0.0)) + tap(vec2(0.0, -2.0)) + tap(vec2(0.0, 2.0))) * 0.0625;
-    s += (tap(vec2(-2.0, -2.0)) + tap(vec2(2.0, -2.0)) + tap(vec2(-2.0, 2.0)) + tap(vec2(2.0, 2.0))) * 0.03125;
-    gl_FragColor = vec4(s.rgb / s.a, 1.0);
-  }`;
-const BLOOM_UP = /* glsl */ `
-  uniform sampler2D source; uniform sampler2D below; uniform vec2 texel; uniform float spread;
-  void main() {
-    vec3 s = textureLod(below, uv0, 0.0).rgb * 4.0;
-    for (int i = 0; i < 4; i++) {
-      vec2 o = vec2(i < 2 ? -1.0 : 1.0, (i & 1) == 0 ? -1.0 : 1.0);
-      s += textureLod(below, uv0 + o * texel, 0.0).rgb;
-      s += textureLod(below, uv0 + (i < 2 ? vec2(o.y, 0.0) : vec2(0.0, o.y)) * texel, 0.0).rgb * 2.0;
-    }
-    gl_FragColor = vec4(mix(textureLod(source, uv0, 0.0).rgb, s / 16.0, spread), 1.0);
-  }`;
-
 /** Lens and film: bloom, sharpening, vignette, filmic tone curve and a trace of grain. */
 const FINISH = /* glsl */ `
   uniform sampler2D source; uniform sampler2D bloom; uniform vec2 texel;
-  uniform float exposure; uniform float glare; uniform float sharpen; uniform float tick; uniform float aspect;
+  uniform float exposure; uniform float glare; uniform float sharpen; uniform float tick; uniform float aspect; uniform bool curve;
   ${LUMA}
   // A dungeon lives in the dark, and the usual film curves crush the dark. This one leaves the
   // shadows and midtones where the game put them and rolls off only the highlights, letting them
   // lose their colour as they near white, as film does (the shoulder of the Khronos neutral tone mapper, without its toe).
   vec3 filmic(vec3 c) {
-    const float START = 0.76, FADE = 0.15;
+    const float START = 0.76, FADE = 0.08;
     float peak = max(c.r, max(c.g, c.b));
     if (peak < START) return c;
     float d = 1.0 - START;
@@ -287,10 +264,10 @@ const FINISH = /* glsl */ `
       m = clamp(m + (m - (n + s + e + w) * 0.25) * sharpen, lo, hi);
       c = m / max(1e-4, 1.0 - luma(m));
     }
-    c = mix(c, textureLod(bloom, uv0, 0.0).rgb, glare);
+    c += textureLod(bloom, uv0, 0.0).rgb * glare;
     vec2 q = (uv0 - 0.5) * vec2(min(aspect, 1.6), 1.0);
     c *= exposure * (1.0 - 0.26 * smoothstep(0.15, 0.95, dot(q, q) * 1.6));
-    c = grade(filmic(c));
+    c = grade(curve ? filmic(c) : c);
     c = mix(c * 12.92, 1.055 * pow(max(c, vec3(1e-6)), vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c));
     float grain = fract(sin(dot(gl_FragCoord.xy + fract(tick * 0.754877) * 311.0, vec2(12.9898, 78.233))) * 43758.5453) - 0.5;
     gl_FragColor = vec4(c + grain * (0.010 * (1.0 - luma(c)) + 0.003), 1.0);
@@ -360,10 +337,9 @@ export class Pipeline {
         this.scene = scene;
         this.camera = camera;
         this.ambient = ambient;
-        this.exposure = 1.35;
-        this.haze = 1; // how thick the air is, against the usual
-        this.shade = true; // ambient occlusion and contact shadows
-        this.motionBlur = !(globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false);
+        this.features = new Features(search);
+        this.view = viewFromSearch(search); // what to show: the finished frame, or one of the VIEWS behind it
+        if (globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches) this.features.set('motionBlur', false);
         /** Called when the level changed, with its name ('Automatic (high)'). */
         this.onLevel = () => {};
         this.width = this.height = 1;
@@ -384,15 +360,15 @@ export class Pipeline {
 
         this.environment = new Environment();
 
-        this.occlusion = new Pass({ depth: tex(), motion: tex(), project: { value: new Matrix4() }, unproject: { value: new Matrix4() }, torchView: frameTorch, texel: { value: new Vector2() }, tick: frame.whTick }, OCCLUSION, { AO_SLICES: 1, AO_STEPS: 1, CONTACT_STEPS: 1 });
+        this.occlusion = new Pass({ depth: tex(), motion: tex(), project: { value: new Matrix4() }, unproject: { value: new Matrix4() }, torchView: frameTorch, parts: { value: new Vector2(1, 1) }, texel: { value: new Vector2() }, tick: frame.whTick }, OCCLUSION, { AO_SLICES: 1, AO_STEPS: 1, CONTACT_STEPS: 1 });
         this.occlusionBlur = new Pass({ depth: this.occlusion.u.depth, unproject: this.occlusion.u.unproject, source: tex(), texel: { value: new Vector2() } }, OCCLUSION_BLUR);
         this.temporal = new Pass({ source: tex(), history: tex(), motion: this.occlusion.u.motion, depth: this.occlusion.u.depth, texel: { value: new Vector2() }, keep: { value: 0 } }, TEMPORAL);
         this.tileMax = new Pass({ motion: this.occlusion.u.motion, pixels: { value: new Vector2() }, shutter: { value: 0 } }, TILE_MAX);
         this.neighbourMax = new Pass({ source: tex() }, NEIGHBOUR_MAX);
         this.blur = new Pass({ source: tex(), motion: this.occlusion.u.motion, depth: this.occlusion.u.depth, tiles: tex(), pixels: this.tileMax.u.pixels, shutter: this.tileMax.u.shutter, tick: frame.whTick }, MOTION_BLUR, { BLUR_SAMPLES: 1 });
-        this.bloomDown = new Pass({ source: tex(), texel: { value: new Vector2() }, first: { value: false } }, BLOOM_DOWN);
-        this.bloomUp = new Pass({ source: tex(), below: tex(), texel: { value: new Vector2() }, spread: { value: 0.6 } }, BLOOM_UP);
-        this.finish = new Pass({ source: tex(), bloom: tex(), texel: this.temporal.u.texel, exposure: { value: 1 }, glare: { value: 0.06 }, sharpen: { value: 0 }, tick: frame.whTick, aspect: { value: 1 } }, FINISH);
+        this.bloom = new Bloom();
+        this.debug = new DebugView();
+        this.finish = new Pass({ source: tex(), bloom: tex(), texel: this.temporal.u.texel, exposure: { value: 1 }, glare: { value: 0 }, curve: { value: true }, sharpen: { value: 0 }, tick: frame.whTick, aspect: { value: 1 } }, FINISH);
 
         this.t = null;
         this.moved = new WeakMap(); // object -> where it was last frame
@@ -469,11 +445,6 @@ export class Pipeline {
             this.blur.define({ BLUR_SAMPLES: Math.max(1, q.blurSamples) });
             if (this.baked !== q.textureSize) this.bake();
             frame.whDetail.value = q.detail ? 1 : 0;
-            frame.whSteps.value = q.reflectionSteps;
-            if (!q.temporal) {
-                frame.whScreen.value = 0;
-                frame.whOcclusion.value = WHITE_PIXEL;
-            }
             this.onLevel(this.levelName);
         }
         this.t?.dispose();
@@ -521,6 +492,22 @@ export class Pipeline {
             torch.shadow.map = null;
         }
         this.torch = torch;
+        // Without its shadow the light itself stays: taking a shadow away for real recompiles every surface.
+        if (torch) {
+            const on = this.features.on.shadows;
+            torch.shadow.intensity = on ? 1 : 0;
+            torch.shadow.autoUpdate = on;
+        }
+    }
+
+    // Passes the switches and their settings on to the surfaces.
+    switches() {
+        const { on, noise, normals, occlusion, glow } = this.features;
+        const q = this.t.quality;
+        frame.whParts.value.set(on.noise ? noise.strength : 0, on.normals ? normals.strength : 0, on.roughness ? 1 : 0, on.occlusion ? occlusion.strength : 0);
+        frame.whSteps.value = on.reflections ? q.reflectionSteps : 0;
+        frame.whGlow.value = on.glow ? glow.strength : 0;
+        frame.whView.value = SURFACE_VIEWS[this.view] ?? 0;
     }
 
     // The floor's own light (the hemisphere light the game steers) colours the environment image and the air.
@@ -532,7 +519,7 @@ export class Pipeline {
             frame.whEnvSky.value.copy(ambient.color).multiplyScalar(gain);
             frame.whEnvGround.value.copy(ambient.groundColor).multiplyScalar(gain);
             airColor.copy(ambient.color).multiplyScalar((ambient.intensity / Math.PI) * 0.2);
-            frame.whHaze.value.set(airColor.r, airColor.g, airColor.b, 0.007 * this.haze);
+            frame.whHaze.value.set(airColor.r, airColor.g, airColor.b, this.features.on.haze ? 0.007 * this.features.haze.density : 0);
             this.ambientWas = ambient.intensity;
             ambient.intensity *= 1 - share;
         }
@@ -576,7 +563,10 @@ export class Pipeline {
         if (at.distanceTo(this.was) > 8) this.fresh = true;
         this.was.copy(at);
 
+        const { features } = this;
+        const { on } = features;
         this.survey();
+        this.switches();
         this.light();
 
         const project = camera.projectionMatrix;
@@ -611,14 +601,21 @@ export class Pipeline {
             this.occlusion.u.depth.value = frame.whDepth.value = t.solid.depthTexture;
             this.occlusion.u.motion.value = frame.whMotion.value = t.solid.texture;
 
-            this.occlusion.u.texel.value.set(1 / t.shade[0].width, 1 / t.shade[0].height);
-            this.occlusion.run(r, t.shade[0]);
-            this.occlusionBlur.u.source.value = t.shade[0].texture;
-            this.occlusionBlur.u.texel.value.copy(this.occlusion.u.texel.value);
-            this.occlusionBlur.run(r, t.shade[1]);
-            frame.whOcclusion.value = t.shade[1].texture;
-            frame.whScreen.value = this.shade ? 1 : 0;
+            const shade = on.occlusion || (on.contact && on.shadows);
+            if (shade) {
+                this.occlusion.u.parts.value.set(on.occlusion ? 1 : 0, on.contact && on.shadows ? 1 : 0);
+                this.occlusion.u.texel.value.set(1 / t.shade[0].width, 1 / t.shade[0].height);
+                this.occlusion.run(r, t.shade[0]);
+                this.occlusionBlur.u.source.value = t.shade[0].texture;
+                this.occlusionBlur.u.texel.value.copy(this.occlusion.u.texel.value);
+                this.occlusionBlur.run(r, t.shade[1]);
+            }
+            frame.whOcclusion.value = shade ? t.shade[1].texture : WHITE_PIXEL;
+            frame.whScreen.value = shade ? 1 : 0;
             frame.whHistory.value = t.history[0].texture;
+        } else {
+            frame.whScreen.value = 0;
+            frame.whOcclusion.value = WHITE_PIXEL;
         }
 
         r.setRenderTarget(t.light);
@@ -637,10 +634,10 @@ export class Pipeline {
             t.history.reverse();
             picture = next;
 
-            if (this.motionBlur && !this.fresh && t.blurred) {
+            if (on.motionBlur && this.view === 'final' && !this.fresh && t.blurred) {
                 this.tileMax.u.pixels.value.set(w, h);
-                // A shutter open for a third of a 60 Hz frame, whatever the real frame rate, so slow machines do not smear.
-                this.tileMax.u.shutter.value = Math.min(1, 0.35 / 60 / Math.max(dt, 1 / 240));
+                // The shutter is open for a share of a 60 Hz frame, whatever the real frame rate, so slow machines do not smear.
+                this.tileMax.u.shutter.value = Math.min(1, features.motionBlur.shutter / 60 / Math.max(dt, 1 / 240));
                 this.tileMax.run(r, t.tiles[0]);
                 this.neighbourMax.u.source.value = t.tiles[0].texture;
                 this.neighbourMax.run(r, t.tiles[1]);
@@ -651,28 +648,18 @@ export class Pipeline {
             }
         }
 
-        let from = picture;
-        t.down.forEach((level, i) => {
-            this.bloomDown.u.source.value = from.texture;
-            this.bloomDown.u.texel.value.set(1 / from.width, 1 / from.height);
-            this.bloomDown.u.first.value = i === 0;
-            this.bloomDown.run(r, level);
-            from = level;
-        });
-        for (let i = t.up.length - 1; i >= 0; i--) {
-            this.bloomUp.u.source.value = t.down[i].texture;
-            this.bloomUp.u.below.value = from.texture;
-            this.bloomUp.u.texel.value.set(1 / from.width, 1 / from.height);
-            this.bloomUp.run(r, t.up[i]);
-            from = t.up[i];
-        }
-
-        this.finish.u.source.value = picture.texture;
-        this.finish.u.bloom.value = from.texture;
-        this.finish.u.exposure.value = this.exposure;
-        this.finish.u.sharpen.value = q.temporal ? 0.5 : 0;
-        this.finish.u.aspect.value = w / h;
-        this.finish.run(r, null);
+        const { exposure } = features.tone;
+        if (this.view === 'final') {
+            const u = this.finish.u;
+            u.glare.value = on.bloom ? features.bloom.strength : 0;
+            u.bloom.value = on.bloom ? this.bloom.run(r, picture, t.down, t.up, features.bloom, exposure) : null;
+            u.source.value = picture.texture;
+            u.exposure.value = exposure;
+            u.curve.value = on.tone;
+            u.sharpen.value = q.temporal ? 0.5 : 0;
+            u.aspect.value = w / h;
+            this.finish.run(r, null);
+        } else this.debug.run(r, this.view, { picture, solid: t.solid, shade: t.solid && t.shade[1], torch: this.torch, exposure, unproject: camera.projectionMatrixInverse });
 
         // Leave the camera as we found it: the game aims and picks with it.
         project.copy(this.still);

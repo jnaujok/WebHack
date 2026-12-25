@@ -2,7 +2,7 @@
 // the healing light of a devotion. Each effect is { group, update(dt) -> stillAlive }. They glow
 // with additive sprites rather than lights, so the number of lights in the scene never changes.
 import * as THREE from 'three';
-import { phong } from './render/surfaces.js';
+import { aglow, phong } from './render/surfaces.js';
 
 let glowTexture = null;
 function getGlowTexture() {
@@ -23,7 +23,7 @@ function getGlowTexture() {
 
 const glowSprite = (color, size, opacity = 1) => {
     const sprite = new THREE.Sprite(
-        new THREE.SpriteMaterial({ map: getGlowTexture(), color, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false })
+        aglow(new THREE.SpriteMaterial({ map: getGlowTexture(), color, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false }), 1.4)
     );
     sprite.scale.setScalar(size);
     return sprite;
@@ -37,7 +37,7 @@ export function createMysticBolt(from, to, { seconds = 0.28, curve = 0.5, onArri
     const group = new THREE.Group();
     const diamond = new THREE.Mesh(
         new THREE.OctahedronGeometry(0.06, 0).scale(1, 1.8, 1),
-        new THREE.MeshBasicMaterial({ color: 0xffffff })
+        aglow(new THREE.MeshBasicMaterial({ color: 0xffffff }))
     );
     group.add(diamond, glowSprite(0xc8d8ff, 0.45));
     const trail = Array.from({ length: 5 }, (_, k) => {
@@ -590,7 +590,7 @@ export function createShroud() {
 
 /** Molten metal lying on `spots` for `seconds`, cooling as it goes. */
 export function createEmbers(spots, size, seconds) {
-    const material = new THREE.MeshBasicMaterial({ color: 0xff6a18, transparent: true, opacity: 0.8, depthWrite: false });
+    const material = aglow(new THREE.MeshBasicMaterial({ color: 0xff6a18, transparent: true, opacity: 0.8, depthWrite: false }));
     const pools = new THREE.InstancedMesh(new THREE.CircleGeometry(size * 0.42, 9).rotateX(-Math.PI / 2), material, spots.length);
     spots.forEach((at, n) => pools.setMatrixAt(n, new THREE.Matrix4().makeTranslation(at.x, at.y + 0.06, at.z)));
     pools.frustumCulled = false; // its bounds are those of a single square

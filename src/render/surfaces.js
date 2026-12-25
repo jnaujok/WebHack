@@ -8,7 +8,7 @@
 // from files, copies made with clone() and materials made by phong() and lambert() below all get
 // them without registering anywhere. A material says what it is made of in userData.finish.
 import {
-    Color, DataTexture, LinearFilter, LinearMipmapLinearFilter, Matrix4, MeshStandardMaterial, RepeatWrapping, ShaderChunk, Vector2, Vector4,
+    Color, DataTexture, LinearFilter, LinearMipmapLinearFilter, Matrix4, MeshBasicMaterial, MeshStandardMaterial, PointsMaterial, RepeatWrapping, ShaderChunk, SpriteMaterial, Vector2, Vector4,
     WebGLRenderTarget,
 } from 'three';
 import { NOISE } from './glsl.js';
@@ -171,6 +171,9 @@ export const frame = {
     whUnproject: { value: new Matrix4() },
     whTick: { value: 0 },
     whSteps: { value: 0 }, // screen space reflection steps; 0 turns them off
+    whParts: { value: new Vector4(0.6, 1, 1, 1) }, // how strong each part is: colour variation, normal maps, roughness maps, occlusion
+    whGlow: { value: 1 }, // how much brighter than white the glowing things are; 0 leaves them as painted
+    whView: { value: 0 }, // debug.js: 1 shows normals, 2 roughness, instead of light
 };
 export const WHITE_PIXEL = WHITE;
 
@@ -206,7 +209,7 @@ const VERTEX_BODY = /* glsl */ `
 const FRAGMENT_HEAD = /* glsl */ `
   uniform sampler2D whReliefMap; uniform sampler2D whTintMap; uniform vec2 whTile;
   uniform float whDetail; uniform float whScreen; uniform sampler2D whOcclusion; uniform vec2 whTexel;
-  uniform vec3 whEnvSky; uniform vec3 whEnvGround;
+  uniform vec3 whEnvSky; uniform vec3 whEnvGround; uniform vec4 whParts; uniform int whView;
   uniform vec4 whHaze; uniform vec4 whTorch; uniform vec3 whTorchGlow;
   varying vec3 vTexAt; varying vec3 vTexN; varying mat3 vToView;
 
@@ -294,14 +297,17 @@ const FRAGMENT_SURFACE = /* glsl */ `
     whBend.zx += (whY.xy * 2.0 - 1.0) * whTile.y * whAxis.y;
     whBend.xy += (whZ.xy * 2.0 - 1.0) * whTile.y * whAxis.z;
     // The models are flat-coloured on purpose: the maps add grain to that look and do not replace it.
-    diffuseColor.rgb *= mix(vec3(1.0), whTint.rgb * 2.0, 0.6);
+    diffuseColor.rgb *= mix(vec3(1.0), whTint.rgb * 2.0, whParts.x);
+    whTint.a *= whParts.z;
+    whRelief.b = mix(0.5, whRelief.b, whParts.z);
+    whBend *= whParts.y;
   }
-  float whOcclude = mix(1.0, whRelief.a, 0.6);
+  float whOcclude = mix(1.0, whRelief.a, 0.6 * whParts.w);
   float whContact = 1.0;
   #ifdef OPAQUE
     if (whScreen > 0.5) {
       vec2 whShade = textureLod(whOcclusion, gl_FragCoord.xy * whTexel, 0.0).rg;
-      whOcclude *= whShade.r;
+      whOcclude *= mix(1.0, whShade.r, whParts.w);
       whContact = whShade.g;
     }
   #endif`;
@@ -327,9 +333,8 @@ const FRAGMENT_LIGHT = /* glsl */ `
 const FRAGMENT_OCCLUDE = /* glsl */ `
   #include <aomap_fragment>
   {
+    // Only light from all around is lost in corners. A lamp's own light is a matter for its shadow.
     reflectedLight.indirectDiffuse *= whOcclude;
-    // The wall torches cast no shadows of their own, so their light is taken down in corners too.
-    reflectedLight.directDiffuse *= mix(1.0, whOcclude, 0.6);
     float whFacing = saturate(dot(geometryNormal, geometryViewDir));
     reflectedLight.indirectSpecular *= computeSpecularOcclusion(whFacing, whOcclude, material.roughness);
   }`;
@@ -362,7 +367,10 @@ export function patchSurface(material, shader) {
     f = swap(f, '#include <lights_fragment_begin>', swap(ShaderChunk.lights_fragment_begin, POINT_SHADOW, `directLight.color *= whContact;\n\t\t${POINT_SHADOW}`));
     f = swap(f, '#include <lights_fragment_maps>', FRAGMENT_LIGHT);
     f = swap(f, '#include <aomap_fragment>', FRAGMENT_OCCLUDE);
-    f = swap(f, '#include <opaque_fragment>', 'outgoingLight = whAir(outgoingLight, -vViewPosition);\n#include <opaque_fragment>');
+    f = swap(f, '#include <opaque_fragment>', `outgoingLight = whAir(outgoingLight, -vViewPosition);
+      if (whView == 1) outgoingLight = normal * 0.5 + 0.5;
+      if (whView == 2) outgoingLight = vec3(roughnessFactor);
+      #include <opaque_fragment>`);
     shader.fragmentShader = f;
 }
 
@@ -382,6 +390,20 @@ export function installSurfaces() {
     MeshStandardMaterial.prototype.customProgramCacheKey = function customProgramCacheKey() {
         return surfaceKey(this);
     };
+    // Unlit things that shine (aglow) go brighter than white, whatever colour the game gives them from frame to frame.
+    for (const { prototype } of [MeshBasicMaterial, SpriteMaterial, PointsMaterial]) {
+        prototype.onBeforeCompile = function onBeforeCompile(shader) {
+            const gain = this.userData.glow;
+            if (!gain) return;
+            shader.uniforms.whGlow = frame.whGlow;
+            shader.uniforms.whGain = { value: gain };
+            shader.fragmentShader = swap(swap(shader.fragmentShader, '#include <common>', '#include <common>\nuniform float whGlow; uniform float whGain;'),
+                '#include <opaque_fragment>', 'outgoingLight *= 1.0 + (whGain - 1.0) * whGlow;\n#include <opaque_fragment>');
+        };
+        prototype.customProgramCacheKey = function customProgramCacheKey() {
+            return this.userData.glow ? 'wh-glow' : '';
+        };
+    }
 }
 
 // --- Making materials ---------------------------------------------------------
@@ -444,9 +466,12 @@ export function fromKit(source, fallback = 'stone') {
     return material;
 }
 
-/** Makes something unlit (a flame, a glowing eye) brighter than white, so it blooms. Returns the material. */
+/**
+ * Makes something unlit (a flame, a glowing eye) `gain` times brighter than its colour, so it blooms.
+ * Its colour can still be changed at any time. Pages that draw without the pipeline show the plain colour.
+ */
 export function aglow(material, gain = 2.5) {
-    material.color.multiplyScalar(gain);
+    material.userData.glow = gain;
     return material;
 }
 

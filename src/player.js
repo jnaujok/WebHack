@@ -5,7 +5,7 @@
 // generated-characters.js) replaces the kit look when its file is there. Units are metres; the model
 // stands on y = 0 and faces +z.
 import * as THREE from 'three';
-import { phong, lambert as matte, softDot } from './render/surfaces.js';
+import { aglow, phong, lambert as matte, softDot } from './render/surfaces.js';
 import { getModel, isLoaded, attachSkinned, attachAtRest, trimToBones, characterClips, ANIMATION_LIBRARY } from './models.js';
 import {
     generatedHeroPaths, hasGeneratedModel, createGeneratedRig, restPosition, holdInHand, swingPose, staffPose, flinchPose, applyTurns, FALLEN_TURNS, AXIS_X, AXIS_Z,
@@ -173,13 +173,13 @@ export function createTorch({ radius }) {
 
     const flame = joint(group, 0, 0.43, 0);
     const flameMaterial = (color, opacity) =>
-        new THREE.MeshBasicMaterial({
+        aglow(new THREE.MeshBasicMaterial({
             color,
             transparent: true,
             opacity,
             blending: THREE.AdditiveBlending,
             depthWrite: false,
-        });
+        }));
     const outer = part(flame, new THREE.ConeGeometry(0.07, 0.24, 10).translate(0, 0.12, 0), flameMaterial(0xff5a10, 0.8));
     const inner = part(flame, new THREE.ConeGeometry(0.04, 0.15, 10).translate(0, 0.075, 0), flameMaterial(0xffd040, 0.9));
     part(flame, new THREE.SphereGeometry(0.05, 10, 8), flameMaterial(0xffa020, 0.7), 0, 0.02, 0);
@@ -192,14 +192,14 @@ export function createTorch({ radius }) {
     emberGeometry.setAttribute('position', new THREE.BufferAttribute(emberPositions, 3));
     const embers = new THREE.Points(
         emberGeometry,
-        new THREE.PointsMaterial({
+        aglow(new THREE.PointsMaterial({
             color: 0xffaa33,
             map: softDot(),
             size: 0.05,
             transparent: true,
             blending: THREE.AdditiveBlending,
             depthWrite: false,
-        })
+        }))
     );
     flame.add(embers);
 

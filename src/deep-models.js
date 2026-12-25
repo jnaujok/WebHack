@@ -521,9 +521,9 @@ export function deepBuilders(tools) {
             const model = figure(body, { height: 2.1, limb: shell, trunk: shell, bulk: 0.4, square: true });
             const screen = joint(model.chest, 0, 0.12, 0);
             part(screen, box(1.3, 1.05, 0.62), shell);
-            [0xe8e8e8, 0xe8d820, 0x20c8d8, 0x30b840, 0xd030b0, 0xd02828, 0x2838c8].forEach((color, k) => part(screen, box(0.165, 0.6, 0.01), glow(color), (k - 3) * 0.165, 0.13, 0.315));
-            part(screen, box(1.155, 0.24, 0.01), glow(0x181820), 0, -0.3, 0.315);
-            const sign = part(screen, box(0.5, 0.07, 0.01), glow(0xf0f0f0), 0, -0.3, 0.322);
+            [0xe8e8e8, 0xe8d820, 0x20c8d8, 0x30b840, 0xd030b0, 0xd02828, 0x2838c8].forEach((color, k) => part(screen, box(0.165, 0.6, 0.01), glow(color, 1.1), (k - 3) * 0.165, 0.13, 0.315));
+            part(screen, box(1.155, 0.24, 0.01), glow(0x181820, 1), 0, -0.3, 0.315);
+            const sign = part(screen, box(0.5, 0.07, 0.01), glow(0xf0f0f0, 1.1), 0, -0.3, 0.322);
             [-1, 1].forEach((side) => (part(screen, rod(0.012, 0.8), shine(0xb0b4bc), side * 0.2, 0.88, 0).rotation.z = -side * 0.45)); // rabbit ears
             model.hands.forEach((hand) => part(hand, box(0.24, 0.24, 0.24), shell));
             model.arms.forEach((arm, k) => (arm.position.x = (k ? 1 : -1) * 0.78));

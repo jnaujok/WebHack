@@ -3,7 +3,7 @@
 // Merchants, their wares and the guild doorway use Quaternius models at their authored
 // (real-world) size when loaded; the stairs, traps and fallbacks are built from primitives.
 import * as THREE from 'three';
-import { phong, lambert as matte } from './render/surfaces.js';
+import { aglow, phong, lambert as matte } from './render/surfaces.js';
 import { THEME_PIECES } from './theme-pieces.js';
 import { getModel, getAnimations, attachSkinned, trimToBones, isLoaded, characterClips, ANIMATION_LIBRARY } from './models.js';
 
@@ -294,7 +294,7 @@ function createProceduralMerchant() {
     lantern.add(swing);
     part(swing, new THREE.CylinderGeometry(0.005, 0.005, 0.12, 4), leather, 0, -0.06, 0);
     part(swing, new THREE.BoxGeometry(0.13, 0.16, 0.13), lambert(0x2a2a2a, { transparent: true, opacity: 0.6 }), 0, -0.2, 0);
-    part(swing, new THREE.SphereGeometry(0.045, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffc060 }), 0, -0.2, 0);
+    part(swing, new THREE.SphereGeometry(0.045, 10, 8), aglow(new THREE.MeshBasicMaterial({ color: 0xffc060 })), 0, -0.2, 0);
 
     // Head: face, nose, long white beard, wide-brimmed hat
     part(body, new THREE.SphereGeometry(0.14, 14, 10), skin, 0, 1.42, 0.02);
@@ -386,7 +386,7 @@ function createProcPiece(kind) {
         const brick = lambert(0x6a3a2c);
         part(group, new THREE.BoxGeometry(1.3, 1.1, 1.0), brick, 0, 0.55, 0);
         part(group, new THREE.CylinderGeometry(0.28, 0.42, 1.3, 8), brick, 0, 1.7, -0.15);
-        const coals = new THREE.MeshBasicMaterial({ color: 0xff6a18 });
+        const coals = aglow(new THREE.MeshBasicMaterial({ color: 0xff6a18 }));
         part(group, new THREE.BoxGeometry(0.62, 0.5, 0.04), coals, 0, 0.45, 0.5);
         [-0.18, 0, 0.18].forEach((x) => part(group, new THREE.BoxGeometry(0.05, 0.54, 0.05), lambert(0x2c2c30), x, 0.45, 0.54));
         update = (dt, time) => coals.color.setHSL(0.05, 1, 0.42 + 0.07 * Math.sin(time * 4));
@@ -497,9 +497,9 @@ export function createBelt(squares) {
     group.add(mouth);
     [-1, 1].forEach((side) => part(mouth, new THREE.BoxGeometry(0.22, 1.7, 0.42), iron, side * 0.86, 0.85, 0));
     part(mouth, new THREE.BoxGeometry(1.94, 0.3, 0.46), iron, 0, 1.75, 0);
-    const fire = new THREE.MeshBasicMaterial({ color: 0xff7a20 });
+    const fire = aglow(new THREE.MeshBasicMaterial({ color: 0xff7a20 }));
     part(mouth, new THREE.BoxGeometry(1.5, 1.6, 0.06), fire, 0, 0.82, 0.12);
-    const flames = [-0.5, -0.17, 0.17, 0.5].map((x) => part(mouth, new THREE.ConeGeometry(0.2, 0.9, 7).translate(0, 0.45, 0), new THREE.MeshBasicMaterial({ color: 0xffd060 }), x, 0.05, 0.04));
+    const flames = [-0.5, -0.17, 0.17, 0.5].map((x) => part(mouth, new THREE.ConeGeometry(0.2, 0.9, 7).translate(0, 0.45, 0), aglow(new THREE.MeshBasicMaterial({ color: 0xffd060 })), x, 0.05, 0.04));
     let time = 0;
     return {
         group,

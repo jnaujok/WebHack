@@ -278,9 +278,28 @@ function drawArt({ dungeon, plan }, P) {
 }
 
 /**
- * Creates the parchment map for a level. `update(remembered, items)` shows the floor squares in
- * `remembered` (a Set of "i,j" keys) with the rock around them, and draws the items lying there
- * ([{ kind: 'potion' | 'gold', i, j }]). Returns { mesh, update, dispose }.
+ * The triangles of a map sheet of gridSize x gridSize squares (a PlaneGeometry with that many
+ * segments), leaving out the squares in `covered` (a Set of "i,j" keys).
+ */
+export function sheetTriangles(gridSize, covered) {
+    const triangles = [];
+    for (let j = 0; j < gridSize; j++) {
+        for (let i = 0; i < gridSize; i++) {
+            if (covered.has(key(i, j))) continue;
+            const a = j * (gridSize + 1) + i;
+            const b = a + gridSize + 1;
+            triangles.push(a, b, a + 1, b, b + 1, a + 1);
+        }
+    }
+    return triangles;
+}
+
+/**
+ * Creates the parchment map for a level. `update(remembered, items, inView)` shows the floor squares
+ * in `remembered` (a Set of "i,j" keys) with the rock around them, and draws the items lying there
+ * ([{ kind: 'potion' | 'gold', i, j }]). The squares in `inView` stand in 3D over the map, so the
+ * sheet has a hole there: it would show as pale lines through the gaps between the stones.
+ * Returns { mesh, update, dispose }.
  *
  * Squares only ever get added, so each update draws just the new squares (and any whose items
  * changed) as patches, and with a `renderer` uploads only the changed patch to the GPU: redrawing
@@ -300,8 +319,11 @@ export function createParchmentMap({ dungeon, plan, squareSize, pixelsPerSquare 
     texture.colorSpace = THREE.SRGBColorSpace;
     texture.anisotropy = 4;
     const world = dungeon.gridSize * squareSize;
+    const { gridSize } = dungeon;
+    const sheet = new THREE.PlaneGeometry(world, world, gridSize, gridSize).rotateX(-Math.PI / 2);
+    sheet.index.setUsage(THREE.DynamicDrawUsage);
     const mesh = new THREE.Mesh(
-        new THREE.PlaneGeometry(world, world).rotateX(-Math.PI / 2),
+        sheet,
         // Unlit, so the map reads in the dark; toned down so it doesn't outshine the torchlight.
         new THREE.MeshBasicMaterial({ map: texture, transparent: true, depthWrite: false, color: 0xc8beac })
     );
@@ -331,7 +353,15 @@ export function createParchmentMap({ dungeon, plan, squareSize, pixelsPerSquare 
         }
     }
 
-    function update(remembered, items = []) {
+    function cutOut(inView) {
+        const triangles = sheetTriangles(gridSize, inView);
+        sheet.index.array.set(triangles);
+        sheet.index.needsUpdate = true;
+        sheet.setDrawRange(0, triangles.length);
+    }
+
+    function update(remembered, items = [], inView = new Set()) {
+        cutOut(inView);
         // Items remembered where they lie, by square.
         const itemsAt = new Map();
         for (const item of items) {

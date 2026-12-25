@@ -73,6 +73,9 @@ class FloorMap {
             menuStatus: document.getElementById('menu-status'),
             achievement: document.getElementById('achievement'),
             achFolder: document.getElementById('ach-folder'),
+            achievements: document.getElementById('achievements'),
+            achievementsBody: document.getElementById('achievements-body'),
+            achievementsCount: document.getElementById('achievements-count'),
             boxes: document.getElementById('boxes'),
             boxesBody: document.getElementById('boxes-body'),
             inventory: document.getElementById('inventory'),
@@ -170,6 +173,11 @@ class FloorMap {
         });
         document.getElementById('shop-leave').addEventListener('click', () => this.closeShop());
         document.getElementById('sheet-close').addEventListener('click', () => this.toggleSheet(false));
+        this.dom.achFolder.addEventListener('click', () => {
+            this.dom.achFolder.blur(); // or Space would open it again instead of attacking
+            this.toggleAchievements(true);
+        });
+        document.getElementById('achievements-close').addEventListener('click', () => this.toggleAchievements(false));
         document.getElementById('boxes-close').addEventListener('click', () => this.toggleBoxes(false));
         document.getElementById('inventory-close').addEventListener('click', () => this.toggleInventory(false));
         this.dom.inventoryTabs.addEventListener('click', (e) => {
@@ -201,7 +209,7 @@ class FloorMap {
             button.blur();
             const slot = Number(button.dataset.slot);
             if (this.inventoryOpen) this.assignSelected(slot);
-            else if (!this.creating && !this.shopOpen && !this.sheetOpen && !this.menuOpen && !this.boxesOpen) this.useHotbar(slot);
+            else if (!this.creating && !this.shopOpen && !this.sheetOpen && !this.menuOpen && !this.boxesOpen && !this.achievementsOpen) this.useHotbar(slot);
         });
         this.dom.hotbar.addEventListener('contextmenu', (e) => {
             const button = e.target.closest('button[data-slot]');
@@ -296,6 +304,10 @@ class FloorMap {
             e.preventDefault();
             return;
         }
+        if (this.achievementsOpen) {
+            if (e.code === 'Escape' || e.code === 'KeyJ') this.toggleAchievements(false);
+            return; // the other keys scroll the list
+        }
         if (this.inventoryOpen) {
             this.inventoryKey(e);
             return;
@@ -327,6 +339,7 @@ class FloorMap {
         if (e.code === 'KeyR' && this.dead && this.mayRollAgain()) location.reload();
         if (this.dead && this.net && DIRECTIONS[e.code]) return this.watchNext(DIRECTIONS[e.code][0] + DIRECTIONS[e.code][1]);
         if (e.code === 'KeyC') return this.toggleSheet(true);
+        if (e.code === 'KeyJ') return this.toggleAchievements(true);
         if (e.code === 'KeyI' || e.code === 'Tab') {
             e.preventDefault();
             return this.toggleInventory(true);
@@ -395,7 +408,7 @@ class FloorMap {
         // The world stands still while trading or moving between levels. Not in the shared dungeon:
         // nobody can pause it for everyone, so only the stairs and making a character stop the clock.
         const paused = this.transitioning || this.creating || this.won
-            || (!this.net && (this.shopOpen || this.sheetOpen || this.menuOpen || this.boxesOpen || this.inventoryOpen));
+            || (!this.net && (this.shopOpen || this.sheetOpen || this.menuOpen || this.boxesOpen || this.inventoryOpen || this.achievementsOpen));
         if (!paused) {
             this.time += dt;
             const due = this.events.filter((e) => e.at <= this.time);

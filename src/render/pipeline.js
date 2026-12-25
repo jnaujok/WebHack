@@ -12,6 +12,8 @@ import { Environment, ENVIRONMENT_MEAN } from './environment.js';
 import { Features, viewFromSearch } from './features.js';
 import { Governor, LEVEL_NAMES, CHOICES, choiceFromSearch, guessLevel, savedChoice } from './quality.js';
 import { Pass } from './screen.js';
+import { shadowFrame } from './shadows.js';
+import { Shafts } from './shafts.js';
 import { Water, waterFrame } from './water.js';
 import { bakeSurfaces, frame, installSurfaces, WHITE_PIXEL } from './surfaces.js';
 
@@ -370,6 +372,7 @@ export class Pipeline {
         this.bloom = new Bloom();
         this.debug = new DebugView();
         this.water = new Water();
+        this.shafts = new Shafts(frame.whTick);
         this.finish = new Pass({ source: tex(), bloom: tex(), texel: this.temporal.u.texel, exposure: { value: 1 }, glare: { value: 0 }, curve: { value: true }, sharpen: { value: 0 }, tick: frame.whTick, aspect: { value: 1 } }, FINISH);
 
         this.t = null;
@@ -504,6 +507,12 @@ export class Pipeline {
         }
     }
 
+    /** Whether the torch's light in the air is worked out with its shadows, this frame. */
+    get shaftsOn() {
+        const { on } = this.features;
+        return Boolean(this.torch && this.t.solid && this.t.quality.shaftSteps && on.shafts && on.haze);
+    }
+
     // Passes the switches and their settings on to the surfaces.
     switches() {
         const { on, noise, normals, occlusion, glow } = this.features;
@@ -511,6 +520,7 @@ export class Pipeline {
         frame.whParts.value.set(on.noise ? noise.strength : 0, on.normals ? normals.strength : 0, on.roughness ? 1 : 0, on.occlusion ? occlusion.strength : 0);
         frame.whSteps.value = on.reflections ? q.reflectionSteps : 0;
         frame.whGlow.value = on.glow ? glow.strength : 0;
+        shadowFrame.whFlame.value = on.softShadows && q.temporal ? this.features.softShadows.flame : 0;
         waterFrame.whRipple.value = on.ripples ? this.features.ripples.strength : 0;
         frame.whView.value = SURFACE_VIEWS[this.view] ?? 0;
     }
@@ -531,7 +541,7 @@ export class Pipeline {
         if (torch) {
             torch.getWorldPosition(at);
             frame.whTorch.value.set(at.x, at.y, at.z, at.y + 3.5);
-            frame.whTorchGlow.value.copy(torch.color).multiplyScalar(torch.intensity * 0.05);
+            frame.whTorchGlow.value.copy(torch.color).multiplyScalar(this.shaftsOn ? 0 : torch.intensity * 0.05); // the shafts light the air instead
             at.applyMatrix4(camera.matrixWorldInverse);
             frameTorch.value.set(at.x, at.y, at.z, 1);
         } else {
@@ -647,6 +657,12 @@ export class Pipeline {
         r.render(scene, camera);
         if (this.ambient) this.ambient.intensity = this.ambientWas;
         let picture = t.light;
+        if (this.shaftsOn) {
+            this.shafts.run(r, {
+                camera, torch: this.torch, depth: t.solid.depthTexture, half: t.air, picture, steps: q.shaftSteps,
+                density: features.shafts.density * features.haze.density, ceiling: frame.whTorch.value.w,
+            });
+        }
 
         if (t.solid) {
             const [old, next] = t.history;
@@ -702,6 +718,7 @@ class Targets {
         this.solid = null;
         this.shade = [];
         this.history = [];
+        this.air = null;
         this.tiles = [];
         this.blurred = null;
         this.down = [];
@@ -713,6 +730,7 @@ class Targets {
             const hw = Math.ceil(w / 2);
             const hh = Math.ceil(h / 2);
             this.shade = [0, 1].map(() => new WebGLRenderTarget(hw, hh, { format: RGFormat, depthBuffer: false, minFilter: LinearFilter, magFilter: LinearFilter }));
+            this.air = new WebGLRenderTarget(hw, hh, hdr);
             this.history = [0, 1].map(() => new WebGLRenderTarget(w, h, hdr));
             if (q.blurSamples) {
                 const small = { ...hdr, format: RGFormat, minFilter: NearestFilter, magFilter: NearestFilter };
@@ -730,6 +748,6 @@ class Targets {
 
     dispose() {
         this.solid?.depthTexture?.dispose();
-        for (const t of [this.light, this.solid, this.blurred, ...this.shade, ...this.history, ...this.tiles, ...this.down, ...this.up]) t?.dispose();
+        for (const t of [this.light, this.solid, this.air, this.blurred, ...this.shade, ...this.history, ...this.tiles, ...this.down, ...this.up]) t?.dispose();
     }
 }

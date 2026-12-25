@@ -188,9 +188,14 @@ curve. Press **G**, or use **Graphics** in the menu, to step through the levels:
 | High | Adds reflections and a sharper picture. Computers start here. |
 | Ultra | More samples of everything, at up to twice the screen's resolution. |
 
-On **Automatic** (the default) the game watches the frame rate and lowers the resolution, then the
+On **Automatic** (the default) the game aims for 60 frames a second and lowers the resolution, then the
 level, if the machine struggles. Add `?graphics=low` (or `medium`, `high`, `ultra`) to the address
 to force a level. The code is in `src/render/`.
+
+For checking the picture, `/render-test.html` shows one small chamber with something of every kind in it, a switch for
+each part of the pipeline, and the pictures behind the picture (normals, roughness, occlusion, shadow map, light before
+tone mapping). The game takes the same settings in its address: `?off=bloom,haze` switches parts off and `?view=normals`
+shows a debug view. The names are in `src/render/features.js`.
 
 ## Controls
 
@@ -258,6 +263,7 @@ src/                Game code (ES modules loaded directly by the browser)
   inventory.js      Inventory and hotbar
   touch-controls.js On-screen controls for phones and tablets
   models.js         Model loading and animation helpers
+  render-test.js    The rendering test scene (/render-test.html)
   render/           The drawing pipeline: surfaces, lighting, shadows and the film finish
   ...
 server/             The shared dungeon's server: one room per floor (WebSockets at /play)

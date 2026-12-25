@@ -3,7 +3,7 @@
 // wall has its back to -z and faces +z into the room; its origin is on the floor, or at the height
 // decor.js hangs it.
 import * as THREE from 'three';
-import { phong, lambert as matte } from './render/surfaces.js';
+import { aglow, phong, lambert as matte } from './render/surfaces.js';
 
 const matt = (color, extra = {}) => matte({ color, ...extra });
 const shiny = (color, extra = {}) => phong({ color, shininess: 90, specular: 0x999999, ...extra });
@@ -53,7 +53,7 @@ export const THEME_PIECES = {
         part(g, rod(0.09, 1.6), copper, 0.15, 2.5, -0.15);
         part(g, rod(0.14, 0.04, 16).rotateX(Math.PI / 2), matt(0xf0ead8), 0, 1.25, 0.5);
         const needle = part(g, box(0.015, 0.11, 0.01).translate(0, 0.05, 0), matt(0xc02020), 0, 1.25, 0.53);
-        const fire = part(g, box(0.4, 0.22, 0.04), bright(0xff7a20), 0, 0.55, 0.49);
+        const fire = part(g, box(0.4, 0.22, 0.04), aglow(bright(0xff7a20)), 0, 0.55, 0.49);
         return (dt, time) => {
             needle.rotation.z = Math.sin(time * 1.7) * 0.5 + Math.sin(time * 23) * 0.06 - 0.6;
             fire.material.color.setHSL(0.06, 1, 0.45 + 0.07 * Math.sin(time * 6));
@@ -84,7 +84,7 @@ export const THEME_PIECES = {
     honeyPot: piece((g) => {
         const wax = matt(0xc88a24);
         [[0.45, 0.35], [0.42, 0.75], [0.3, 1.08]].forEach(([r, y]) => (part(g, ball(r), wax, 0, y, 0).scale.y = 0.6));
-        part(g, new THREE.CircleGeometry(0.2, 14).rotateX(-Math.PI / 2), bright(0xffc030), 0, 1.27, 0);
+        part(g, new THREE.CircleGeometry(0.2, 14).rotateX(-Math.PI / 2), aglow(bright(0xffc030)), 0, 1.27, 0);
         [0.4, 2.2, 4.1].forEach((a) => part(g, new THREE.CapsuleGeometry(0.035, 0.3, 4, 6), clear(0xffb020, 0.85), Math.cos(a) * 0.38, 0.95, Math.sin(a) * 0.38));
     }),
     honey: piece((g) => {
@@ -107,7 +107,7 @@ export const THEME_PIECES = {
         for (const [x, z, h, r, color] of [[0, 0, 1.25, 0.5, 0xb03a30], [0.36, 0.26, 0.6, 0.24, 0x8a50a0], [-0.34, 0.24, 0.42, 0.18, 0xb03a30]]) {
             part(g, new THREE.CylinderGeometry(r * 0.22, r * 0.32, h, 10), matt(0xe8dcc0), x, h / 2, z);
             part(g, new THREE.SphereGeometry(r, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), matt(color, BOTH), x, h - 0.05, z).scale.y = 0.65;
-            for (let k = 0; k < 6; k++) part(g, ball(r * 0.1), bright(0xe8ffd0), x + Math.cos(k * 1.05) * r * 0.62, h + r * 0.42, z + Math.sin(k * 1.05) * r * 0.62);
+            for (let k = 0; k < 6; k++) part(g, ball(r * 0.1), aglow(bright(0xe8ffd0), 2), x + Math.cos(k * 1.05) * r * 0.62, h + r * 0.42, z + Math.sin(k * 1.05) * r * 0.62);
         }
     }),
     ferns: piece((g) => {
@@ -161,7 +161,7 @@ export const THEME_PIECES = {
             const sag = (x * x) * 0.3 - 0.25;
             part(g, new THREE.CircleGeometry(0.14, 3).rotateZ(-Math.PI / 2), matt(colors[k % 4], BOTH), x, sag, 0.02);
         }
-        const bulbs = [-0.95, -0.32, 0.32, 0.95].map((x) => part(g, ball(0.045), bright(0xffe090), x, x * x * 0.3 - 0.1, 0.06));
+        const bulbs = [-0.95, -0.32, 0.32, 0.95].map((x) => part(g, ball(0.045), aglow(bright(0xffe090)), x, x * x * 0.3 - 0.1, 0.06));
         return (dt, time) => bulbs.forEach((bulb, k) => bulb.material.color.setHSL(0.12, 1, (Math.floor(time * 2) + k) % 2 ? 0.78 : 0.35));
     }),
     balloons: piece((g) => {
@@ -212,7 +212,7 @@ export const THEME_PIECES = {
         head.rotation.x = 0.35;
         g.add(head);
         part(head, new THREE.CylinderGeometry(0.2, 0.13, 0.32, 12).rotateX(Math.PI / 2), black);
-        part(head, new THREE.CircleGeometry(0.17, 16), bright(0xfff4cc), 0, 0, 0.165);
+        part(head, new THREE.CircleGeometry(0.17, 16), aglow(bright(0xfff4cc)), 0, 0, 0.165);
         part(head, new THREE.ConeGeometry(0.75, 1.9, 18, 1, true).rotateX(-Math.PI / 2), bright(0xfff0c0, { transparent: true, opacity: 0.07, depthWrite: false, ...BOTH }), 0, 0, 1.1);
     }),
 
@@ -260,7 +260,7 @@ export const THEME_PIECES = {
         return (dt, time) => (heat.material.opacity = 0.4 + Math.sin(time * 1.6) * 0.15);
     }),
     fissure: piece((g) => { // a crack in the floor with the fire showing
-        const lava = bright(0xff6a18);
+        const lava = aglow(bright(0xff6a18));
         [[-0.4, 0.05, 0.45, 0.14, 0.4], [-0.05, -0.02, 0.5, 0.2, -0.3], [0.35, 0.06, 0.5, 0.13, 0.35]].forEach(([x, z, w, d, turn]) => {
             part(g, new THREE.CircleGeometry(0.5, 7).rotateX(-Math.PI / 2).scale(w * 1.25, 1, d * 1.8), matt(0x2a1410), x, 0.015, z).rotation.y = turn;
             part(g, new THREE.CircleGeometry(0.5, 7).rotateX(-Math.PI / 2).scale(w, 1, d), lava, x, 0.022, z).rotation.y = turn;
@@ -304,7 +304,7 @@ export const THEME_PIECES = {
         return (dt, time) => fronds.forEach((f, k) => (f.rotation.z = Math.sin(time * 0.9 + k) * 0.14)); // there is no water; it sways anyway
     }),
     glowShells: piece((g) => {
-        const glow = bright(0x60f0e0);
+        const glow = aglow(bright(0x60f0e0), 2);
         [[0, 0, 0.12], [0.2, 0.08, 0.08], [-0.17, 0.1, 0.09], [0.05, -0.16, 0.07]].forEach(([x, z, r]) => {
             part(g, new THREE.SphereGeometry(r, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), matt(0xd8c8e0), x, 0, z);
             part(g, ball(r * 0.4), glow, x, r * 0.8, z + r * 0.5);
@@ -333,7 +333,7 @@ export const THEME_PIECES = {
         part(head, box(0.36, 0.42, 0.75), grey);
         part(head, rod(0.11, 0.3, 14).rotateX(Math.PI / 2), matt(0x18181c), 0, 0, 0.5);
         part(head, new THREE.CircleGeometry(0.09, 16), shiny(0x304878), 0, 0, 0.655);
-        const live = part(head, ball(0.04), bright(0xff2020), 0, 0.26, 0.25);
+        const live = part(head, ball(0.04), aglow(bright(0xff2020)), 0, 0.26, 0.25);
         const phase = Math.random() * 6;
         return (dt, time) => {
             head.rotation.y = Math.sin(time * 0.4 + phase) * 0.7;

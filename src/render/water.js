@@ -3,6 +3,8 @@
 //
 //   ripples   waves worked out in the surface's own shader, in world space, so they run on from
 //             one square of a pool to the next
+//   rings     coloured circles spreading from the legs of a hero who wades (Rings, below); they
+//             bend the mirror image as they pass
 //   mirror    the scene drawn once more from under the water, for the level of water that fills
 //             most of the view (there is one mirror; other water keeps the screen-space reflections)
 //   caustics  a map from above of how high the water stands around the hero tells every surface
@@ -17,18 +19,51 @@ const MAP_SIZE = 256;
 const NO_WATER = -1000;
 const SMALLEST_MIRROR = 1.5; // less water in view than about one square is not worth drawing the scene again for
 
+const RINGS = 12; // rings on the water at once
+const RING_SECONDS = 1.5;
+const RING_FROM = 0.16; // metres: about the width of the legs
+const RING_TO = 1.35;
+
 const NONE = new WebGLRenderTarget(1, 1).texture;
 
 /** What every surface is told about the water, each frame. */
 export const waterFrame = {
     whTime: { value: 0 },
     whRipple: { value: 1 }, // 0: flat water
+    whRings: { value: Array.from({ length: RINGS }, () => new Vector4()) }, // xy: the middle (world x and z), z: how far out, w: how strong
+    whRingColor: { value: new Color(0x35b4ff) },
     whMirror: { value: NONE },
     whMirrorFrom: { value: new Matrix4() }, // the world to the mirror image
     whMirrorAt: { value: new Vector4(0, 0, 0, 0) }, // x: the height of the mirrored water, y: 1 when there is an image
+    whMirrorShare: { value: 0.5 }, // how much of the light from water seen from above is the mirror image; seen along its surface it is all of it
     whWaterMap: { value: NONE },
     whWaterBox: { value: new Vector4(0, 0, REACH, 0) }, // xy: the middle of the map, z: its half width, w: strength of the caustics
 };
+
+/** The rings a wading hero leaves. They spread and fade; the oldest makes way for a new one. */
+export class Rings {
+    constructor(uniform = waterFrame.whRings.value) {
+        this.shown = uniform;
+        this.born = new Array(RINGS).fill(-Infinity);
+        this.next = 0;
+        this.update(0);
+    }
+
+    add(x, z, now) {
+        this.shown[this.next].set(x, z, RING_FROM, 0);
+        this.born[this.next] = now;
+        this.next = (this.next + 1) % RINGS;
+    }
+
+    update(now) {
+        this.shown.forEach((ring, k) => {
+            const age = (now - this.born[k]) / RING_SECONDS;
+            const spreading = age >= 0 && age < 1;
+            ring.w = spreading ? (1 - age) ** 1.3 : 0;
+            if (spreading) ring.z = RING_FROM + (RING_TO - RING_FROM) * (1 - (1 - age) ** 1.6); // quick at first
+        });
+    }
+}
 
 // How rough each water material's surface is just now, by material; the pipeline stills it when it freezes.
 const waves = new WeakMap();
@@ -65,7 +100,8 @@ export const CAUSTICS = /* glsl */ `
 
 /** For water itself. */
 export const SURFACE = /* glsl */ `
-  uniform float whWave; uniform float whRipple; uniform sampler2D whMirror; uniform mat4 whMirrorFrom; uniform vec4 whMirrorAt;
+  uniform float whWave; uniform float whRipple; uniform sampler2D whMirror; uniform mat4 whMirrorFrom; uniform vec4 whMirrorAt; uniform float whMirrorShare;
+  uniform vec4 whRings[${RINGS}]; uniform vec3 whRingColor;
   // The slope of the surface: small waves crossing in several directions, none of them in step.
   vec2 whSlope(vec2 p) {
     vec2 s = vec2(0.0);
@@ -78,12 +114,36 @@ export const SURFACE = /* glsl */ `
     }
     return s * whWave * whRipple;
   }
+  // The rings around wading legs. xy: the slope they add, z: how much of their colour is here.
+  vec3 whRing(vec2 p) {
+    vec3 sum = vec3(0.0);
+    if (whWave <= 0.0) return sum; // ice
+    for (int n = 0; n < ${RINGS}; n++) {
+      vec4 ring = whRings[n];
+      if (ring.w <= 0.0) continue;
+      vec2 from = p - ring.xy;
+      float away = length(from), off = away - ring.z;
+      if (off > 0.12 || off < -0.4) continue;
+      // A bright crest with a fainter one following it.
+      float crest = exp(-off * off * 900.0) + 0.45 * exp(-(off + 0.2) * (off + 0.2) * 1100.0) * step(0.22, ring.z);
+      sum.xy += from / max(away, 1e-3) * off * crest * ring.w * 9.0;
+      sum.z += crest * ring.w;
+    }
+    return vec3(sum.xy, min(sum.z, 1.0)) * min(whRipple, 1.0);
+  }
   // The mirror image at this point, pushed about by the slope. a: how much of the reflection it is.
   vec4 whMirrored(vec3 world, vec2 slope) {
     if (whMirrorAt.y < 0.5 || abs(world.y - whMirrorAt.x) > 0.06) return vec4(0.0);
     vec4 p = whMirrorFrom * vec4(world, 1.0);
-    vec2 uv = clamp(p.xy / p.w + slope * 0.35, vec2(0.002), vec2(0.998));
+    vec2 uv = clamp(p.xy / p.w + slope * 0.22, vec2(0.002), vec2(0.998));
     return vec4(min(textureLod(whMirror, uv, 0.0).rgb, vec3(20.0)), 1.0);
+  }
+  // Lays the mirror image over the water. Real water seen from above hardly reflects; this does, or a
+  // dark room would never be seen in it. The result is blended with the bottom of the pool after this.
+  vec4 whReflected(vec4 water, vec4 image, float facing) {
+    float share = image.a * (whMirrorShare + (1.0 - whMirrorShare) * pow(1.0 - facing, 5.0));
+    float alpha = 1.0 - (1.0 - water.a) * (1.0 - share);
+    return vec4((water.rgb * water.a * (1.0 - share) + image.rgb * share) / max(alpha, 1e-4), alpha);
   }`;
 
 const MAP_VERTEX = /* glsl */ `

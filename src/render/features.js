@@ -13,7 +13,7 @@ export const FEATURES = {
     softShadows: { name: 'Shadows soften with distance', settings: { flame: 0.09 } }, // metres across
     contact: { name: 'Contact shadows', settings: {} },
     ripples: { name: 'Water ripples', settings: { strength: 1 } },
-    mirror: { name: 'Mirror image in water', settings: {} },
+    mirror: { name: 'Mirror image in water', settings: { strength: 0.5 } },
     caustics: { name: 'Water caustics', settings: { strength: 1 } },
     reflections: { name: 'Screen-space reflections', settings: {} },
     haze: { name: 'Haze', settings: { density: 1 } },

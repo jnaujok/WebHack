@@ -340,8 +340,8 @@ const FRAGMENT_LIGHT = /* glsl */ `
         radiance = mix(radiance, whSeen.rgb, whSeen.a);
       #endif
       #ifdef WH_WATER
-        vec4 whImage = whMirrored(whWorld, whWaves);
-        radiance = mix(radiance, whImage.rgb, whImage.a);
+        whImage = whMirrored(whWorld, whWaves);
+        radiance *= 1.0 - whImage.a; // laid over the water at the end instead
       #endif
     #endif
   }`;
@@ -389,10 +389,13 @@ export function patchSurface(material, shader) {
       normal = normalize(normal + vToView * whBend * faceDirection);
       vec3 whWorld = whWorldAt(-vViewPosition);
       #ifdef WH_WATER
-        vec2 whWaves = whSlope(whWorld.xz);
+        vec4 whImage = vec4(0.0);
+        vec3 whWake = whRing(whWorld.xz);
+        vec2 whWaves = whSlope(whWorld.xz) + whWake.xy;
         normal = normalize((viewMatrix * vec4(-whWaves.x, 1.0, -whWaves.y, 0.0)).xyz);
         // Seen along its surface, water is a mirror and hides what is in it.
         diffuseColor.a = mix(diffuseColor.a, 1.0, pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 4.0));
+        diffuseColor = mix(diffuseColor, vec4(whRingColor, 0.95), whWake.z * 0.8);
       #endif`);
     // The hero's torch is the one light with a shadow map: its shadow also gets the fine contact shadow.
     let lamps = swap(ShaderChunk.lights_fragment_begin, POINT_SHADOW, `
@@ -415,6 +418,11 @@ export function patchSurface(material, shader) {
     f = swap(f, '#include <aomap_fragment>', FRAGMENT_OCCLUDE);
     f = swap(f, '#include <opaque_fragment>', `#ifdef WH_RIM
         outgoingLight += whEdge(normal, normalize(vViewPosition), mix(whEnvGround, whEnvSky, 0.7) * RECIPROCAL_PI, whTorchLight * RECIPROCAL_PI, whTorchTo) * mix(vec3(0.35), diffuseColor.rgb, 0.6);
+      #endif
+      #ifdef WH_WATER
+        vec4 whShown = whReflected(vec4(outgoingLight, diffuseColor.a), whImage, saturate(dot(normal, normalize(vViewPosition))));
+        outgoingLight = whShown.rgb;
+        diffuseColor.a = whShown.a;
       #endif
       outgoingLight = whAir(outgoingLight, -vViewPosition);
       if (whView == 1) outgoingLight = normal * 0.5 + 0.5;

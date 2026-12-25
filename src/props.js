@@ -4,6 +4,7 @@
 // (real-world) size when loaded; the stairs, traps and fallbacks are built from primitives.
 import * as THREE from 'three';
 import { aglow, phong, lambert as matte } from './render/surfaces.js';
+import { watery } from './render/water.js';
 import { THEME_PIECES } from './theme-pieces.js';
 import { getModel, getAnimations, attachSkinned, trimToBones, isLoaded, characterClips, ANIMATION_LIBRARY } from './models.js';
 
@@ -422,7 +423,7 @@ function createProcPiece(kind) {
             r.rotation.set(k, k * 2, 0);
         }
     } else if (kind === 'puddle') {
-        const water = phong({ color: 0x1a2630, shininess: 120, specular: 0x8899aa, transparent: true, opacity: 0.85 });
+        const water = watery(phong({ color: 0x1a2630, shininess: 120, specular: 0x8899aa, transparent: true, opacity: 0.85 }), 0.3);
         const puddle = part(group, new THREE.CircleGeometry(0.5, 20).rotateX(-Math.PI / 2), water, 0, 0.015, 0);
         puddle.scale.set(1, 1, 0.7);
     } else if (kind === 'fountain') {
@@ -435,7 +436,7 @@ function createProcPiece(kind) {
         part(group, new THREE.CylinderGeometry(0.95, 0.95, 0.05, 8), carved, 0, 0.03, 0);
         part(group, new THREE.CylinderGeometry(0.14, 0.2, 1.1, 8), carved, 0, 0.55, 0);
         part(group, new THREE.CylinderGeometry(0.42, 0.3, 0.14, 8), carved, 0, 1.1, 0);
-        const waterMaterial = phong({ color: 0x3a6a8a, transparent: true, opacity: 0.8, shininess: 120, specular: 0xffffff, emissive: 0x0a1820 });
+        const waterMaterial = watery(phong({ color: 0x3a6a8a, transparent: true, opacity: 0.8, shininess: 120, specular: 0xffffff, emissive: 0x0a1820 }), 1.5);
         const pool = part(group, new THREE.CircleGeometry(0.86, 24).rotateX(-Math.PI / 2), waterMaterial, 0, 0.42, 0);
         const top = part(group, new THREE.CircleGeometry(0.38, 16).rotateX(-Math.PI / 2), waterMaterial, 0, 1.18, 0);
         const spray = Array.from({ length: 28 }, (_, k) => {
@@ -515,12 +516,14 @@ export function createBelt(squares) {
     };
 }
 
+const POOL_OPACITY = 0.55; // clear enough to see the light playing on the bottom
+
 /** Shallow water standing in a pool square (2 x 2 m), a little below the room's floor. */
 export function createPoolWater() {
     const group = new THREE.Group();
     const water = new THREE.Mesh(
         new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2),
-        phong({ color: 0x24485a, transparent: true, opacity: 0.72, shininess: 140, specular: 0xaaccdd, emissive: 0x061218, depthWrite: false })
+        watery(phong({ color: 0x24485a, transparent: true, opacity: POOL_OPACITY, shininess: 140, specular: 0xaaccdd, emissive: 0x061218, depthWrite: false }))
     );
     group.add(water);
     let time = Math.random() * 10;
@@ -528,7 +531,7 @@ export function createPoolWater() {
         group,
         update(dt) {
             time += dt;
-            if (!water.material.userData.ice) water.material.opacity = 0.7 + Math.sin(time * 1.3) * 0.04; // ice holds still
+            if (!water.material.userData.ice) water.material.opacity = POOL_OPACITY + Math.sin(time * 1.3) * 0.04; // ice holds still
         },
     };
 }

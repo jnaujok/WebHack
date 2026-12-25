@@ -13,6 +13,7 @@ import {
 } from 'three';
 import { NOISE } from './glsl.js';
 import { Pass } from './screen.js';
+import { CAUSTICS, SURFACE as WATER_SURFACE, waterFrame, waveOf } from './water.js';
 
 // --- Texture maps ----------------------------------------------------------
 
@@ -213,6 +214,12 @@ const FRAGMENT_HEAD = /* glsl */ `
   uniform vec4 whHaze; uniform vec4 whTorch; uniform vec3 whTorchGlow;
   varying vec3 vTexAt; varying vec3 vTexN; varying mat3 vToView;
 
+  ${CAUSTICS}
+  #ifdef WH_WATER
+    ${WATER_SURFACE}
+  #endif
+  vec3 whWorldAt(vec3 viewAt) { return cameraPosition + (vec4(viewAt, 0.0) * viewMatrix).xyz; }
+
   // The air of the dungeon: thicker the further the eye looks through it, lit by the hero's torch.
   vec3 whAir(vec3 color, vec3 viewAt) {
     vec3 ray = (vec4(viewAt, 0.0) * viewMatrix).xyz;
@@ -324,8 +331,12 @@ const FRAGMENT_LIGHT = /* glsl */ `
         radiance *= mix(whEnvGround, whEnvSky, 0.5 + 0.5 * inverseTransformDirection(reflect(-geometryViewDir, geometryNormal), viewMatrix).y);
       #endif
       #ifdef WH_SHINY
-        vec4 whMirrored = whReflect(geometryPosition, geometryNormal, geometryViewDir, material.roughness);
-        radiance = mix(radiance, whMirrored.rgb, whMirrored.a);
+        vec4 whSeen = whReflect(geometryPosition, geometryNormal, geometryViewDir, material.roughness);
+        radiance = mix(radiance, whSeen.rgb, whSeen.a);
+      #endif
+      #ifdef WH_WATER
+        vec4 whImage = whMirrored(whWorld, whWaves);
+        radiance = mix(radiance, whImage.rgb, whImage.a);
       #endif
     #endif
   }`;
@@ -353,18 +364,29 @@ const POINT_SHADOW = 'directLight.color *= ( directLight.visible && receiveShado
  */
 export function patchSurface(material, shader) {
     const finish = maps[material.userData.finish] ?? maps.soft;
-    Object.assign(shader.uniforms, frame, finish);
+    Object.assign(shader.uniforms, frame, waterFrame, finish);
     shader.vertexShader = swap(swap(shader.vertexShader, '#include <common>', `#include <common>\n${VERTEX_HEAD}`), '#include <defaultnormal_vertex>', VERTEX_BODY);
     let f = shader.fragmentShader;
     if (material.userData.shiny) f = `#define WH_SHINY\n${f}`;
+    if (material.userData.water) {
+        f = `#define WH_WATER\n${f}`;
+        shader.uniforms.whWave = waveOf(material);
+    }
     f = swap(f, '#include <common>', `#include <common>\n${FRAGMENT_HEAD}`);
     f = swap(f, '#include <color_fragment>', FRAGMENT_SURFACE);
     f = swap(f, '#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
       roughnessFactor = clamp(roughnessFactor * whRelief.b * 2.0 * (1.0 - 0.45 * whTint.a), 0.045, 1.0);`);
     f = swap(f, '#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-      normal = normalize(normal + vToView * whBend * faceDirection);`);
+      normal = normalize(normal + vToView * whBend * faceDirection);
+      vec3 whWorld = whWorldAt(-vViewPosition);
+      #ifdef WH_WATER
+        vec2 whWaves = whSlope(whWorld.xz);
+        normal = normalize((viewMatrix * vec4(-whWaves.x, 1.0, -whWaves.y, 0.0)).xyz);
+        // Seen along its surface, water is a mirror and hides what is in it.
+        diffuseColor.a = mix(diffuseColor.a, 1.0, pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 4.0));
+      #endif`);
     // The hero's torch is the one light with a shadow map: its shadow also gets the fine contact shadow.
-    f = swap(f, '#include <lights_fragment_begin>', swap(ShaderChunk.lights_fragment_begin, POINT_SHADOW, `directLight.color *= whContact;\n\t\t${POINT_SHADOW}`));
+    f = swap(f, '#include <lights_fragment_begin>', swap(ShaderChunk.lights_fragment_begin, POINT_SHADOW, `directLight.color *= whContact * whCaustic(whWorld);\n\t\t${POINT_SHADOW}`));
     f = swap(f, '#include <lights_fragment_maps>', FRAGMENT_LIGHT);
     f = swap(f, '#include <aomap_fragment>', FRAGMENT_OCCLUDE);
     f = swap(f, '#include <opaque_fragment>', `outgoingLight = whAir(outgoingLight, -vViewPosition);
@@ -375,7 +397,7 @@ export function patchSurface(material, shader) {
 }
 
 /** Materials with the same key share one compiled shader. */
-export const surfaceKey = (material) => `wh-surface:${material.userData.shiny ? 'shiny' : 'plain'}`;
+export const surfaceKey = (material) => `wh-surface:${material.userData.shiny ? 'shiny' : 'plain'}${material.userData.water ? '-water' : ''}`;
 
 let installed = false;
 export const surfacesInstalled = () => installed;

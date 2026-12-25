@@ -14,6 +14,7 @@ features.set('bloom', true);
 check(features.on.bloom, 'a feature can be switched back on');
 features.bloom.strength = 9;
 check(new Features().bloom.strength === FEATURES.bloom.settings.strength, 'settings are not shared between pipelines');
+check(new Features('?tone=aces').tone.curve === 'aces' && new Features('?tone=x').tone.curve === 'dungeon', '?tone= takes only known curves');
 check(viewFromSearch('?view=normals') === 'normals' && viewFromSearch('?view=junk') === 'final', '?view= takes only known views');
 check(LEVELS.every((level) => QUALITY[level].level === level), 'every level has its settings');
 check(aglow(new MeshBasicMaterial()).clone().userData.glow > 1, 'a copy of a glowing material still glows');

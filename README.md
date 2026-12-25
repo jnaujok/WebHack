@@ -184,7 +184,7 @@ curve. Press **G**, or use **Graphics** in the menu, to step through the levels:
 | Level | What it draws |
 | --- | --- |
 | Low | The film finish and bloom only. Phones start here. |
-| Medium | Adds surface detail, occlusion, contact shadows, temporal anti-aliasing and motion blur. |
+| Medium | Adds surface detail, occlusion, contact shadows, mirror images and light patterns in water, temporal anti-aliasing and motion blur. |
 | High | Adds reflections and a sharper picture. Computers start here. |
 | Ultra | More samples of everything, at up to twice the screen's resolution. |
 

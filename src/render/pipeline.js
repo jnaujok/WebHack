@@ -12,6 +12,7 @@ import { Environment, ENVIRONMENT_MEAN } from './environment.js';
 import { Features, viewFromSearch } from './features.js';
 import { Governor, LEVEL_NAMES, CHOICES, choiceFromSearch, guessLevel, savedChoice } from './quality.js';
 import { Pass } from './screen.js';
+import { Water, waterFrame } from './water.js';
 import { bakeSurfaces, frame, installSurfaces, WHITE_PIXEL } from './surfaces.js';
 
 /** Objects on this layer are solid: they are in the depth and velocity pass. */
@@ -368,6 +369,7 @@ export class Pipeline {
         this.blur = new Pass({ source: tex(), motion: this.occlusion.u.motion, depth: this.occlusion.u.depth, tiles: tex(), pixels: this.tileMax.u.pixels, shutter: this.tileMax.u.shutter, tick: frame.whTick }, MOTION_BLUR, { BLUR_SAMPLES: 1 });
         this.bloom = new Bloom();
         this.debug = new DebugView();
+        this.water = new Water();
         this.finish = new Pass({ source: tex(), bloom: tex(), texel: this.temporal.u.texel, exposure: { value: 1 }, glare: { value: 0 }, curve: { value: true }, sharpen: { value: 0 }, tick: frame.whTick, aspect: { value: 1 } }, FINISH);
 
         this.t = null;
@@ -478,11 +480,13 @@ export class Pipeline {
     // Sorts the scene for this frame: what is solid goes in the depth and velocity pass; and finds the hero's torch.
     survey() {
         let torch = null;
+        this.water.begin();
         this.scene.traverseVisible((o) => {
             if (o.isMesh) {
                 const m = o.material;
                 const solid = o.userData.solid === true || (Array.isArray(m) ? m.every(opaque) : opaque(m));
                 if (solid !== o.layers.isEnabled(SOLID)) o.layers.toggle(SOLID);
+                if (m.userData?.water) this.water.add(o);
             } else if (o.isPointLight && o.castShadow && o.intensity > 0) torch ??= o;
         });
         const size = this.governor.quality.shadowMap;
@@ -507,6 +511,7 @@ export class Pipeline {
         frame.whParts.value.set(on.noise ? noise.strength : 0, on.normals ? normals.strength : 0, on.roughness ? 1 : 0, on.occlusion ? occlusion.strength : 0);
         frame.whSteps.value = on.reflections ? q.reflectionSteps : 0;
         frame.whGlow.value = on.glow ? glow.strength : 0;
+        waterFrame.whRipple.value = on.ripples ? this.features.ripples.strength : 0;
         frame.whView.value = SURFACE_VIEWS[this.view] ?? 0;
     }
 
@@ -533,6 +538,21 @@ export class Pipeline {
             frame.whTorchGlow.value.setScalar(0);
             frameTorch.value.w = 0;
         }
+    }
+
+    // The pictures the water needs, drawn before anything else: its map from above and what it mirrors.
+    pools(w, h) {
+        const { renderer: r, scene, camera, features: { on, caustics } } = this;
+        const q = this.t.quality;
+        const torch = this.torch && frame.whTorch.value;
+        this.water.survey(r, scene, torch, q.caustics && on.caustics ? caustics.strength : 0);
+        r.setClearColor(this.clear, 1);
+        // The screen-space helpers belong to the real camera, so the mirrored scene does without them.
+        const steps = frame.whSteps.value;
+        frame.whSteps.value = 0;
+        frame.whScreen.value = 0;
+        this.water.mirror(r, camera, w, h, on.mirror ? q.mirror : 0, (under) => r.render(scene, under));
+        frame.whSteps.value = steps;
     }
 
     /** Call once per frame, before moving anything: this may change the level. */
@@ -580,6 +600,9 @@ export class Pipeline {
             project.elements[9] += ((halton(i, 3) - 0.5) * 2) / h;
             camera.projectionMatrixInverse.copy(project).invert();
         }
+        waterFrame.whTime.value = (waterFrame.whTime.value + dt) % 1000;
+        this.pools(w, h);
+
         frame.whProject.value.copy(project);
         frame.whUnproject.value.copy(camera.projectionMatrixInverse);
         this.occlusion.u.project.value.copy(project);

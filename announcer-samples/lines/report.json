@@ -486,13 +486,13 @@
     "heard": "Animal Control, Ten Jackals, somewhere a nature documentary has had to change its ending."
   },
   "rats10": {
-    "line": "Pied Piper, Budget Edition! Ten sewer rats. No flute, no contract, no style. Still counts.",
-    "seed": 4,
-    "score": 0.97,
-    "words": 0.97,
-    "pitch_hz": 287,
-    "seconds": 6.16,
-    "heard": "Piper Budget Edition 10 Sewer Rats, no flute, no contract, no style, still counts."
+    "line": "The Pide Piper, Budget Edition! Ten sewer rats. No flute, no contract, no style. Still counts.",
+    "seed": 5,
+    "score": 0.986,
+    "words": 0.986,
+    "pitch_hz": 289,
+    "seconds": 7.44,
+    "heard": "The Pied Piper Budget Edition, 10 sewer rats, no flute, no contract, no style, still counts."
   },
   "frozenByEye": {
     "line": "Don't Make Eye Contact! You punched a floating eye and it stared you into a coma. Every adventurer learns this once. Most learn it twice.",

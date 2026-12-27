@@ -19,6 +19,8 @@ for (const name of readdirSync(new URL('../public/assets/voice/', import.meta.ur
 const welcome = { id: 'welcome', ...ACHIEVEMENTS.welcome };
 const spoken = { welcome: wordingKey(welcome) };
 check(spokenUrl(welcome, spoken) === `/assets/voice/welcome.mp3?v=${spoken.welcome}`, 'a recorded achievement has its address');
+const newer = { welcome: `${spoken.welcome}.abc` };
+check(spokenUrl(welcome, newer) === `/assets/voice/welcome.mp3?v=${newer.welcome}`, 'a new recording of the same words has a new address');
 check(spokenUrl({ ...welcome, text: `${welcome.text} Mostly.` }, spoken) === null, 'a reworded one is not read out in its old words');
 check(spokenUrl({ ...welcome, title: 'Hello' }, spoken) === null, 'nor a retitled one');
 check(spokenUrl({ id: 'died', ...ACHIEVEMENTS.died }, spoken) === null, 'nor one that was never recorded');

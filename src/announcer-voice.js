@@ -11,7 +11,8 @@ export function wordingKey({ title, text }) {
 
 /** Where the achievement's recording is, or null if its present wording hasn't been recorded. */
 export function spokenUrl(achievement, spoken = SPOKEN) {
-    const key = wordingKey(achievement);
-    // The key in the address gets a new recording past the browser's cache.
-    return spoken[achievement.id] === key ? `/assets/voice/${achievement.id}.mp3?v=${key}` : null;
+    const version = spoken[achievement.id]; // the wording's fingerprint, then the sound file's
+    if (version?.split('.')[0] !== wordingKey(achievement)) return null;
+    // The version in the address gets a new recording past the browser's cache.
+    return `/assets/voice/${achievement.id}.mp3?v=${version}`;
 }

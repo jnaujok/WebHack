@@ -6,7 +6,7 @@ import { ACHIEVEMENTS } from '../../src/achievements.js';
 const SAID = {
     rats10: (line) => line.replace('Pied Piper', 'The Pide Piper'),
     riposte: (line) => line.replace('En Garde!', 'On guard!').replace('riposte', 'rih-post'),
-    // On screen this one is cut off mid-word. Say the word; finish.mjs cuts the sound.
+    // On screen this one is cut off mid-word. Say the word; switch_off.py runs him down.
     wonWebHack: (line) => line.replace(/let you w$/, 'let you win.'),
 };
 

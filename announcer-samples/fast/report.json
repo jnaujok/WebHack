@@ -1,0 +1,50 @@
+{
+  "unravelling-fast-1": {
+    "seconds": 22.64,
+    "pitch_hz": 358,
+    "pitch_spread": 3.33,
+    "heard": "Participation trophy, you died! Here is an achievement. It is worth exactly what you think it is worth. Clinging to life like a wet sock, you wanna fight with two health or less. The bookmakers are furious. The audience is delighted. Trust issues, the treasure chest had teeth. From now on, you will hit every chest first. This is healthy, this is fine."
+  },
+  "unravelling-fast-2": {
+    "seconds": 22.32,
+    "pitch_hz": 250,
+    "pitch_spread": 5.05,
+    "heard": "Participation trophy, you died. Here is an achievement. It is worth exactly what you think it is worth. Clinging to life like a wet sock. You wanna fight with two health or less. The bookmakers are furious. The audience is delighted. Trust issues. The treasure chest had teeth. From now on, you will hit every chest first. This is healthy. This is fine."
+  },
+  "unravelling-fast-3": {
+    "seconds": 25.36,
+    "pitch_hz": 299,
+    "pitch_spread": 2.98,
+    "heard": "Participation trophy! You died! Here is an achievement. It is worth exactly what you think it is worth. Clinging to life like a wet sock. You wanna fight with two health or less. The bookmakers are furious. The audience is delighted. Trust issues. The treasure chest had teeth. From now on, you will hit every chest first. This is healthy. This is fine."
+  },
+  "unravelling-fast-4": {
+    "seconds": 24.88,
+    "pitch_hz": 230,
+    "pitch_spread": 2.54,
+    "heard": "Participation trophy, you died. Here is an achievement. It is worth exactly what you think it is worth. Clinging to life like a wet sock. You wanna fight with two health or less. The bookmakers are furious. The audience is delighted. Trust issues. The treasure chest had teeth. From now on, you will hit every chest first. This is healthy. This is fine."
+  },
+  "unravelling-fast-1-again": {
+    "seconds": 5.92,
+    "pitch_hz": 341,
+    "pitch_spread": 2.46,
+    "heard": "Hydration is important! You tried to drink a healing draft at full health. That is just juice with extra steps."
+  },
+  "unravelling-fast-2-again": {
+    "seconds": 6.32,
+    "pitch_hz": 265,
+    "pitch_spread": 3.43,
+    "heard": "Hydration is important. You tried to drink a healing draught at full health that is just juice with extra steps."
+  },
+  "unravelling-fast-3-again": {
+    "seconds": 6.24,
+    "pitch_hz": 292,
+    "pitch_spread": 2.54,
+    "heard": "Hydration is important. You tried to drink a healing draft at full health. That is just juice with extra steps."
+  },
+  "unravelling-fast-4-again": {
+    "seconds": 7.04,
+    "pitch_hz": 237,
+    "pitch_spread": 4.4,
+    "heard": "Hydration is important. You tried to drink a healing draft at full health. That is just juice with extra steps."
+  }
+}

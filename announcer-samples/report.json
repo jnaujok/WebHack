@@ -1,0 +1,122 @@
+{
+  "showman-1": {
+    "seconds": 29.36,
+    "pitch_hz": 184,
+    "pitch_spread": 4.66,
+    "heard": "participation trophy you died here is an achievement it is worth exactly what you think it is worth clinging to life like a wet sock you want to fight with two health or less the bookmakers are furious the audience is delighted trust issues the treasure chest had teeth from now on you will hit every chest first this is healthy this is fine"
+  },
+  "showman-2": {
+    "seconds": 26.56,
+    "pitch_hz": 116,
+    "pitch_spread": 4.83,
+    "heard": "Participation trophy. You died. Here is an achievement. It is worth exactly what you think it is worth. Clinging to life like a wet sock. You want to fight with too health or less. The bookmakers are furious. The audience is delighted. Trust issues. The treasure chest had teeth. From now on, you will hit every chest first. This is healthy. This is fine."
+  },
+  "unravelling-1": {
+    "seconds": 30.32,
+    "pitch_hz": 239,
+    "pitch_spread": 4.69,
+    "heard": "Participation trophy! You died! Here is an achievement. It is worth exactly what you think it is worth, clinging to life like a wet sock. You wanna fight with too health or less? The bookmakers are furious. The audience is delighted. Trust issues, the treasure chest had teeth. From now on, you will hit every chest first. This is healthy. This is fine."
+  },
+  "unravelling-2": {
+    "seconds": 25.68,
+    "pitch_hz": 175,
+    "pitch_spread": 4.15,
+    "heard": "Participation trophy? You died! Here is an achievement. It is worth exactly what you think it is worth. Clinging to life like a wet sock. You wanna fight with two health or less. The bookmakers are furious. The audience is delighted. Trust issues. The treasure chest had teeth. From now on, you will hit every chest first. This is healthy. This is fine."
+  },
+  "hostess-1": {
+    "seconds": 30.56,
+    "pitch_hz": 317,
+    "pitch_spread": 4.38,
+    "heard": "participation trophy you died here is an achievement it is worth exactly what you think it is worth clinging to life like a wet sock you want to fight with to health or less the bookmakers are furious the audience is delighted trust issues the treasure chest had teeth from now on you will hit every chest first this is healthy this is fine"
+  },
+  "hostess-2": {
+    "seconds": 26.48,
+    "pitch_hz": 285,
+    "pitch_spread": 4.49,
+    "heard": "Participation trophy, you died. Here is an achievement. It is worth exactly what you think it is worth. Clinging to life like a wet sock, you wanna fight with two health or less. The bookmakers are furious. The audience is delighted. Trust issues. The treasure chest had teeth. From now on, you will hit every chest first. This is healthy, this is fine."
+  },
+  "quizmaster-1": {
+    "seconds": 29.92,
+    "pitch_hz": 244,
+    "pitch_spread": 4.06,
+    "heard": "participation trophy. You died. Here is an achievement. It is worth exactly what you think it is worth. Clinging to life like a wet sock. You wanna fight with two health or less. The bookmakers are furious. The audience is delighted. Trust issues. The treasure chest had teeth. From now on, you will hit every chest first. This is healthy. This is fine."
+  },
+  "quizmaster-2": {
+    "seconds": 24.32,
+    "pitch_hz": 328,
+    "pitch_spread": 2.57,
+    "heard": "participation trophy you died here is an achievement it is worth exactly what you think it is worth clinging to life like a wet sock you want to fight with two health or less the bookmakers are furious the audience is delighted trust issues the treasure chest had teeth from now on you will hit every chest first this is healthy this is fine"
+  },
+  "big-voice-1": {
+    "seconds": 27.04,
+    "pitch_hz": 374,
+    "pitch_spread": 2.46,
+    "heard": "participation trophy. You died, here is an achievement. It is worth exactly what you think it is worth clinging to life like a wet sock. You won a fight with two health or less. The bookmakers are furious. The audience is delighted. Trust issues. The treasure chest had teeth. From now on you will hit every chest first. This is healthy. This is fine."
+  },
+  "big-voice-2": {
+    "seconds": 29.2,
+    "pitch_hz": 130,
+    "pitch_spread": 4.36,
+    "heard": "Participation trophy. You died. Here is an achievement. It is worth exactly what you think it is worth. Clinging to life like a wet sock. You wanna fight with two health or less. The bookmakers are furious. The audience is delighted. Trust issues. The treasure chest had teeth. From now on, you will hit every chest first. This is healthy. This is fine."
+  },
+  "showman-1-again": {
+    "seconds": 7.52,
+    "pitch_hz": 193,
+    "pitch_spread": 3.18,
+    "heard": "Hydration is important. You tried to drink a healing draft at full health. That is just juice with extra steps."
+  },
+  "showman-2-again": {
+    "seconds": 6.88,
+    "pitch_hz": 168,
+    "pitch_spread": 3.56,
+    "heard": "Hydration is important. You tried to drink a healing draft at full health. That is just juice with extra steps."
+  },
+  "unravelling-1-again": {
+    "seconds": 6.96,
+    "pitch_hz": 177,
+    "pitch_spread": 3.5,
+    "heard": "Hydration is important. You tried to drink a healing draft at full health that is just juice with extra steps"
+  },
+  "unravelling-2-again": {
+    "seconds": 6.72,
+    "pitch_hz": 195,
+    "pitch_spread": 3.27,
+    "heard": "Hydration is important. You tried to drink a healing draft at full health that is just juice with extra steps"
+  },
+  "hostess-1-again": {
+    "seconds": 7.76,
+    "pitch_hz": 265,
+    "pitch_spread": 4.48,
+    "heard": "Hydration is important. You try to drink a healing draft at full health. That is just juice with extra steps."
+  },
+  "hostess-2-again": {
+    "seconds": 6.48,
+    "pitch_hz": 295,
+    "pitch_spread": 3.11,
+    "heard": "Hydration is important. You tried to drink a healing draft at full health that is just juice with extra steps."
+  },
+  "quizmaster-1-again": {
+    "seconds": 8.24,
+    "pitch_hz": 226,
+    "pitch_spread": 2.46,
+    "heard": "Hydration is important. You try to drink a healing draft at full health. That is just juice with extra steps."
+  },
+  "quizmaster-2-again": {
+    "seconds": 7.04,
+    "pitch_hz": 313,
+    "pitch_spread": 2.27,
+    "heard": "Hydration is important. You tried to drink a healing draft at full health that is just juice with extra steps"
+  },
+  "big-voice-1-again": {
+    "seconds": 8.08,
+    "pitch_hz": 308,
+    "pitch_spread": 2.72,
+    "heard": "Hydration is important. You tried to drink a healing draught at full health. That is just juice with extra steps."
+  },
+  "big-voice-2-again": {
+    "seconds": 7.36,
+    "pitch_hz": 129,
+    "pitch_spread": 2.99,
+    "heard": "Hydration is important. You try to drink a healing draft at full health that is just juice with extra steps."
+  }
+}

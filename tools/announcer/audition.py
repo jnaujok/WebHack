@@ -61,7 +61,7 @@ def measure(path, listener):
     audio, rate = librosa.load(path, sr=16000)
     pitch, voiced, _ = librosa.pyin(audio, fmin=60, fmax=600, sr=rate)
     pitch = pitch[voiced]
-    heard = " ".join(s.text.strip() for s in listener.transcribe(str(path), language="en")[0])
+    heard = " ".join(s.text.strip() for s in listener.transcribe(audio, language="en")[0])
     return {
         "seconds": round(len(audio) / rate, 2),
         "pitch_hz": round(float(np.median(pitch))),

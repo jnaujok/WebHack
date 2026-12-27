@@ -1,4 +1,5 @@
-// Synthesised sound effects and background music (Web Audio API, no audio files).
+// Synthesised sound effects and background music (Web Audio API). The only audio files are the
+// announcer's recordings, which speak() plays.
 // Browsers only allow audio after a user gesture, so call unlock() from a key or click handler.
 
 const MUTE_KEY = 'dungeon-audio-muted';
@@ -44,6 +45,7 @@ export function createAudio() {
     let master;
     let sfxBus;
     let musicBus;
+    const MUSIC_LEVEL = 0.32;
     let reverbIn;
     let noiseBuffer;
     let combatGain;
@@ -57,6 +59,7 @@ export function createAudio() {
     let nextLoadingAt = 0;
     let loadingGain;
     let droneGain;
+    let speech = null; // the recording being fetched or played: { source, onEnd }
     const DRONE_LEVEL = 0.35;
     const DRONE_LEVEL_LOADING = 0.1; // quieter under the loading theme, so the tune carries
     const LOADING_LEVEL = 1.8;
@@ -92,7 +95,7 @@ export function createAudio() {
         sfxSend.connect(reverbIn);
 
         musicBus = ctx.createGain();
-        musicBus.gain.value = 0.32;
+        musicBus.gain.value = MUSIC_LEVEL;
         musicBus.connect(master);
         const musicSend = ctx.createGain();
         musicSend.gain.value = 1.2;
@@ -110,6 +113,42 @@ export function createAudio() {
         if (!AudioContextClass) return;
         if (!ctx) build();
         if (ctx.state === 'suspended') ctx.resume();
+    }
+
+    // ---- the announcer's recordings ----
+
+    /** Plays a recording, with the music turned down under it. `onEnd` is called once, however it ends. */
+    async function speak(url, onEnd = () => {}) {
+        stopSpeaking();
+        unlock();
+        if (!ctx) return onEnd();
+        const mine = (speech = { source: null, onEnd });
+        try {
+            const response = await fetch(url);
+            if (!response.ok) throw new Error(`${url}: ${response.status}`);
+            const buffer = await ctx.decodeAudioData(await response.arrayBuffer());
+            if (speech !== mine) return; // stopped, or another one was asked for meanwhile
+            mine.source = ctx.createBufferSource();
+            mine.source.buffer = buffer;
+            mine.source.connect(master);
+            mine.source.onended = () => { if (speech === mine) stopSpeaking(); };
+            musicBus.gain.setTargetAtTime(MUSIC_LEVEL * 0.3, ctx.currentTime, 0.1);
+            mine.source.start();
+        } catch (error) {
+            console.warn('The announcer lost his voice:', error);
+            if (speech === mine) stopSpeaking();
+        }
+    }
+
+    function stopSpeaking() {
+        if (!speech) return;
+        const { source, onEnd } = speech;
+        speech = null;
+        if (source) {
+            source.stop();
+            musicBus.gain.setTargetAtTime(MUSIC_LEVEL, ctx.currentTime, 0.4);
+        }
+        onEnd();
     }
 
     // ---- building blocks ----
@@ -548,6 +587,8 @@ export function createAudio() {
     return {
         unlock,
         play,
+        speak,
+        stopSpeaking,
         /** 0 = exploring, 1 = monsters are hunting you (fades the war drums in and out). */
         setIntensity: (value) => (intensity = Math.max(0, Math.min(1, value))),
         toggleMute: () => {

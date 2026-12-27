@@ -4,6 +4,7 @@ import { ACHIEVEMENTS } from '../../src/achievements.js';
 
 // Lines that have to be written differently to be said right.
 const SAID = {
+    riposte: (line) => line.replace('En Garde!', 'On guard!').replace('riposte', 'rih-post'),
     // On screen this one is cut off mid-word. Say the word; finish.mjs cuts the sound.
     wonWebHack: (line) => line.replace(/let you w$/, 'let you win.'),
 };

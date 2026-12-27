@@ -1,7 +1,7 @@
 """Auditions announcer voices: each is invented from a written description, with no recording of
 anyone as a reference, and reads the same real achievements (src/achievements.js).
 
-    python tools/announcer/audition.py OUT_DIR [--device cuda:0|cpu] [--takes 4]
+    python tools/announcer/audition.py OUT_DIR [--device cuda:0|cpu] [--takes 4] [--voices unravelling-fast ...]
 
 Writes OUT_DIR/<voice>-<take>.wav (the audition) and <voice>-<take>-again.wav (one more line, read
 by copying that audition's voice: how every line would be recorded in one steady voice), and
@@ -30,6 +30,12 @@ VOICES = {
                "grin you can hear, thoroughly enjoying other people's misfortune." + HOST,
     "unravelling": "A male game show host in his thirties with a wiry, elastic tenor voice, coming "
                    "apart live on air, giggling, breath catching, dangerously cheerful." + HOST,
+    "unravelling-fast": "A male game show host in his thirties with a wiry, elastic tenor voice, talking "
+                        "very fast, rattling the words out at breakneck speed as if the show is running "
+                        "out of time. He is coming apart live on air, giggling, dangerously cheerful. "
+                        "Slick, crowd-working charm that keeps slipping into menace, abrupt swings in "
+                        "pitch and volume, chuckles in the wrong places, hardly a pause for breath. "
+                        "Clear diction.",
     "hostess": "A glamorous middle-aged female game show host with a rich, velvety mezzo voice, "
                "purring at the audience one moment and shrieking with delight the next." + HOST,
     "quizmaster": "An elderly male quiz show host with a plummy, theatrical, gravelly voice, savouring "
@@ -76,19 +82,20 @@ def main():
     parser.add_argument("out", type=Path)
     parser.add_argument("--device", default="cuda:0")
     parser.add_argument("--takes", type=int, default=4)
+    parser.add_argument("--voices", nargs="+", choices=VOICES, default=list(VOICES))
     args = parser.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
 
     clips = []
     model = load("VoiceDesign", args.device)
-    for voice, description in VOICES.items():
+    for voice in args.voices:
         for take in range(1, args.takes + 1):
             path = args.out / f"{voice}-{take}.wav"
             clips.append(path)
             if path.exists():
                 continue
             torch.manual_seed(take)
-            wavs, rate = model.generate_voice_design(text=AUDITION, language="English", instruct=description)
+            wavs, rate = model.generate_voice_design(text=AUDITION, language="English", instruct=VOICES[voice])
             sf.write(path, wavs[0], rate)
             print(path, flush=True)
     del model

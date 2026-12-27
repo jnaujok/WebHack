@@ -76,6 +76,7 @@ export const SPOKEN = {
     hellHound: '17o9yu8',
     wading: '1sr6t30',
     parry: '13ob8pv',
+    riposte: 'b8r53y',
     conductor: 'nwf5z5',
     selfShock: '1fonuyv',
     iceSkater: '1qovtkt',

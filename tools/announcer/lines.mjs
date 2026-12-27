@@ -4,7 +4,7 @@ import { ACHIEVEMENTS } from '../../src/achievements.js';
 
 // Lines that have to be written differently to be said right.
 const SAID = {
-    // On screen this one is cut off mid-word. Say the word; finish.py cuts the sound.
+    // On screen this one is cut off mid-word. Say the word; finish.mjs cuts the sound.
     wonWebHack: (line) => line.replace(/let you w$/, 'let you win.'),
 };
 

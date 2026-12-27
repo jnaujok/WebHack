@@ -274,7 +274,7 @@ src/                Game code (ES modules loaded directly by the browser)
 server/             The shared dungeon's server: one room per floor (WebSockets at /play)
 docs/               The shared dungeon's message protocol
 tests/              Node test scripts
-tools/announcer/    How the announcer's lines are recorded: lines.mjs, record.py, then finish.mjs
+tools/announcer/    How the announcer's lines are recorded: lines.mjs, record.py, switch_off.py, then finish.mjs
 ```
 
 ## License
@@ -289,6 +289,7 @@ on their own as assets. The Apache License does not apply to these files.
 
 The announcer is not a real person. His voice was invented from a written description with
 [Qwen3-TTS](https://github.com/QwenLM/Qwen3-TTS) (Apache License 2.0), using nobody's recordings.
+The voice that says "System deactivated" is a stock one from [Kokoro-82M](https://github.com/hexgrad/kokoro) (Apache License 2.0).
 A new or reworded achievement stays silent until it is recorded; see `tools/announcer/`.
 
 NetHack is a separate game by the NetHack DevTeam. WebHack borrows its monsters and spirit but

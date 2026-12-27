@@ -17,6 +17,7 @@ import { planFloor } from '../src/floor-plan.js';
 import { runMonsters } from '../src/monster-ai.js';
 import { ACHIEVEMENTS } from '../src/achievements.js';
 import { BOX_TYPES, rollBox } from '../src/loot.js';
+import { fightingMethods as fighting } from '../src/fighting.js';
 import { FloorRoom } from '../server/floor-room.js';
 import { Leaderboard } from '../server/leaderboard.js';
 import { rollCharacter } from '../src/character.js';
@@ -767,6 +768,8 @@ const hero = (name) => Object.assign(rollCharacter(seededRandom(name), 'warrior'
     room.woundMonster(boss, 9999, ana.id, 'weapon', out);
     const won = (id) => to(out, id).some((m) => m.t === 'prize' && m.box.type === 'boss' && m.box.tier === 0);
     check(won(ana.id) && won(bo.id) && !won(cy.id), 'a Boss Box for each hero in the fight');
+    const earned = (id) => to(out, id).filter((m) => m.t === 'award' && m.id === 'grubb').length;
+    check(earned(ana.id) === 1 && earned(bo.id) === 1 && earned(cy.id) === 0, 'and its achievement, whoever landed the last blow');
     check(!room.stairsSealedFor(ana.id) && !room.stairsSealedFor(cy.id), 'the stairs open');
     check(scores.top('boss-room').find((r) => r.name === 'Ana').bosses === 1 && scores.top('boss-room').find((r) => r.name === 'Cy').bosses === 0, 'the leaderboard counts it');
 }
@@ -859,6 +862,22 @@ const hero = (name) => Object.assign(rollCharacter(seededRandom(name), 'warrior'
     room.windUpDrop(boss, dropSquares(room.dungeon, ana.state.cell), heard);
     for (let t = 0; t < BOSSES.widow.climb.windup + 0.1; t += 0.05) heard.push(...room.tick(0.05));
     check(to(heard, id).some((m) => m.ev === 'landed') && to(heard, id).some((m) => m.t === 'hurt' && m.kind === 'drop' && m.damage === 350) && !boss.aloft, 'her drop hurts whoever stays under it');
+}
+// Every boss gives its own achievement: to each hero who fought it online, and to a hero alone.
+for (let depth = 1; depth <= 25; depth++) {
+    const key = bossKeyFor(depth);
+    const room = new FloorRoom('boss-awards', depth);
+    const [ana, bo] = ['Ana', 'Bo'].map((name) => room.join(name, hero(name)).id);
+    const guards = room.monsters.filter((m) => isBoss(m.type));
+    for (const m of guards) m.fighters = new Set([ana, bo]);
+    const out = [];
+    room.killMonster(guards[0], ana, out);
+    for (const id of [ana, bo]) check(to(out, id).filter((m) => m.t === 'award' && m.id === key).length === 1, `${key}: its achievement for both who fought it`);
+
+    const solo = [];
+    const game = { hero: { health: 10, stats: {} }, count: () => 1, achieve: (id) => solo.push(id) };
+    for (const m of guards) fighting.killAchievements.call(game, m, 'weapon', false);
+    check(solo.filter((id) => id === key).length === 1, `${key}: its achievement for a hero alone`);
 }
 {
     // The Linens on the server.

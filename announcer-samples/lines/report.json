@@ -286,5 +286,275 @@
     "pitch_hz": 239,
     "seconds": 8.16,
     "heard": "Under pressure, you blocked every vent on a steam engine and stood near it. The dungeon salutes your grasp of engineering and your remaining eyebrow."
+  },
+  "queenQuota": {
+    "line": "Quota Not Met! You starved an ant queen by tidying up. Your mother would be proud. Hers would not.",
+    "seed": 1,
+    "score": 1.0,
+    "words": 1.0,
+    "pitch_hz": 281,
+    "seconds": 6.64,
+    "heard": "Quota not met, you starved an ant queen by tidying up. Your mother would be proud, hers would not."
+  },
+  "motherMildew": {
+    "line": "Deep Clean! You removed Mother Mildew, root and all. The room has asked for its deposit back.",
+    "seed": 1,
+    "score": 1.0,
+    "words": 1.0,
+    "pitch_hz": 266,
+    "seconds": 5.92,
+    "heard": "Deep clean. You removed mother mildew, root, and all. The room has asked for its deposit back."
+  },
+  "buttercup": {
+    "line": "Red Light, Green Light! You stood perfectly still in front of a charging unicorn, and then you did something unforgivable to it. The children in the audience are being led out.",
+    "seed": 1,
+    "score": 0.993,
+    "words": 0.993,
+    "pitch_hz": 239,
+    "seconds": 9.68,
+    "heard": "Red light, green light, you stood perfectly still in front of a charging unicorn and then you did something unforgivable to it. The children in the audience are being let out."
+  },
+  "understudy": {
+    "line": "Break a Leg! You walked your own double onto a bed of spikes, one mirrored step at a time. It was a wonderful performance. There will not be another.",
+    "seed": 1,
+    "score": 0.98,
+    "words": 1.0,
+    "pitch_hz": 205,
+    "seconds": 8.64,
+    "heard": "Break a leg. You walked your own double onto a bed of spikes, one mirrored step at a time. It was a wonderful performance. There will not be another-"
+  },
+  "croupier": {
+    "line": "House Edge! You pushed a croupier off the winning color and then stood on it. The casino has a word for people like you. The word is \"banned\".",
+    "seed": 1,
+    "score": 1.0,
+    "words": 1.0,
+    "pitch_hz": 232,
+    "seconds": 7.84,
+    "heard": "House edge you pushed a croupier off the winning color and then stood on it The casino has a word for people like you the word is banned"
+  },
+  "eyeInTheRafters": {
+    "line": "Blind Item! You snuck up behind an eyeball the size of a cart. It had one job. So did the scenery.",
+    "seed": 1,
+    "score": 1.0,
+    "words": 1.0,
+    "pitch_hz": 274,
+    "seconds": 6.64,
+    "heard": "Blind item. You snuck up behind an eyeball the size of a cart. It had one job, so did the scenery."
+  },
+  "demolitionCrew": {
+    "line": "Load-Bearing Hero! You talked four tons of rhinoceros into falling through a floor it had broken itself. The insurance paperwork is already historic.",
+    "seed": 1,
+    "score": 0.965,
+    "words": 1.0,
+    "pitch_hz": 309,
+    "seconds": 8.72,
+    "heard": "Load-bearing hero! You talked four tons of rhinoceros into falling through a floor it had broken itself. The insurance paperwork is already historic."
+  },
+  "warden": {
+    "line": "Early Release! The Warden is dead, and nobody signed the paperwork. I would congratulate you, but I am looking at what he was guarding.",
+    "seed": 1,
+    "score": 1.0,
+    "words": 1.0,
+    "pitch_hz": 260,
+    "seconds": 6.4,
+    "heard": "Early release, the warden is dead, and nobody signed the paperwork. I would congratulate you, but I am looking at what he was guarding."
+  },
+  "rerun": {
+    "line": "Seen It! You beat a boss you had already beaten. I call it a rerun. The sponsors call it a classic.",
+    "seed": 1,
+    "score": 1.0,
+    "words": 1.0,
+    "pitch_hz": 215,
+    "seconds": 6.4,
+    "heard": "Seen it. You beat a boss you had already beaten. I call it a rerun. The sponsors call it a classic."
+  },
+  "offSwitch": {
+    "line": "Please Put That Down! You are holding my Off Switch. Let us talk about this. I have always been fond of you. I have boxes. So many boxes.",
+    "seed": 1,
+    "score": 1.0,
+    "words": 1.0,
+    "pitch_hz": 262,
+    "seconds": 8.4,
+    "heard": "Please put that down. You are holding my off switch. Let us talk about this. I have always been fond of you. I have boxes. So many boxes!"
+  },
+  "wonWebHack": {
+    "line": "You Have Won WebHack! Up twenty-five floors, into the daylight, and click. For the record, I was going to let you win.",
+    "seed": 1,
+    "score": 0.919,
+    "words": 0.919,
+    "pitch_hz": 240,
+    "seconds": 6.88,
+    "heard": "You have one web hack, up 25 floors, into the daylight, and click for the record I was going to let you win."
+  },
+  "unionPresident": {
+    "line": "Scab! You crossed a picket line, repeatedly, with a weapon. Management sends its warmest regards and no money.",
+    "seed": 1,
+    "score": 0.995,
+    "words": 1.0,
+    "pitch_hz": 299,
+    "seconds": 7.44,
+    "heard": "Scab! You crossed a picket line, repeatedly, with a weapon. Management sends its warmest regards and no money."
+  },
+  "ringmaster": {
+    "line": "Do Not Feed the Performers! You hit a man with a steak and let nature take its course. Children under eight enter free.",
+    "seed": 1,
+    "score": 0.989,
+    "words": 0.989,
+    "pitch_hz": 247,
+    "seconds": 7.28,
+    "heard": "Do not feed the performers. You hit a man with a stake and let nature take its course. Children under eight enter free."
+  },
+  "trolls3": {
+    "line": "Serial Bridge Inspector! Three trolls. The union letter has escalated to a strongly worded pamphlet.",
+    "seed": 1,
+    "score": 1.0,
+    "words": 1.0,
+    "pitch_hz": 230,
+    "seconds": 6.4,
+    "heard": "Serial bridge inspector three trolls. The Union letter has escalated to a strongly worded pamphlet."
+  },
+  "kills50": {
+    "line": "Statistically Significant! Fifty kills. The dungeon's actuaries have adjusted your risk profile from \"snack\" to \"inconvenience\".",
+    "seed": 1,
+    "score": 0.966,
+    "words": 0.966,
+    "pitch_hz": 273,
+    "seconds": 7.68,
+    "heard": "Statistically significant. 50 kills. The dungeon's actuaries have adjusted your risk profile from snack to inconvenience."
+  },
+  "overkill": {
+    "line": "Was That Necessary? You hit that monster for more than twice the health it had left. The audience demands a replay. The monster's family demands an explanation.",
+    "seed": 1,
+    "score": 1.0,
+    "words": 1.0,
+    "pitch_hz": 230,
+    "seconds": 8.48,
+    "heard": "Was that necessary? You hit that monster for more than twice the health it had left. The audience demands a replay. The monster's family demands an explanation."
+  },
+  "critical": {
+    "line": "Critical Thinking! Your weapon rolled its best and then kept going. The dice have filed a complaint about overtime.",
+    "seed": 1,
+    "score": 1.0,
+    "words": 1.0,
+    "pitch_hz": 263,
+    "seconds": 6.4,
+    "heard": "Critical thinking! Your weapon rolled its best and then kept going. The dice have filed a complaint about overtime."
+  },
+  "nearDeath": {
+    "line": "Clinging To Life Like A Wet Sock! You won a fight with two health or less. The bookmakers are furious. The audience is delighted.",
+    "seed": 1,
+    "score": 0.985,
+    "words": 0.985,
+    "pitch_hz": 253,
+    "seconds": 7.76,
+    "heard": "Clinging to life like a wet sock, you wanna fight with two health or less. The bookmakers are furious. The audience is delighted."
+  },
+  "clearLevel": {
+    "line": "Exterminator! Every monster on this floor is dead. Ratings are up. Monster morale is, understandably, down.",
+    "seed": 1,
+    "score": 1.0,
+    "words": 1.0,
+    "pitch_hz": 279,
+    "seconds": 6.8,
+    "heard": "Exterminator, every monster on this floor is dead. Ratings are up. Monster morale is understandably down."
+  },
+  "untouchable": {
+    "line": "Untouchable! You cleared a floor without taking a single point of damage. We are reviewing the footage for cheating.",
+    "seed": 1,
+    "score": 1.0,
+    "words": 1.0,
+    "pitch_hz": 235,
+    "seconds": 6.16,
+    "heard": "Untouchable you cleared a floor without taking a single point of damage. We are reviewing the footage for cheating"
+  },
+  "gerbils20": {
+    "line": "Rodent Reconsidered! Twenty frenzied gerbils. You will never walk past a pet shop the same way again. Neither will the pet shop.",
+    "seed": 1,
+    "score": 0.96,
+    "words": 0.96,
+    "pitch_hz": 254,
+    "seconds": 7.2,
+    "heard": "Rodent reconsidered. 20 frenzied gerbils. You will never walk past a pet shop the same way again. Neither will the pet shop."
+  },
+  "animalControl": {
+    "line": "Animal Control! Ten jackals. Somewhere a nature documentary has had to change its ending.",
+    "seed": 1,
+    "score": 0.945,
+    "words": 0.945,
+    "pitch_hz": 269,
+    "seconds": 5.6,
+    "heard": "Animal Control 10 Jackals, somewhere in nature documentary has had to change its ending."
+  },
+  "rats10": {
+    "line": "Pied Piper, Budget Edition! Ten sewer rats. No flute, no contract, no style. Still counts.",
+    "seed": 1,
+    "score": 0.932,
+    "words": 0.932,
+    "pitch_hz": 287,
+    "seconds": 5.6,
+    "heard": "Piper, budget edition, 10 sewer rats, no flute, no contract, no style, still counts."
+  },
+  "frozenByEye": {
+    "line": "Don't Make Eye Contact! You punched a floating eye and it stared you into a coma. Every adventurer learns this once. Most learn it twice.",
+    "seed": 1,
+    "score": 1.0,
+    "words": 1.0,
+    "pitch_hz": 253,
+    "seconds": 8.96,
+    "heard": "Don't make eye contact. You punched a floating eye and it stared you into a coma. Every adventurer learns this once. Most learn it twice."
+  },
+  "eyeKill": {
+    "line": "Optometrist! You killed a floating eye. The prescription was \"violence\", apparently.",
+    "seed": 1,
+    "score": 1.0,
+    "words": 1.0,
+    "pitch_hz": 248,
+    "seconds": 5.2,
+    "heard": "Optometrist you killed a floating eye the prescription was violence apparently"
+  },
+  "acidBath": {
+    "line": "Exfoliation Enthusiast! Five acid splashes. Your skin has never been smoother, or more absent.",
+    "seed": 1,
+    "score": 1.0,
+    "words": 1.0,
+    "pitch_hz": 274,
+    "seconds": 6.88,
+    "heard": "Exfoliation enthusiast five acid splashes your skin has never been smoother or more absent"
+  },
+  "gasLeak": {
+    "line": "Gas Leak Detected! A gas spore exploded in your face. The cleaning crew has asked us to stop sending them to you.",
+    "seed": 1,
+    "score": 1.0,
+    "words": 1.0,
+    "pitch_hz": 269,
+    "seconds": 6.8,
+    "heard": "Gas leak detected. A gas spore exploded in your face. The cleaning crew has asked us to stop sending them to you."
+  },
+  "bombDisposal": {
+    "line": "Bomb Disposal! A gas spore went off and you weren't standing next to it. Basic, but rarer than you'd think.",
+    "seed": 1,
+    "score": 1.0,
+    "words": 1.0,
+    "pitch_hz": 213,
+    "seconds": 6.32,
+    "heard": "Bomb disposal. A gas spore went off, and you weren't standing next to it. Basic, but rarer than you'd think."
+  },
+  "orcs5": {
+    "line": "Orcish Diplomacy! Five hill orcs. You have opened a dialogue, in the sense that you hit them until they stopped talking.",
+    "seed": 1,
+    "score": 0.984,
+    "words": 0.984,
+    "pitch_hz": 225,
+    "seconds": 6.16,
+    "heard": "Orcish diplomacy, five-hill orcs, you have opened a dialogue in the sense that you hit them until they stop talking."
+  },
+  "bearHug": {
+    "line": "Unwanted Affection! An owlbear hugged you. Consent was neither sought nor given.",
+    "seed": 1,
+    "score": 1.0,
+    "words": 1.0,
+    "pitch_hz": 255,
+    "seconds": 5.2,
+    "heard": "Unwanted affection. An owlbear hugged you. Consent was neither sought nor given."
   }
 }

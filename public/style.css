@@ -933,6 +933,39 @@ body {
     box-shadow: inset 3px 0 0 #4fd8e8;
 }
 
+/* The announcer reads a card aloud when it is clicked. */
+.ach-card.spoken {
+    cursor: pointer;
+}
+
+.ach-card.spoken:hover {
+    background: rgba(12, 36, 48, 0.94);
+}
+
+.ach-card.speaking {
+    border-color: #ffd75e;
+}
+
+.ach-say {
+    margin-top: 8px;
+    padding: 4px 10px;
+    border: 1px solid #2a5560;
+    border-radius: 4px;
+    background: transparent;
+    color: #4fd8e8;
+    font: inherit;
+    cursor: pointer;
+}
+
+.ach-card.speaking .ach-say {
+    border-color: #ffd75e;
+    color: #ffd75e;
+}
+
+body.touch .ach-say {
+    min-height: 40px;
+}
+
 .ach-card:last-child {
     margin-bottom: 0;
 }

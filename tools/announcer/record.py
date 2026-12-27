@@ -8,7 +8,7 @@ person's recording went into. Each line is read up to TRIES times, until a speec
 the right words and the pitch and pace suit the voice; otherwise the best reading is kept.
 Writes OUT_DIR/<id>.flac and OUT_DIR/report.json (score, pitch and what was heard, per line).
 Lines already in the report are skipped, so a stopped run can simply be started again.
-finish.py turns the results into the game's sound files. Needs the same packages as audition.py.
+finish.mjs turns the results into the game's sound files. Needs the same packages as audition.py.
 """
 import argparse
 import difflib

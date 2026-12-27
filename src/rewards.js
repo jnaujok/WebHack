@@ -2,6 +2,7 @@
 // These are FloorMap methods (app.js adds them to the class), so `this` is the game.
 import * as THREE from 'three';
 import { award, claimUnseen, achievementProgress, earnedAchievements, markAchievementsRead } from './achievements.js';
+import { spokenUrl } from './announcer-voice.js';
 import { ITEMS, TIER_COLORS, boxName, rollBox, applyBox } from './loot.js';
 import { POTIONS } from './potions.js';
 import { ARMORS, lightRadius, armorRank, formatMoney } from './character.js';
@@ -86,6 +87,7 @@ export const rewardMethods = {
         this.achievementsOpen = open;
         this.dom.achievements.hidden = !open;
         if (!open) {
+            this.audio.stopSpeaking();
             this.lastFrame = performance.now();
             return;
         }
@@ -118,6 +120,7 @@ export const rewardMethods = {
             line('ach-title', achievement.title, 'h3');
             line('ach-text', achievement.text);
             showReward(line('', ''), achievement.reward);
+            this.makeSpoken(card, achievement);
             return card;
         });
         if (!cards.length) {
@@ -127,6 +130,32 @@ export const rewardMethods = {
             cards.push(none);
         }
         this.dom.achievementsBody.replaceChildren(...cards);
+    },
+
+    // Clicking an achievement in the folder has the announcer read it aloud; clicking it again stops him.
+    makeSpoken(card, achievement) {
+        const url = spokenUrl(achievement);
+        if (!url) return;
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'ach-say';
+        const show = (playing) => {
+            card.classList.toggle('speaking', playing);
+            button.textContent = playing ? '■ Stop' : '▶ Listen';
+            button.setAttribute('aria-label', `${playing ? 'Stop' : 'Listen to'} ${achievement.title}`);
+        };
+        show(false);
+        card.classList.add('spoken');
+        card.append(button);
+        card.addEventListener('click', () => { // the button's clicks arrive here too
+            if (card.classList.contains('speaking')) return this.audio.stopSpeaking();
+            if (this.audio.isMuted()) {
+                button.textContent = this.touchUi ? 'Sound is off' : 'Sound is off (M turns it on)';
+                return;
+            }
+            show(true);
+            this.audio.speak(url, () => show(false));
+        });
     },
 
     // Tapping the announcement moves on to the next one.

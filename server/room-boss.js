@@ -1,6 +1,7 @@
 // The floor boss's side of a FloorRoom (floor-room.js adds these methods to it): its slam, its call
 // for help, more health for more heroes, the sealed stairs and the prizes. The rules it shares with
 // the browser are in src/bosses.js and src/monster-ai.js.
+import { ACHIEVEMENTS } from '../src/achievements.js';
 import { callsOf, twistedSlam } from '../src/reruns.js';
 import { BOSSES, ambush, booksLeft, bossHealth, clearMold, cutRoot, drainSquares, healingRate, isBoss, isReady, landDrop, livingBoss, rankFor, runCharge, settleMarked, slamDamage, turnBelts } from '../src/bosses.js';
 import { dropMeat, shove } from '../src/country-bosses.js';
@@ -394,8 +395,10 @@ export const roomBoss = {
         if (warden) this.layDownSwitch(warden, out);
     },
 
-    // Everyone still alive who hurt a boss of this floor, or is there when it dies, has beaten it.
+    // Everyone still alive who hurt a boss of this floor, or is there when it dies, has beaten it:
+    // a Boss Box and the boss's own achievement each, whoever landed the last blow.
     rewardFighters(out) {
+        const boss = this.monsters.find((m) => isBoss(m.type) && ACHIEVEMENTS[m.type.key]);
         const winners = new Set(this.heroesInArena());
         for (const id of this.monsters.flatMap((m) => [...(m.fighters ?? [])])) {
             const player = this.players.get(id);
@@ -404,6 +407,7 @@ export const roomBoss = {
         for (const player of winners) {
             this.scores?.beatBoss(this.seed, player.token);
             out.push([player.id, { t: 'prize', box: { type: 'boss', tier: rankFor(this.depth) }, why: 'beating the boss' }]);
+            if (boss) out.push(...this.award(player, boss.type.key));
         }
     },
 };

@@ -1,0 +1,290 @@
+{
+  "welcome": {
+    "line": "Welcome, Crawler! You have entered the dungeon. Statistically, this is the high point of your career.",
+    "seed": 1,
+    "score": 1.0,
+    "words": 1.0,
+    "pitch_hz": 239,
+    "seconds": 5.76,
+    "heard": "Welcome, Crawler. You have entered the dungeon. Statistically, this is the high point of your career."
+  },
+  "died": {
+    "line": "Participation Trophy! You died. Here is an achievement. It is worth exactly what you think it is worth.",
+    "seed": 1,
+    "score": 1.0,
+    "words": 1.0,
+    "pitch_hz": 264,
+    "seconds": 6.16,
+    "heard": "Participation trophy! You died! Here is an achievement! It is worth exactly what you think it is worth!"
+  },
+  "firstBlood": {
+    "line": "First Blood! You killed something. It probably had a family. Try not to think about it. We certainly won't.",
+    "seed": 1,
+    "score": 1.0,
+    "words": 1.0,
+    "pitch_hz": 248,
+    "seconds": 6.64,
+    "heard": "First blood. You killed something. It probably had a family. Try not to think about it. We certainly won't."
+  },
+  "firstDoor": {
+    "line": "Door Enthusiast! You opened a door. Truly, the spirit of exploration lives on in you. Barely.",
+    "seed": 1,
+    "score": 1.0,
+    "words": 1.0,
+    "pitch_hz": 228,
+    "seconds": 7.04,
+    "heard": "Door enthusiast, you opened a door. Truly, the spirit of exploration lives on in you. Barely."
+  },
+  "rummager": {
+    "line": "Professional Rummager! Twenty-five things searched. Barrels, beds, the dead. You do not discriminate, and the audience finds that both admirable and concerning.",
+    "seed": 1,
+    "score": 0.953,
+    "words": 0.953,
+    "pitch_hz": 270,
+    "seconds": 9.12,
+    "heard": "Professional rummager, 25 things searched, barrels, beds, the dead, you do not discriminate, and the audience finds that both admirable and concerning."
+  },
+  "dumpsterDiver": {
+    "line": "Dumpster Diver Extraordinaire! One hundred searches. There is no drawer in this dungeon you have not opened. Some of them have filed restraining orders.",
+    "seed": 1,
+    "score": 0.947,
+    "words": 0.947,
+    "pitch_hz": 236,
+    "seconds": 8.72,
+    "heard": "Dumpster Diver Extraordinaire. 100 searches. There is no drawer in this dungeon you have not opened. Some of them have filed restraining orders."
+  },
+  "keyHolder": {
+    "line": "Key Performance Indicator! You opened a lock with its key. The way locks were designed to be opened. The audience is thrilled. The audience is asleep.",
+    "seed": 1,
+    "score": 1.0,
+    "words": 1.0,
+    "pitch_hz": 223,
+    "seconds": 8.4,
+    "heard": "Key performance indicator, you opened a lock with its key. The way locks were designed to be opened, the audience is thrilled, the audience is asleep."
+  },
+  "lockPicker": {
+    "line": "Breaking And Entering! You picked a lock. The dungeon's insurers have been notified, and they have raised your premiums.",
+    "seed": 1,
+    "score": 1.0,
+    "words": 1.0,
+    "pitch_hz": 232,
+    "seconds": 6.4,
+    "heard": "Breaking and entering you picked a lock the dungeons insurers have been notified and they have raised your premiums"
+  },
+  "lockedRoom": {
+    "line": "Members Only! You got into a locked room. Whatever was worth locking away is now your problem.",
+    "seed": 1,
+    "score": 1.0,
+    "words": 1.0,
+    "pitch_hz": 235,
+    "seconds": 4.96,
+    "heard": "Members only, you got into a locked room, whatever was worth locking away is now your problem."
+  },
+  "unboxing": {
+    "line": "Unboxing Video! You opened your first loot box. The audience would like you to know they skipped to the end.",
+    "seed": 1,
+    "score": 1.0,
+    "words": 1.0,
+    "pitch_hz": 214,
+    "seconds": 5.44,
+    "heard": "Unboxing video you opened your first loot box the audience would like you to know they skipped to the end"
+  },
+  "goblins5": {
+    "line": "Neighbourhood Watch! Five goblins dead. Local property values are soaring. Local goblin values, less so.",
+    "seed": 1,
+    "score": 0.994,
+    "words": 0.994,
+    "pitch_hz": 259,
+    "seconds": 6.88,
+    "heard": "Neighborhood watch, five goblins dead. Local property values are soaring. Local goblin values, less so."
+  },
+  "goblins20": {
+    "line": "Goblin Gentrification! Twenty goblins. At this point you are less an adventurer and more an urban planning initiative.",
+    "seed": 1,
+    "score": 0.937,
+    "words": 0.937,
+    "pitch_hz": 227,
+    "seconds": 6.24,
+    "heard": "Goblin gentrification 20 goblins at this point your lesson adventurer and more an urban planning initiative"
+  },
+  "skeleton": {
+    "line": "Some Assembly Required! You turned a skeleton into a slightly more scattered skeleton. Progress!",
+    "seed": 1,
+    "score": 0.998,
+    "words": 1.0,
+    "pitch_hz": 210,
+    "seconds": 6.32,
+    "heard": "Some assembly required. You turned a skeleton into a slightly more scattered skeleton. Progress!"
+  },
+  "skeletons10": {
+    "line": "Osteoporosis Enthusiast! Ten skeletons disassembled. The undead have started calling you \"the chiropractor\".",
+    "seed": 1,
+    "score": 0.972,
+    "words": 0.972,
+    "pitch_hz": 256,
+    "seconds": 6.96,
+    "heard": "Osteoporosis enthusiast, 10 skeletons disassembled. The undead have started calling you the chiropractor."
+  },
+  "slime": {
+    "line": "Sticky Situation! You defeated a slime. Your boots will never be the same. Neither, frankly, will you.",
+    "seed": 1,
+    "score": 1.0,
+    "words": 1.0,
+    "pitch_hz": 290,
+    "seconds": 7.12,
+    "heard": "Sticky situation! You defeated a slime! Your boots will never be the same! Neither, frankly, will you!"
+  },
+  "imp": {
+    "line": "Infernal Paperwork! You killed an imp. Somewhere below, a demonic middle manager sighs and starts the forms.",
+    "seed": 1,
+    "score": 1.0,
+    "words": 1.0,
+    "pitch_hz": 279,
+    "seconds": 7.28,
+    "heard": "Infernal paperwork, you killed an imp. Somewhere below, a demonic middle manager sighs and starts the forms."
+  },
+  "troll": {
+    "line": "Bridge Toll Waived! You killed a troll. Its union has been notified, and is drafting a strongly worded letter.",
+    "seed": 1,
+    "score": 0.994,
+    "words": 0.994,
+    "pitch_hz": 216,
+    "seconds": 6.72,
+    "heard": "Bridge toll waved, you killed a troll. Its union has been notified and is drafting a strongly worded letter."
+  },
+  "grubb": {
+    "line": "Industrial Action! You killed Grubb, the shop steward. The grievance procedure is now suspended. So is Grubb.",
+    "seed": 1,
+    "score": 0.989,
+    "words": 0.989,
+    "pitch_hz": 297,
+    "seconds": 6.96,
+    "heard": "Industrial action. You killed Grub, the shop steward. The grievance procedure is now suspended. So is Grub."
+  },
+  "nibbles": {
+    "line": "Down for the Count! You beat Nibbles, undefeated champion of the Kobold Ring. Several kobolds now owe other kobolds a great deal of money.",
+    "seed": 1,
+    "score": 0.973,
+    "words": 0.973,
+    "pitch_hz": 246,
+    "seconds": 8.08,
+    "heard": "Down for the count. You beat Nibbles' undefeated champion of the Cobold Ring. Several Cobolds now owe other Cobolds a great deal of money."
+  },
+  "motherClutter": {
+    "line": "Spring Cleaning! You killed Mother Clutter. Everything must go, and so did she.",
+    "seed": 1,
+    "score": 1.0,
+    "words": 1.0,
+    "pitch_hz": 275,
+    "seconds": 4.56,
+    "heard": "Spring cleaning you killed mother clutter everything must go and so did she"
+  },
+  "sexton": {
+    "line": "Final Resting Place! You buried the Sexton. Somebody had to, and he was the only one with a shovel.",
+    "seed": 1,
+    "score": 0.965,
+    "words": 1.0,
+    "pitch_hz": 309,
+    "seconds": 6.08,
+    "heard": "Final resting place, you buried the sexton. Somebody had to, and he was the only one with a shovel."
+  },
+  "widow": {
+    "line": "Noise Complaint Resolved! You killed the Widow Upstairs. The room upstairs is available. It has been available eleven times before.",
+    "seed": 1,
+    "score": 0.962,
+    "words": 0.962,
+    "pitch_hz": 256,
+    "seconds": 7.76,
+    "heard": "Noise complaint resolved. You killed the widow upstairs. The room upstairs is available. It has been available 11 times before."
+  },
+  "lordLinen": {
+    "line": "Till Death Did Them Part! You finished Lord and Lady Linen together. It is what they would have wanted. It is not what they said they wanted.",
+    "seed": 1,
+    "score": 1.0,
+    "words": 1.0,
+    "pitch_hz": 248,
+    "seconds": 7.84,
+    "heard": "Till death did them part, you finished Lord and Lady Linen together. It is what they would have wanted. It is not what they said they wanted."
+  },
+  "blockage": {
+    "line": "Licensed Plumber! You cleared the Blockage. Water is running freely again for the first time in forty years. So is everything that was in it.",
+    "seed": 1,
+    "score": 0.969,
+    "words": 0.969,
+    "pitch_hz": 254,
+    "seconds": 8.08,
+    "heard": "licensed plumber you cleared the blockage water is running freely again for the first time in 40 years so is everything that was in it"
+  },
+  "oldRime": {
+    "line": "Thin Ice! You killed Old Rime on her own ice. The judges gave her landing a four.",
+    "seed": 1,
+    "score": 0.944,
+    "words": 0.944,
+    "pitch_hz": 215,
+    "seconds": 5.44,
+    "heard": "Finn Ice! You killed Old Rhyme on her own ice? The judges gave her landing a four?"
+  },
+  "hrungk": {
+    "line": "Hostile Takeover! You removed Hrungk, Regional Manager. The position is open. Applicants must be large, green and good with water.",
+    "seed": 1,
+    "score": 0.99,
+    "words": 0.99,
+    "pitch_hz": 219,
+    "seconds": 7.52,
+    "heard": "Hostile takeover you removed hunk regional manager. The position is open applicants must be large green and good with water"
+  },
+  "vicar": {
+    "line": "Lights Out! You ended the Vicar of Night in broad candlelight. Evensong is cancelled. The congregation, which was four candle stands, has been told.",
+    "seed": 1,
+    "score": 0.996,
+    "words": 0.996,
+    "pitch_hz": 225,
+    "seconds": 8.88,
+    "heard": "Lights out! You ended the vicar of night in broad candlelight! Even song is cancelled! The congregation which was for candlestands has been told"
+  },
+  "professor": {
+    "line": "Tenure Denied! You burned three library books and one Professor Emeritus. The fines for the books are considerable.",
+    "seed": 1,
+    "score": 1.0,
+    "words": 1.0,
+    "pitch_hz": 260,
+    "seconds": 7.36,
+    "heard": "Tenure denied. You burned three library books and one professor emeritus. The fines for the books are considerable."
+  },
+  "showrunner": {
+    "line": "Series Cancelled! You cancelled the Showrunner after three rounds. The System AI would like it known that it was contracted for two more.",
+    "seed": 1,
+    "score": 0.991,
+    "words": 0.991,
+    "pitch_hz": 292,
+    "seconds": 7.68,
+    "heard": "series canceled you canceled the showrunner after three rounds the system AI would like it known that it was contracted for two more"
+  },
+  "foreman": {
+    "line": "Workplace Accident! You fed the Foreman to his own furnace. The sign now reads: zero days. You are welcome to update it.",
+    "seed": 1,
+    "score": 1.0,
+    "words": 1.0,
+    "pitch_hz": 287,
+    "seconds": 7.6,
+    "heard": "Workplace accident you fed the foreman to his own furnace the sign now reads zero days. You are welcome to update it"
+  },
+  "unfinished": {
+    "line": "Finishing Touches! You hammered the Unfinished while the iron was hot. Critics call the result \"smaller\".",
+    "seed": 1,
+    "score": 0.994,
+    "words": 0.994,
+    "pitch_hz": 280,
+    "seconds": 5.84,
+    "heard": "Finishing touches you hammered the unfinished while the iron was hot critics call the results smaller"
+  },
+  "brassBertha": {
+    "line": "Under Pressure! You blocked every vent on a steam engine and stood near it. The Dungeon salutes your grasp of engineering, and your remaining eyebrow.",
+    "seed": 1,
+    "score": 1.0,
+    "words": 1.0,
+    "pitch_hz": 239,
+    "seconds": 8.16,
+    "heard": "Under pressure, you blocked every vent on a steam engine and stood near it. The dungeon salutes your grasp of engineering and your remaining eyebrow."
+  }
+}

@@ -29,7 +29,8 @@ and served by a small Express server.
   stunned, wet).
 - **Inventory and hotbar**, eight potion types, loot drops, and a market with five traders.
 - **Character sheet, achievements and save slots** that persist in the browser. The achievements folder (J, or the
-  folder button) keeps every one you've earned, to read whenever you like.
+  folder button) keeps every one you've earned, to read whenever you like. Click one and the dungeon's announcer reads
+  it to you.
 
 ## Download and play
 
@@ -254,6 +255,7 @@ server.js           Express server: serves public/, src/ and node_modules/ on po
 public/             index.html, styles, textures and assets
   assets/models/    Quaternius 3D model kits (see the README there)
   assets/icons/     Item icons made for this game
+  assets/voice/     The announcer reading the achievements (recorded by tools/announcer/)
 src/                Game code (ES modules loaded directly by the browser)
   app.js            Game setup, input and the frame loop (the FloorMap class)
   shared.js         Constants and helpers shared by the game's modules
@@ -272,6 +274,7 @@ src/                Game code (ES modules loaded directly by the browser)
 server/             The shared dungeon's server: one room per floor (WebSockets at /play)
 docs/               The shared dungeon's message protocol
 tests/              Node test scripts
+tools/announcer/    How the announcer's lines are recorded: lines.mjs, record.py, then finish.mjs
 ```
 
 ## License
@@ -283,6 +286,10 @@ The 3D models in [`public/assets/models/`](public/assets/models) are by
 `LICENSE.txt`. Most kits are CC0 (public domain). The **Bestiary** and **Fantasy Races** kits are
 under the Quaternius Asset License, which allows use in games but not redistributing the assets
 on their own as assets. The Apache License does not apply to these files.
+
+The announcer is not a real person. His voice was invented from a written description with
+[Qwen3-TTS](https://github.com/QwenLM/Qwen3-TTS) (Apache License 2.0), using nobody's recordings.
+A new or reworded achievement stays silent until it is recorded; see `tools/announcer/`.
 
 NetHack is a separate game by the NetHack DevTeam. WebHack borrows its monsters and spirit but
 contains no NetHack code.

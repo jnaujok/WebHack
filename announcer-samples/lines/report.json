@@ -826,5 +826,230 @@
     "pitch_hz": 260,
     "seconds": 6.64,
     "heard": "Load-bearing forehead. You walked into a wall 20 times. The wall is fine. Rewarding this would only encourage you."
+  },
+  "potionFull": {
+    "line": "Hydration Is Important! You tried to drink a healing draught at full health. That is just juice with extra steps.",
+    "seed": 1,
+    "score": 1.0,
+    "words": 1.0,
+    "pitch_hz": 265,
+    "seconds": 6.32,
+    "heard": "Hydration is important. You tried to drink a healing draught at full health that is just juice with extra steps."
+  },
+  "poisoned": {
+    "line": "That Tasted Funny! You have been poisoned. Your body is now a hostile environment, even to you.",
+    "seed": 1,
+    "score": 1.0,
+    "words": 1.0,
+    "pitch_hz": 235,
+    "seconds": 5.92,
+    "heard": "That tasted funny. You have been poisoned. Your body is now a hostile environment, even to you."
+  },
+  "pharmacist": {
+    "line": "Unlicensed Pharmacist! You are carrying four different kinds of potion. Please do not mix them. Please.",
+    "seed": 1,
+    "score": 0.994,
+    "words": 0.994,
+    "pitch_hz": 247,
+    "seconds": 6.72,
+    "heard": "unlicensed pharmacist, you're carrying four different kinds of potion. Please do not mix them. Please!"
+  },
+  "stronger": {
+    "line": "Gains! You drank something that made you permanently tougher. No side effects have been reported. Yet.",
+    "seed": 1,
+    "score": 0.994,
+    "words": 0.994,
+    "pitch_hz": 248,
+    "seconds": 5.52,
+    "heard": "Gaines, you drank something that made you permanently tougher? No side effects have been reported, yet!"
+  },
+  "hardened": {
+    "line": "Polished To A Shine! You paid a stranger to rub mysterious oil into your armor. This is how most dungeon romances start.",
+    "seed": 1,
+    "score": 0.989,
+    "words": 0.989,
+    "pitch_hz": 235,
+    "seconds": 7.44,
+    "heard": "Polish to a shine, you paid a stranger to rub mysterious oil into your armor. This is how most dungeon romances start."
+  },
+  "potionFirst": {
+    "line": "Floor Juice! You drank a mysterious liquid you found on a dungeon floor. Your mother would be so proud.",
+    "seed": 1,
+    "score": 1.0,
+    "words": 1.0,
+    "pitch_hz": 221,
+    "seconds": 6.24,
+    "heard": "Floor Juice! You drank a mysterious liquid you found on a dungeon floor. Your mother would be so proud!"
+  },
+  "prepper": {
+    "line": "Doomsday Prepper! You are carrying five or more healing draughts. Sharing is caring, but you clearly don't.",
+    "seed": 1,
+    "score": 0.97,
+    "words": 0.97,
+    "pitch_hz": 263,
+    "seconds": 6.48,
+    "heard": "Doomsday Prepper, you're carrying five or more healing drafts. Sharing is caring, but you clearly don't."
+  },
+  "rich": {
+    "line": "Dragon Syndrome! You are carrying a gold piece's worth of coin. You have started sleeping on it, haven't you?",
+    "seed": 1,
+    "score": 1.0,
+    "words": 1.0,
+    "pitch_hz": 292,
+    "seconds": 6.16,
+    "heard": "Dragon Syndrome, you are carrying a gold piece's worth of coin. You have started sleeping on it, haven't you?"
+  },
+  "shopper": {
+    "line": "Late-Stage Dungeon Capitalism! You bought something from a man who sells things in a monster-infested hole. No questions asked. Respect.",
+    "seed": 1,
+    "score": 1.0,
+    "words": 1.0,
+    "pitch_hz": 269,
+    "seconds": 8.0,
+    "heard": "Late-stage dungeon capitalism, you bought something from a man who sells things in a monster-infested hole. No questions asked. Respect!"
+  },
+  "broke": {
+    "line": "Fiscally Irresponsible! You spent every last coin. The merchant has named a holiday after you.",
+    "seed": 1,
+    "score": 1.0,
+    "words": 1.0,
+    "pitch_hz": 257,
+    "seconds": 6.0,
+    "heard": "Fiscally irresponsible you spent every last coin the merchant has named a holiday after you"
+  },
+  "collector": {
+    "line": "Hoarder Of Shiny Nonsense! You own five special items. None of them match. You look like a jumble sale with legs.",
+    "seed": 1,
+    "score": 0.989,
+    "words": 0.989,
+    "pitch_hz": 284,
+    "seconds": 6.88,
+    "heard": "Hoarder of shiny nonsense, you own five special items, none of them match. You look like a jumble sail with legs."
+  },
+  "depth2": {
+    "line": "Going Down! You found the stairs. Most crawlers do. Eventually. Some of them even on purpose.",
+    "seed": 1,
+    "score": 0.955,
+    "words": 1.0,
+    "pitch_hz": 313,
+    "seconds": 5.2,
+    "heard": "Going down, you found the stairs. Most crawlers do eventually, some of them even on purpose!"
+  },
+  "depth3": {
+    "line": "Lowered Expectations! Third floor. The air is colder, the monsters are meaner, and the ratings are finally interesting.",
+    "seed": 1,
+    "score": 1.0,
+    "words": 1.0,
+    "pitch_hz": 230,
+    "seconds": 6.8,
+    "heard": "Lowered expectations? Third floor. The air is colder, the monsters are meaner, and the ratings are finally interesting."
+  },
+  "depth5": {
+    "line": "Professional Spelunker! Fifth floor. You are now officially too deep to be rescued. Not that anyone was coming.",
+    "seed": 1,
+    "score": 1.0,
+    "words": 1.0,
+    "pitch_hz": 257,
+    "seconds": 6.32,
+    "heard": "Professional Spelunker, fifth floor. You are now officially too deep to be rescued. Not that anyone was coming."
+  },
+  "depth8": {
+    "line": "The Abyss Says Hello! Eighth floor. The dungeon is starting to take this personally. So are we.",
+    "seed": 1,
+    "score": 1.0,
+    "words": 1.0,
+    "pitch_hz": 268,
+    "seconds": 6.16,
+    "heard": "The Abyss says, hello, eighth floor. The dungeon is starting to take this personally. So are we."
+  },
+  "depth10": {
+    "line": "Ratings Gold! Tenth floor. Executives are pretending they always believed in you. Here, have something shiny to shut you up.",
+    "seed": 1,
+    "score": 0.975,
+    "words": 0.975,
+    "pitch_hz": 274,
+    "seconds": 7.84,
+    "heard": "Ratings gold 10th floor executives are pretending they always believed in you here have something shiny to shut you up"
+  },
+  "pacifist": {
+    "line": "Conscientious Objector! You left a floor having killed nothing but its boss. The monsters are confused. The boss is a rounding error.",
+    "seed": 1,
+    "score": 1.0,
+    "words": 1.0,
+    "pitch_hz": 260,
+    "seconds": 7.84,
+    "heard": "Conscientious objector! You left a floor having killed nothing but its boss! The monsters are confused! The boss is a rounding error!"
+  },
+  "speedrun": {
+    "line": "Places To Be! You found the stairs within ninety seconds of arriving. Somebody's double-parked.",
+    "seed": 1,
+    "score": 0.947,
+    "words": 0.947,
+    "pitch_hz": 244,
+    "seconds": 5.6,
+    "heard": "Places to be. You found the stairs within 90 seconds of arriving. Somebody's double parked!"
+  },
+  "explorer": {
+    "line": "Cartographer's Apprentice! You explored every room on a floor. Nobody asked you to. We're a little worried about you.",
+    "seed": 1,
+    "score": 1.0,
+    "words": 1.0,
+    "pitch_hz": 260,
+    "seconds": 6.4,
+    "heard": "Cartographer's Apprentice. You explored every room on a floor. Nobody asked you to. We're a little worried about you."
+  },
+  "windowShopper": {
+    "line": "Just Browsing! You visited the merchant and bought nothing. He has added you to a list.",
+    "seed": 1,
+    "score": 1.0,
+    "words": 1.0,
+    "pitch_hz": 282,
+    "seconds": 5.04,
+    "heard": "Just browsing! You visited the merchant and bought nothing! He has added you to a list!"
+  },
+  "openingAct": {
+    "line": "Opening Act! First kill on a shared floor. Everyone else watched you do it. Some of them took notes.",
+    "seed": 1,
+    "score": 1.0,
+    "words": 1.0,
+    "pitch_hz": 251,
+    "seconds": 6.16,
+    "heard": "Opening act first kill on a shared floor everyone else watched you do it some of them took notes"
+  },
+  "earlyExit": {
+    "line": "Early Exit! First down the stairs while the others were still busy. Not running away. Advancing rearwards.",
+    "seed": 1,
+    "score": 0.905,
+    "words": 1.0,
+    "pitch_hz": 332,
+    "seconds": 6.16,
+    "heard": "Early exit, first down the stairs while the others were still busy, not running away, advancing rearwards."
+  },
+  "betrayal": {
+    "line": "Et Tu? You killed another crawler. The dungeon was going to do it anyway. You just got there first.",
+    "seed": 1,
+    "score": 0.968,
+    "words": 0.968,
+    "pitch_hz": 233,
+    "seconds": 6.0,
+    "heard": "At two, you killed another crawler. The dungeon was going to do it anyway. You just got there first."
+  },
+  "lastStanding": {
+    "line": "Last One Standing! Everyone else on the floor is dead. Was it skill? Was it luck? Was it you? Do not answer that.",
+    "seed": 1,
+    "score": 1.0,
+    "words": 1.0,
+    "pitch_hz": 281,
+    "seconds": 6.72,
+    "heard": "Last one standing, everyone else on the floor is dead. Was it skill? Was it luck? Was it you? Do not answer that."
+  },
+  "safeRoom": {
+    "line": "Safe Space! You found a safe room. Monsters can't follow you in. Neither, sadly, can dignity.",
+    "seed": 1,
+    "score": 1.0,
+    "words": 1.0,
+    "pitch_hz": 265,
+    "seconds": 6.32,
+    "heard": "safe space you found a safe room monsters can't follow you in neither sadly can dignity"
   }
 }

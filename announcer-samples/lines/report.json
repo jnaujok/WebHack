@@ -100,12 +100,12 @@
   },
   "goblins20": {
     "line": "Goblin Gentrification! Twenty goblins. At this point you are less an adventurer and more an urban planning initiative.",
-    "seed": 1,
-    "score": 0.937,
-    "words": 0.937,
-    "pitch_hz": 227,
-    "seconds": 6.24,
-    "heard": "Goblin gentrification 20 goblins at this point your lesson adventurer and more an urban planning initiative"
+    "seed": 2,
+    "score": 1.0,
+    "words": 1.0,
+    "pitch_hz": 211,
+    "seconds": 7.36,
+    "heard": "Goblin gentrification 20 goblins at this point you are less an adventurer and more an urban planning initiative"
   },
   "skeleton": {
     "line": "Some Assembly Required! You turned a skeleton into a slightly more scattered skeleton. Progress!",
@@ -217,12 +217,12 @@
   },
   "oldRime": {
     "line": "Thin Ice! You killed Old Rime on her own ice. The judges gave her landing a four.",
-    "seed": 1,
-    "score": 0.944,
-    "words": 0.944,
-    "pitch_hz": 215,
-    "seconds": 5.44,
-    "heard": "Finn Ice! You killed Old Rhyme on her own ice? The judges gave her landing a four?"
+    "seed": 3,
+    "score": 0.976,
+    "words": 0.976,
+    "pitch_hz": 228,
+    "seconds": 4.72,
+    "heard": "Thin ice, you killed old Rhyme on her own ice. The judges gave her landing a four."
   },
   "hrungk": {
     "line": "Hostile Takeover! You removed Hrungk, Regional Manager. The position is open. Applicants must be large, green and good with water.",
@@ -478,21 +478,21 @@
   },
   "animalControl": {
     "line": "Animal Control! Ten jackals. Somewhere a nature documentary has had to change its ending.",
-    "seed": 1,
-    "score": 0.945,
-    "words": 0.945,
-    "pitch_hz": 269,
-    "seconds": 5.6,
-    "heard": "Animal Control 10 Jackals, somewhere in nature documentary has had to change its ending."
+    "seed": 2,
+    "score": 1.0,
+    "words": 1.0,
+    "pitch_hz": 264,
+    "seconds": 5.36,
+    "heard": "Animal Control, Ten Jackals, somewhere a nature documentary has had to change its ending."
   },
   "rats10": {
     "line": "Pied Piper, Budget Edition! Ten sewer rats. No flute, no contract, no style. Still counts.",
-    "seed": 1,
-    "score": 0.932,
-    "words": 0.932,
+    "seed": 4,
+    "score": 0.97,
+    "words": 0.97,
     "pitch_hz": 287,
-    "seconds": 5.6,
-    "heard": "Piper, budget edition, 10 sewer rats, no flute, no contract, no style, still counts."
+    "seconds": 6.16,
+    "heard": "Piper Budget Edition 10 Sewer Rats, no flute, no contract, no style, still counts."
   },
   "frozenByEye": {
     "line": "Don't Make Eye Contact! You punched a floating eye and it stared you into a coma. Every adventurer learns this once. Most learn it twice.",
@@ -684,13 +684,13 @@
     "heard": "Not today! You parried a blow! The monster looks betrayed, as though you had agreed to just stand there."
   },
   "riposte": {
-    "line": "En Garde! Parry, then riposte. You have watched exactly one fencing video and it shows.",
-    "seed": 2,
-    "score": 0.929,
-    "words": 0.929,
-    "pitch_hz": 253,
-    "seconds": 5.28,
-    "heard": "And guard Perry, then Repostee, you have watched exactly one fencing video and it shows"
+    "line": "On guard! Parry, then rih-post. You have watched exactly one fencing video and it shows.",
+    "seed": 3,
+    "score": 0.978,
+    "words": 0.978,
+    "pitch_hz": 243,
+    "seconds": 6.16,
+    "heard": "On guard parry then, repost, you have watched exactly one fencing video and it shows"
   },
   "conductor": {
     "line": "Conductor Of The Year! One Shock, three monsters, one puddle. The water did most of the work and you are taking all of the credit.",
@@ -730,12 +730,12 @@
   },
   "pewPew": {
     "line": "Pew Pew! You killed something with Mystic Bolt. Your spellbook calls it \"conjured force\". We call it \"pew pew\".",
-    "seed": 1,
-    "score": 0.982,
-    "words": 0.982,
-    "pitch_hz": 288,
-    "seconds": 6.8,
-    "heard": "Pew, you killed something with Mystic Bolt. Your spell book calls it Conjured Force. We call it Pew Pew."
+    "seed": 2,
+    "score": 1.0,
+    "words": 1.0,
+    "pitch_hz": 221,
+    "seconds": 7.04,
+    "heard": "Pew! Pew! You killed something with Mystic Bolt! Your spellbook calls it Conjured Force. We call it Pew Pew."
   },
   "wellDone": {
     "line": "Well Done! You cooked a monster to death. The dungeon's health inspector would like a word.",
@@ -766,12 +766,12 @@
   },
   "turned": {
     "line": "Get Thee Gone, Please! Your prayer sent an unholy thing running. It will be back, but it will be embarrassed.",
-    "seed": 1,
-    "score": 0.9,
+    "seed": 3,
+    "score": 1.0,
     "words": 1.0,
-    "pitch_hz": 334,
-    "seconds": 6.64,
-    "heard": "Get thee gone, please! Your prayer sent an unholy thing running! It will be back, but it will be embarrassed!"
+    "pitch_hz": 250,
+    "seconds": 6.96,
+    "heard": "Get thee gone! Please, your prayer sent an unholy thing running. It will be back, but it will be embarrassed."
   },
   "healed": {
     "line": "Physician, Heal Thyself! You prayed and your wounds closed. Your god would like to remind you there is no warranty.",
@@ -1018,12 +1018,12 @@
   },
   "earlyExit": {
     "line": "Early Exit! First down the stairs while the others were still busy. Not running away. Advancing rearwards.",
-    "seed": 1,
-    "score": 0.905,
+    "seed": 2,
+    "score": 1.0,
     "words": 1.0,
-    "pitch_hz": 332,
-    "seconds": 6.16,
-    "heard": "Early exit, first down the stairs while the others were still busy, not running away, advancing rearwards."
+    "pitch_hz": 235,
+    "seconds": 5.76,
+    "heard": "Early exit first down the stairs while the others were still busy, not running away, advancing rearwards."
   },
   "betrayal": {
     "line": "Et Tu? You killed another crawler. The dungeon was going to do it anyway. You just got there first.",

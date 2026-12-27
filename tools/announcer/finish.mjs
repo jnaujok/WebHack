@@ -14,7 +14,7 @@ const ROOT = resolve(import.meta.dirname, '../..');
 const OUT = join(ROOT, 'public/assets/voice');
 const PACE = 1.15; // against the voice's own
 // Where to cut a recording short, in seconds: the lines that stop in the middle of a word.
-const CUT = {};
+const CUT = { wonWebHack: 6.53 };
 
 const from = process.argv[2];
 if (!from) {
